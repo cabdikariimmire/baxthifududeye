@@ -14,9 +14,13 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
-  // Trigger auto-extraction on mount if empty and topics have footnotes
+  // Trigger auto-extraction on mount if empty and topics or branches have footnotes
   useEffect(() => {
-    const hasFootnotes = research?.topics?.some((t) => t.footnotes && t.footnotes.length > 0);
+    const hasFootnotes = research?.topics?.some(
+      (t) =>
+        (t.footnotes && t.footnotes.length > 0) ||
+        (t.branches && t.branches.some((b) => b.footnotes && b.footnotes.length > 0))
+    );
     if ((!research?.references || research.references.length === 0) && hasFootnotes) {
       handleAutoGenerateReferences();
     }
@@ -126,7 +130,7 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
     <div className="space-y-8 w-full">
       {/* ═══════ EDITOR / FORM CONTROLS (TOP) ═══════ */}
       <div className="max-w-4xl mx-auto w-full space-y-6">
-        <form onSubmit={handleSubmit} className="bg-white rounded-xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <form onSubmit={handleSubmit} className="bg-white rounded-xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
               <div className="flex items-center gap-2">
@@ -137,13 +141,13 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
                   {references.length} مرجع
                 </span>
               </div>
-              <h2 className="text-xl font-bold text-slate-900 font-cairo mt-1 flex items-center gap-2">
-                <BookMarked className="w-5 h-5 text-teal-700" />
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-cairo mt-1 flex items-center gap-2">
+                <BookMarked className="w-5 h-5 text-teal-700 shrink-0" />
                 <span>٦. قائمة المصادر والمراجع الأكاديمية</span>
               </h2>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={handleSortReferences}
@@ -234,7 +238,7 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
             )}
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
             <button
               type="button"
               onClick={onPrev}
@@ -247,7 +251,7 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
             <button
               type="submit"
               disabled={saving}
-              className="btn btn-primary px-8 py-3 text-base shadow-md shadow-teal-700/20"
+              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5"
             >
               <span>{saving ? 'جاري الحفظ...' : 'حفظ ومتابعة للفهرس'}</span>
               <ArrowLeft className="w-4 h-4" />

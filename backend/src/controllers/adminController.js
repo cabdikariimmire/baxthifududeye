@@ -8,7 +8,7 @@ const ActivityLog = require('../models/ActivityLog');
 const defaultBorders = require('../services/document/defaultBorders');
 const AIService = require('../services/ai/aiService');
 const config = require('../config/env');
-const mongoose = require('mongoose');
+const { pool } = require('../config/database');
 const { isDesignatedSuperAdmin } = require('../middleware/auth');
 
 
@@ -73,19 +73,50 @@ const getStats = async (req, res, next) => {
 
     const recentUsers = await User.find()
       .sort({ createdAt: -1 })
-      .limit(5)
-      .select('name email role status createdAt');
+      .limit(5);
 
     const recentResearches = await Research.find()
       .populate('userId', 'name email')
       .sort({ createdAt: -1 })
-      .limit(5)
-      .select('title status currentStep userId createdAt updatedAt cover.university cover.studentName');
+      .limit(5);
 
     const recentActivity = await ActivityLog.find()
       .populate('userId', 'name email')
       .sort({ createdAt: -1 })
-      .limit(6);
+      .limit(10);
+
+    // Real 7-day activity trend from MySQL
+    let activityTrend = [];
+    try {
+      const [trendRows] = await pool.query(`
+        SELECT DATE(created_at) as date_val, COUNT(*) as count_val
+        FROM activity_logs
+        WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+        GROUP BY DATE(created_at)
+        ORDER BY DATE(created_at) ASC
+      `);
+
+      const dayNames = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+      const trendMap = new Map();
+      for (const r of trendRows) {
+        const dStr = new Date(r.date_val).toISOString().split('T')[0];
+        trendMap.set(dStr, parseInt(r.count_val, 10));
+      }
+
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const dStr = d.toISOString().split('T')[0];
+        const dayName = i === 0 ? 'اليوم' : dayNames[d.getDay()];
+        activityTrend.push({
+          date: dStr,
+          label: dayName,
+          value: trendMap.get(dStr) || 0
+        });
+      }
+    } catch (_) {
+      activityTrend = [];
+    }
 
     return res.json({
       success: true,
@@ -101,7 +132,8 @@ const getStats = async (req, res, next) => {
         },
         recentUsers,
         recentResearches,
-        recentActivity
+        recentActivity,
+        activityTrend
       }
     });
   } catch (err) {
@@ -134,41 +166,42 @@ const listUsers = async (req, res, next) => {
 
     const totalUsers = await User.countDocuments(matchQuery);
 
-    const users = await User.aggregate([
-      { $match: matchQuery },
-      { $sort: { createdAt: -1 } },
-      { $skip: (page - 1) * limit },
-      { $limit: limit },
-      {
-        $lookup: {
-          from: 'researches',
-          localField: '_id',
-          foreignField: 'userId',
-          as: 'userResearches'
-        }
-      },
-      {
-        $project: {
-          passwordHash: 0,
-          __v: 0
-        }
-      },
-      {
-        $addFields: {
-          researchCount: { $size: '$userResearches' }
-        }
-      },
-      {
-        $project: {
-          userResearches: 0
-        }
+    const users = await User.find(matchQuery)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit);
+
+    // Get research counts for these users in one batch query
+    const userIds = users.map(u => u._id || u.id).filter(Boolean);
+    let countsMap = new Map();
+    if (userIds.length > 0) {
+      const placeholders = userIds.map(() => '?').join(', ');
+      const [countRows] = await pool.query(
+        `SELECT user_id, COUNT(*) as count FROM researches WHERE user_id IN (${placeholders}) GROUP BY user_id`,
+        userIds
+      );
+      for (const row of countRows) {
+        countsMap.set(row.user_id, parseInt(row.count, 10));
       }
-    ]);
+    }
+
+    const sanitizedUsers = users.map(u => ({
+      _id: u._id || u.id,
+      id: u.id || u._id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      status: u.status,
+      emailVerified: Boolean(u.emailVerified),
+      researchCount: countsMap.get(u._id || u.id) || 0,
+      createdAt: u.createdAt,
+      updatedAt: u.updatedAt
+    }));
 
     return res.json({
       success: true,
       data: {
-        users,
+        users: sanitizedUsers,
         total: totalUsers,
         page,
         limit,
@@ -182,18 +215,32 @@ const listUsers = async (req, res, next) => {
 
 const getUserDetails = async (req, res, next) => {
   try {
-    const user = await User.findById(req.params.id).select('-passwordHash -__v');
+    const user = await User.findById(req.params.id);
     if (!user) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'المستخدم غير موجود' });
     }
 
-    const researchCount = await Research.countDocuments({ userId: user._id });
+    const [researchCount, userResearches] = await Promise.all([
+      Research.countDocuments({ userId: user._id || user.id }),
+      Research.find({ userId: user._id || user.id }).sort({ updatedAt: -1 }).limit(10)
+    ]);
 
     return res.json({
       success: true,
       data: {
-        user,
-        researchCount
+        user: {
+          _id: user._id || user.id,
+          id: user.id || user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          status: user.status,
+          emailVerified: Boolean(user.emailVerified),
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt
+        },
+        researchCount,
+        researches: userResearches
       }
     });
   } catch (err) {
@@ -259,6 +306,15 @@ const updateUserRole = async (req, res, next) => {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'المستخدم غير موجود' });
     }
 
+    // Safety guard: A user cannot modify their own role through a client request
+    if (String(targetUser._id || targetUser.id) === String(req.user._id || req.user.id)) {
+      return res.status(400).json({
+        success: false,
+        code: 'CANNOT_MODIFY_OWN_ROLE',
+        message: 'لا يمكن للمستخدم تعديل دوره الخاص.'
+      });
+    }
+
     // Safety guard: The designated Super Admin account cannot be demoted
     if (isDesignatedSuperAdmin(targetUser.email) && role !== 'super_admin') {
       return res.status(400).json({
@@ -300,14 +356,6 @@ const updateUserRole = async (req, res, next) => {
       }
     }
 
-    // Safety guard: A user cannot modify their own role through a client request
-    if (targetUser._id.toString() === req.user._id.toString()) {
-      return res.status(400).json({
-        success: false,
-        code: 'CANNOT_MODIFY_OWN_ROLE',
-        message: 'لا يمكن للمستخدم تعديل دوره الخاص.'
-      });
-    }
 
     const oldRole = targetUser.role;
     targetUser.role = role;
@@ -444,8 +492,8 @@ const listAllResearches = async (req, res, next) => {
       query.currentStep = parseInt(stepFilter, 10);
     }
 
-    if (userIdFilter && mongoose.Types.ObjectId.isValid(userIdFilter)) {
-      query.userId = userIdFilter;
+    if (userIdFilter && typeof userIdFilter === 'string' && userIdFilter.trim()) {
+      query.userId = userIdFilter.trim();
     }
 
     const total = await Research.countDocuments(query);
@@ -761,6 +809,10 @@ const listLogs = async (req, res, next) => {
       .sort({ createdAt: -1 })
       .limit(100);
 
+    return res.json({
+      success: true,
+      data: { logs }
+    });
   } catch (err) {
     next(err);
   }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Sparkles, ArrowLeft, ArrowRight, BookOpen, RefreshCw, Wand2 } from 'lucide-react';
 import A4Page from '../../../components/common/A4Page';
 import A4ScaleWrapper from '../../../components/common/A4ScaleWrapper';
@@ -13,17 +13,14 @@ const Step2Introduction = ({ research, onSave, onNext, onPrev }) => {
     const rawText = research?.introduction?.text || '';
     const rawOpening = research?.introduction?.opening || '';
 
-    if (rawText.trim()) {
-      if (rawText.includes('الحمد لله رب العالمين') || !rawOpening.trim()) {
-        return rawText;
-      }
-      return `${rawOpening.trim()}\n\n${rawText.trim()}`;
-    }
-
-    return rawOpening.trim() || '';
+    // The text field is canonical. The legacy opening field is only used for
+    // old records that have no text yet; never prepend/rewrite user content.
+    return rawText || rawOpening || '';
   };
 
   const [content, setContent] = useState(getInitialContent);
+  const autosaveTimerRef = useRef(null);
+  const initialContentRef = useRef(true);
   const [analyzing, setAnalyzing] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState(null);
@@ -31,32 +28,71 @@ const Step2Introduction = ({ research, onSave, onNext, onPrev }) => {
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
   const charCount = content.length;
 
+  useEffect(() => {
+    if (initialContentRef.current) {
+      initialContentRef.current = false;
+      return undefined;
+    }
+    if (!research?._id || research._id === 'new' || research._id === 'draft') return undefined;
+    clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = setTimeout(() => {
+      onSave?.({
+        introduction: { opening: '', text: content },
+        currentStep: 2
+      });
+    }, 700);
+    return () => clearTimeout(autosaveTimerRef.current);
+  }, [content, research?._id, onSave]);
+
+  const saveIntroductionNow = async () => {
+    clearTimeout(autosaveTimerRef.current);
+    if (!research?._id || research._id === 'new' || research._id === 'draft') return;
+    await onSave?.({
+      introduction: { opening: '', text: content },
+      currentStep: 2
+    });
+  };
+
   const handleGenerateAIIntro = async () => {
     if (!research?._id) return;
     setGenerating(true);
     setError(null);
 
     try {
-      const res = await api.post(`/researches/${research._id}/introduction/generate`, {
-        title: researchTitle,
-        structure: research.structure,
-        mataleeb: research.structure?.detectedMataleeb,
-        topics: research.topics
-      });
+      const res = await api.post(
+        `/researches/${research._id}/introduction/generate`,
+        {
+          title: researchTitle,
+          structure: research.structure,
+          mataleeb: research.structure?.detectedMataleeb,
+          topics: research.topics
+        },
+        { timeout: 120000 }
+      );
 
       if (res.data?.success && res.data.data?.introduction?.fullText) {
         setContent(res.data.data.introduction.fullText);
       }
     } catch (err) {
       console.error('AI Generation error:', err);
-      setError(
-        err.response?.data?.message ||
-          'حدث خطأ أثناء الصياغة الآلية للمقدمة، يمكنك تعديل النص يدوياً'
-      );
+      const status = err.response?.status;
+      const retryAfter = err.response?.data?.retryAfter;
+      const errCode = err.response?.data?.error;
+      if (status === 429) {
+        if (errCode === 'OPERATION_IN_PROGRESS') {
+          setError('عملية الذكاء الاصطناعي قيد التنفيذ بالفعل. يرجى الانتظار حتى تكتمل.');
+        } else {
+          const waitMsg = retryAfter ? ` المحاولة بعد ${retryAfter} ثانية.` : ' المحاولة بعد قليل.';
+          setError(`تم تجاوز حد طلبات الذكاء الاصطناعي. يرجى${waitMsg}`);
+        }
+      } else {
+        setError(err.response?.data?.message || 'حدث خطأ أثناء الصياغة الآلية للمقدمة، يمكنك تعديل النص يدوياً');
+      }
     } finally {
       setGenerating(false);
     }
   };
+
 
   const handleAnalyzeAndNext = async (e) => {
     e.preventDefault();
@@ -72,16 +108,20 @@ const Step2Introduction = ({ research, onSave, onNext, onPrev }) => {
       // 1. Save unified introduction text
       await onSave({
         introduction: {
-          opening: 'الحمد لله رب العالمين، والصلاة والسلام على سيدنا محمد وعلى آله وصحبه أجمعين، أما بعد:',
+          opening: '',
           text: content.trim()
         },
         currentStep: 2
       });
 
       // 2. Call AI introduction analyzer to construct canonical structure
-      const res = await api.post(`/researches/${research._id}/introduction/analyze`, {
-        text: content.trim()
-      });
+      const res = await api.post(
+        `/researches/${research._id}/introduction/analyze`,
+        {
+          text: content.trim()
+        },
+        { timeout: 120000 }
+      );
 
       if (res.data?.success) {
         if (res.data.data?.research && onSave) {
@@ -91,10 +131,19 @@ const Step2Introduction = ({ research, onSave, onNext, onPrev }) => {
       }
     } catch (err) {
       console.error('Analysis error:', err);
-      setError(
-        err.response?.data?.message ||
-          'حدث خطأ أثناء تحليل المقدمة، يمكنك المتابعة ومراجعة الهيكلية يدوياً'
-      );
+      const status = err.response?.status;
+      const retryAfter = err.response?.data?.retryAfter;
+      const errCode = err.response?.data?.error;
+      if (status === 429) {
+        if (errCode === 'OPERATION_IN_PROGRESS') {
+          setError('عملية تحليل المقدمة قيد التنفيذ بالفعل. يرجى الانتظار.');
+        } else {
+          const waitMsg = retryAfter ? ` المحاولة بعد ${retryAfter} ثانية.` : ' المحاولة بعد قليل.';
+          setError(`تم تجاوز حد طلبات التحليل. يرجى${waitMsg}`);
+        }
+      } else {
+        setError(err.response?.data?.message || 'حدث خطأ أثناء تحليل المقدمة، يمكنك المتابعة ومراجعة الهيكلية يدوياً');
+      }
       if (onNext) onNext();
     } finally {
       setAnalyzing(false);
@@ -112,11 +161,11 @@ const Step2Introduction = ({ research, onSave, onNext, onPrev }) => {
     <div className="space-y-8 w-full">
       {/* ═══════ EDITOR / FORM CONTROLS (TOP) ═══════ */}
       <div className="max-w-4xl mx-auto w-full space-y-6">
-        <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
-              <h2 className="text-xl font-bold text-slate-900 font-cairo flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-teal-700" />
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-cairo flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-teal-700 shrink-0" />
                 <span>٢. المقدمة وخطة البحث</span>
               </h2>
               <p className="text-xs text-slate-500 font-amiri mt-1">
@@ -124,7 +173,7 @@ const Step2Introduction = ({ research, onSave, onNext, onPrev }) => {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 font-cairo">
+            <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 font-cairo self-start sm:self-auto">
               <span>الكلمات: <b className="text-teal-800">{wordCount}</b></span>
               <span>|</span>
               <span>الحروف: <b className="text-teal-800">{charCount}</b></span>
@@ -140,22 +189,11 @@ const Step2Introduction = ({ research, onSave, onNext, onPrev }) => {
           <form onSubmit={handleAnalyzeAndNext} className="space-y-4">
             {/* ONE SINGLE CONTENT CONTAINER */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <label htmlFor="intro-content-editor" className="font-bold text-slate-800 text-sm font-cairo">
-                    محرر نص المقدمة وخطة البحث المتصل
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleGenerateAIIntro}
-                    disabled={generating || analyzing}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold rounded-lg border border-teal-200 shadow-sm transition-all font-cairo disabled:opacity-50"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                    <span>{generating ? 'جاري الصياغة...' : 'صياغة المقدمة والخطة بالذكاء الاصطناعي'}</span>
-                  </button>
-                </div>
-                <span className="text-xs text-slate-400 font-amiri">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <label htmlFor="intro-content-editor" className="font-bold text-slate-800 text-xs sm:text-sm font-cairo">
+                  محرر نص المقدمة وخطة البحث المتصل
+                </label>
+                <span className="text-[11px] sm:text-xs text-slate-400 font-amiri">
                   16pt Amiri • تباعد أسطر 1.5
                 </span>
               </div>
@@ -165,7 +203,7 @@ const Step2Introduction = ({ research, onSave, onNext, onPrev }) => {
                 rows={16}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                className="w-full p-4 rounded-xl border border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20 bg-slate-50/40 focus:bg-white font-amiri text-[16pt] leading-[1.5] text-slate-900 resize-y outline-none transition-all"
+                className="w-full p-3 sm:p-4 rounded-xl border border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20 bg-slate-50/40 focus:bg-white font-amiri text-[16pt] leading-[1.5] text-slate-900 resize-y outline-none transition-all"
                 placeholder="اكتب نص المقدمة وخطة البحث المتصل هنا..."
                 dir="rtl"
                 required
@@ -174,7 +212,7 @@ const Step2Introduction = ({ research, onSave, onNext, onPrev }) => {
 
             {analyzing && (
               <div className="p-4 bg-teal-50 border border-teal-200 rounded-xl flex items-center gap-3 text-teal-900 animate-pulse">
-                <Sparkles className="w-6 h-6 text-teal-700 animate-spin" />
+                <Sparkles className="w-6 h-6 text-teal-700 animate-spin shrink-0" />
                 <div>
                   <div className="font-bold text-sm font-cairo">
                     جاري تحليل المقدمة واكتشاف المطالب بواسطة الذكاء الاصطناعي...
@@ -186,11 +224,14 @@ const Step2Introduction = ({ research, onSave, onNext, onPrev }) => {
               </div>
             )}
 
-            <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+            <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
               <button
                 type="button"
-                onClick={onPrev}
-                className="btn btn-secondary"
+                onClick={async () => {
+                  await saveIntroductionNow();
+                  onPrev?.();
+                }}
+                className="btn btn-secondary text-xs sm:text-sm"
               >
                 <ArrowRight className="w-4 h-4" />
                 <span>السابق (الغلاف)</span>
@@ -199,11 +240,11 @@ const Step2Introduction = ({ research, onSave, onNext, onPrev }) => {
               <button
                 type="submit"
                 disabled={analyzing}
-                className="btn btn-primary px-8 py-3 text-base shadow-md shadow-teal-700/20"
+                className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5 sm:gap-2"
               >
-                <Sparkles className="w-5 h-5 text-amber-300" />
-                <span>{analyzing ? 'جاري التحليل...' : 'تحليل المقدمة واكتشاف الهيكلية'}</span>
-                <ArrowLeft className="w-5 h-5" />
+                <Sparkles className="w-4 sm:w-5 h-4 sm:h-5 text-amber-300" />
+                <span>{analyzing ? 'جاري التحليل...' : 'تحليل المقدمة والهيكلية'}</span>
+                <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5" />
               </button>
             </div>
           </form>

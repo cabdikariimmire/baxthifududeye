@@ -3,7 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
-const rateLimit = require('express-rate-limit');
+const { rateLimitNormal } = require('./middleware/resourceProtection');
 const path = require('path');
 const { clerkMiddleware } = require('@clerk/express');
 
@@ -14,26 +14,117 @@ const authRoutes = require('./routes/auth.routes');
 const researchRoutes = require('./routes/research.routes');
 const adminRoutes = require('./routes/admin.routes');
 const publicRoutes = require('./routes/public.routes');
+const chatRoutes = require('./routes/chat.routes');
 const defaultBorders = require('./services/document/defaultBorders');
 
 const app = express();
 
-// Security Middlewares
+const isProduction = config.nodeEnv === 'production';
+const allowedOrigins = [
+  config.frontendUrl,
+  'https://baxthifududeye.online',
+  'https://www.baxthifududeye.online',
+  'http://baxthifududeye.online',
+  'http://www.baxthifududeye.online'
+].filter(Boolean);
+
+// =============================================================================
+// FIX 4: Production Content Security Policy
+// Carefully scoped to allow Clerk, fonts, PDF preview, and API communication.
+// =============================================================================
 app.use(helmet({
-  contentSecurityPolicy: false, // allow font & svg rendering for previews
-  crossOriginResourcePolicy: { policy: 'cross-origin' }
+  contentSecurityPolicy: {
+    useDefaults: true,
+    directives: {
+      defaultSrc: ["'self'"],
+
+      // Scripts: self + Clerk's script CDN
+      scriptSrc: [
+        "'self'",
+        'https://cdn.jsdelivr.net',          // Clerk component script CDN
+        'https://*.clerk.accounts.dev',
+        'https://clerk.accounts.dev',
+        // unsafe-inline required by Clerk modal/component injection; documented Clerk requirement
+        "'unsafe-inline'"
+      ],
+
+      // Styles: self + Google Fonts + Clerk inline styles
+      styleSrc: [
+        "'self'",
+        'https://fonts.googleapis.com',
+        "'unsafe-inline'"                    // Clerk UI + dynamic style injection requires this
+      ],
+
+      // Fonts: Google Fonts CDN (Amiri, Cairo, etc.)
+      fontSrc: [
+        "'self'",
+        'https://fonts.gstatic.com',
+        'data:'
+      ],
+
+      // Images: self + Clerk avatar CDN + data URIs (cover logos)
+      imgSrc: [
+        "'self'",
+        'data:',
+        'blob:',
+        'https://img.clerk.com',
+        'https://images.clerk.dev',
+        'https://*.clerk.accounts.dev'
+      ],
+
+      // Connections: self + Clerk API + OpenRouter AI API + backend API
+      connectSrc: [
+        "'self'",
+        'https://api.clerk.dev',
+        'https://clerk.accounts.dev',
+        'https://*.clerk.accounts.dev',
+        'https://openrouter.ai',
+        'https://baxthifududeye.online',
+        'https://www.baxthifududeye.online',
+        config.frontendUrl,
+        // Allow backend API URL (same-origin in production, cross-origin in dev)
+        ...(config.frontendUrl ? [config.frontendUrl] : [])
+      ],
+
+      // Frames: Clerk requires iframe for modal-based auth
+      frameSrc: [
+        "'self'",
+        'https://clerk.accounts.dev',
+        'https://*.clerk.accounts.dev',
+        'https://accounts.google.com'         // Google OAuth popup frame
+      ],
+
+      // Workers: allow blob workers for PDF/print rendering
+      workerSrc: ["'self'", 'blob:'],
+
+      // Objects: disable entirely (no Flash/plugins)
+      objectSrc: ["'none'"],
+
+      // Base URI: restrict to self
+      baseUri: ["'self'"],
+
+      // Form actions: restrict to self
+      formAction: ["'self'"],
+
+      // Upgrade insecure requests in production
+      ...(isProduction ? { upgradeInsecureRequests: [] } : {})
+    }
+  },
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' }, // Required for Google OAuth popup
+  hsts: isProduction ? { maxAge: 31536000, includeSubDomains: true, preload: true } : false,
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  xFrameOptions: { action: 'sameorigin' }
 }));
 
-const isProduction = config.nodeEnv === 'production';
-const allowedOrigins = [config.frontendUrl].filter(Boolean);
-
+// =============================================================================
+// CORS
+// =============================================================================
 app.use(cors({
   origin: (origin, callback) => {
-    // In development mode, support all local dev hosts (localhost, 127.0.0.1, LAN dev IPs)
     if (!isProduction) {
       return callback(null, true);
     }
-    // In production mode, enforce explicit configured frontendUrl
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
@@ -47,19 +138,10 @@ app.use(cors({
 // Cookie Parser Middleware
 app.use(cookieParser(config.cookieSecret));
 
-// Rate Limiter for general API traffic
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 1000,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    code: 'RATE_LIMIT_EXCEEDED',
-    message: 'تم تجاوز الحد المسموح من الطلبات، يرجى المحاولة لاحقاً'
-  }
-});
-app.use('/api', apiLimiter);
+// Global API rate limiter — user-keyed (authenticated user ID preferred over IP).
+// Individual expensive routes apply their own stricter limits on top of this.
+// This baseline prevents raw API flooding by unauthenticated actors.
+app.use('/api', rateLimitNormal);
 
 // Logging & Parsing
 if (config.nodeEnv !== 'test') {
@@ -73,7 +155,11 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Clerk Authentication Middleware (Attaches auth session to requests)
+// =============================================================================
+// FIX 3: Clerk Authentication Middleware (server-side only, secret key never exposed)
+// CLERK_SECRET_KEY is loaded from environment variable only via config.clerkSecretKey.
+// The publishable key is the only Clerk value sent to the frontend via VITE_CLERK_PUBLISHABLE_KEY.
+// =============================================================================
 app.use(clerkMiddleware());
 
 // Server-Side Maintenance Mode Enforcement (Permits admins, blocks public when active)
@@ -82,6 +168,7 @@ app.use(maintenanceMiddleware);
 
 // Static uploads
 app.use('/uploads', express.static(config.uploadDir));
+app.use('/api/uploads', express.static(config.uploadDir));
 
 // Public Borders Endpoint for frontend selector
 app.get('/api/borders/public', (req, res) => {
@@ -91,11 +178,16 @@ app.get('/api/borders/public', (req, res) => {
   });
 });
 
+// Alias for general site settings
+const cmsController = require('./controllers/cmsController');
+app.get('/api/settings', cmsController.getPublicSettings);
+
 // API Routes
 app.use('/api/public', publicRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/researches', researchRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/chat', chatRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

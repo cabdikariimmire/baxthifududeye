@@ -6,25 +6,29 @@ import api from '../../../services/api';
 import { BORDERS_LIST, getBorderById } from '../../../utils/borders';
 import FontSelector from '../../../components/common/FontSelector';
 import { buildDefaultCoverLayout, mergeCoverDataWithLayout } from '../../../utils/coverLayout';
-import { resolveLogoUrl, isCustomLogo, DEFAULT_LOGO_URL } from '../../../utils/logoResolver';
+import { resolveLogoUrl, isCustomLogo, DEFAULT_LOGO_URL, DEFAULT_LOGO_BASE64 } from '../../../utils/logoResolver';
+import { calculateAcademicYears } from '../../../utils/academicYear';
 
 const Step1Cover = ({ research, onSave, onNext }) => {
-  const [formData, setFormData] = useState({
-    country: research?.cover?.country || '',
-    university: research?.cover?.university || '',
-    college: research?.cover?.college || '',
-    subject: research?.cover?.subject || '',
-    title: research?.cover?.title || research?.title || '',
-    studentName: research?.cover?.studentName || '',
-    level: research?.cover?.level || '',
-    supervisor: research?.cover?.supervisor || '',
-    semester: research?.cover?.semester || '',
-    academicYear: research?.cover?.academicYear || '',
-    gregorianYear: research?.cover?.gregorianYear || '',
-    badgeColor: research?.cover?.badgeColor || '#38761d',
-    borderId: research?.borderId || 'none',
-    fontFamily: research?.fontFamily || 'default',
-    logoUrl: resolveLogoUrl(research?.cover?.logoUrl)
+  const [formData, setFormData] = useState(() => {
+    const calculated = calculateAcademicYears();
+    return {
+      country: research?.cover?.country?.trim() ? research.cover.country : 'جمهورية الصومال',
+      university: research?.cover?.university?.trim() ? research.cover.university : 'جامعة هرمود',
+      college: research?.cover?.college?.trim() ? research.cover.college : 'كلية الشريعة والقيادة',
+      subject: research?.cover?.subject || '',
+      title: research?.cover?.title || research?.title || '',
+      studentName: research?.cover?.studentName || '',
+      level: research?.cover?.level || '',
+      supervisor: research?.cover?.supervisor || '',
+      semester: research?.cover?.semester || '',
+      academicYear: research?.cover?.academicYear?.trim() ? research.cover.academicYear : calculated.academicYear,
+      gregorianYear: research?.cover?.gregorianYear?.trim() ? research.cover.gregorianYear : calculated.gregorianYear,
+      badgeColor: research?.cover?.badgeColor || '#38761d',
+      borderId: research?.borderId || research?.cover?.coverBorderId || 'none',
+      fontFamily: research?.fontFamily || 'default',
+      logoUrl: resolveLogoUrl(research?.cover?.logoUrl)
+    };
   });
 
   const [coverLayout, setCoverLayout] = useState(() => {
@@ -38,6 +42,29 @@ const Step1Cover = ({ research, onSave, onNext }) => {
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const fileInputRef = useRef(null);
+  const initialCoverRef = useRef(true);
+  const autosaveTimerRef = useRef(null);
+
+  // Cover edits are durable even when the researcher navigates with the
+  // stepper instead of submitting the form.
+  useEffect(() => {
+    if (initialCoverRef.current) {
+      initialCoverRef.current = false;
+      return undefined;
+    }
+    if (!research?._id || research._id === 'new' || research._id === 'draft') return undefined;
+    clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = setTimeout(() => {
+      onSave?.({
+        title: formData.title,
+        borderId: formData.borderId,
+        fontFamily: formData.fontFamily || 'default',
+        cover: { ...formData, coverBorderId: formData.borderId, coverLayout },
+        currentStep: 1
+      });
+    }, 600);
+    return () => clearTimeout(autosaveTimerRef.current);
+  }, [formData, coverLayout, research?._id]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -124,6 +151,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
           academicYear: formData.academicYear,
           gregorianYear: formData.gregorianYear,
           badgeColor: formData.badgeColor,
+          coverBorderId: formData.borderId,
           logoUrl: isCustomLogo(formData.logoUrl) ? formData.logoUrl : '',
           coverLayout
         },
@@ -160,11 +188,11 @@ const Step1Cover = ({ research, onSave, onNext }) => {
       {/* ═══════ EDITOR / FORM CONTROLS (TOP) ═══════ */}
       <div className="space-y-6 max-w-4xl mx-auto w-full">
         {/* Academic Document Formatting & Settings (Border Art & Font Selection) */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-sm space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-3">
               <label htmlFor="borderId-select" className="form-label font-bold text-slate-800 flex items-center gap-2 text-base">
-                <Palette className="w-5 h-5 text-teal-700" />
+                <Palette className="w-5 h-5 text-teal-700 shrink-0" />
                 <span>اختيار إطار الصفحة الأكاديمي</span>
               </label>
 
@@ -197,8 +225,8 @@ const Step1Cover = ({ research, onSave, onNext }) => {
         </div>
 
         {/* Cover Data Form */}
-        <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-5">
-          <h2 className="text-xl font-bold text-slate-900 font-cairo border-b border-slate-100 pb-3">
+        <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-sm space-y-5">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-cairo border-b border-slate-100 pb-3">
             بيانات صفحة الغلاف الأكاديمي (الخط القياسي: 20pt Amiri)
           </h2>
 
@@ -211,7 +239,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 value={formData.country}
                 onChange={handleChange}
                 className="input-field font-semibold"
-                placeholder="أدخل اسم الدولة..."
+                placeholder=""
                 required
               />
             </div>
@@ -224,7 +252,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 value={formData.university}
                 onChange={handleChange}
                 className="input-field font-semibold"
-                placeholder="أدخل اسم الجامعة..."
+                placeholder=""
                 required
               />
             </div>
@@ -237,7 +265,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 value={formData.college}
                 onChange={handleChange}
                 className="input-field"
-                placeholder="أدخل اسم الكلية..."
+                placeholder=""
                 required
               />
             </div>
@@ -250,7 +278,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 value={formData.subject}
                 onChange={handleChange}
                 className="input-field"
-                placeholder="أدخل اسم المادة أو المقرر..."
+                placeholder=""
                 required
               />
             </div>
@@ -283,7 +311,8 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                   alt="شعار الجامعة"
                   className="w-full h-full object-contain"
                   onError={(e) => {
-                    e.target.src = DEFAULT_LOGO_URL;
+                    e.target.onerror = null;
+                    e.target.src = DEFAULT_LOGO_BASE64;
                   }}
                 />
               </div>
@@ -323,7 +352,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 value={formData.title}
                 onChange={handleChange}
                 className="input-field font-bold text-base border-teal-600 focus:border-teal-700 text-teal-900"
-                placeholder="أدخل عنوان البحث الأكاديمي..."
+                placeholder=""
                 required
               />
             </div>
@@ -359,7 +388,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 value={formData.studentName}
                 onChange={handleChange}
                 className="input-field font-semibold"
-                placeholder="أدخل اسم الطالب أو الباحث..."
+                placeholder=""
                 required
               />
             </div>
@@ -372,7 +401,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 value={formData.level}
                 onChange={handleChange}
                 className="input-field font-semibold"
-                placeholder="مثال: المستوى الثاني / الماجستير..."
+                placeholder=""
                 required
               />
             </div>
@@ -385,7 +414,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 value={formData.supervisor}
                 onChange={handleChange}
                 className="input-field font-semibold"
-                placeholder="أدخل اسم المشرف العلمي..."
+                placeholder=""
                 required
               />
             </div>
@@ -398,7 +427,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 value={formData.semester}
                 onChange={handleChange}
                 className="input-field font-semibold"
-                placeholder="مثال: الفصل الدراسي الثاني..."
+                placeholder=""
               />
             </div>
 
@@ -410,7 +439,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 value={formData.academicYear}
                 onChange={handleChange}
                 className="input-field font-semibold"
-                placeholder="مثال: 1447–1448هـ..."
+                placeholder=""
                 required
               />
             </div>
@@ -423,7 +452,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 value={formData.gregorianYear}
                 onChange={handleChange}
                 className="input-field font-semibold"
-                placeholder="مثال: 2025–2026م..."
+                placeholder=""
                 required
               />
             </div>
@@ -433,10 +462,10 @@ const Step1Cover = ({ research, onSave, onNext }) => {
             <button
               type="submit"
               disabled={saving}
-              className="btn btn-primary px-8 py-3 text-base shadow-md shadow-teal-700/20"
+              className="btn btn-primary px-5 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 w-full sm:w-auto flex items-center justify-center gap-2"
             >
               <span>{saving ? 'جاري الحفظ...' : 'حفظ ومتابعة للمقدمة'}</span>
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5" />
             </button>
           </div>
         </form>
@@ -444,10 +473,10 @@ const Step1Cover = ({ research, onSave, onNext }) => {
 
       {/* ═══════ A4 DOCUMENT PREVIEW (BOTTOM) ═══════ */}
       <div className="w-full space-y-3">
-        <div className="max-w-4xl mx-auto flex items-center justify-between px-2">
+        <div className="max-w-4xl mx-auto flex items-center justify-between px-2 gap-2 flex-wrap sm:flex-nowrap">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-sm text-slate-800 font-cairo flex items-center gap-1.5">
-              <Move className="w-4 h-4 text-teal-700" />
+            <span className="font-bold text-xs sm:text-sm text-slate-800 font-cairo flex items-center gap-1.5">
+              <Move className="w-4 h-4 text-teal-700 shrink-0" />
               <span>لوحة تصميم الغلاف (A4 Canvas)</span>
             </span>
           </div>
@@ -463,9 +492,9 @@ const Step1Cover = ({ research, onSave, onNext }) => {
           </button>
         </div>
 
-        <div className="max-w-4xl mx-auto mb-2.5 px-3 py-1.5 bg-teal-50/80 border border-teal-200/80 rounded-lg text-[11px] text-teal-900 font-amiri flex items-center justify-between">
+        <div className="max-w-4xl mx-auto mb-2.5 px-3 py-1.5 bg-teal-50/80 border border-teal-200/80 rounded-lg text-[11px] text-teal-900 font-amiri flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
           <span>💡 انقر على أي عنصر واسحبه بحرية لتغيير موضعه، أو اسحب زوايا الشعار لتكبيره.</span>
-          <span className="badge badge-success text-[10px] font-bold py-0.5">تعديل مباشر</span>
+          <span className="badge badge-success text-[10px] font-bold py-0.5 shrink-0">تعديل مباشر</span>
         </div>
 
         <A4ScaleWrapper>

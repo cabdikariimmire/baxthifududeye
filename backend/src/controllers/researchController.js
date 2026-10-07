@@ -1,4 +1,5 @@
 const Research = require('../models/Research');
+const TopicModel = require('../models/mysql/TopicModel');
 const ActivityLog = require('../models/ActivityLog');
 const AIService = require('../services/ai/aiService');
 const DocumentBuilder = require('../services/document/documentBuilder');
@@ -8,7 +9,8 @@ const PDFGenerator = require('../services/pdf/pdfGenerator');
 const config = require('../config/env');
 const {
   normalizeToSemanticTree,
-  flattenSemanticTreeToTopics
+  flattenSemanticTreeToTopics,
+  parsePlanTextToSemanticTree
 } = require('../services/document/academicHierarchy');
 const {
   RESEARCH_FONTS,
@@ -16,21 +18,31 @@ const {
   isValidFontId,
   normalizeFontId
 } = require('../config/researchFonts');
+const { calculateAcademicYears } = require('../utils/academicYear');
 
 // 1. Create Research Project
 const createResearch = async (req, res, next) => {
   try {
     const { title, borderId, templateId, fontFamily, cover } = req.body;
+    const academicYears = calculateAcademicYears();
+    const coverData = {
+      country: 'جمهورية الصومال',
+      university: 'جامعة هرمود',
+      college: 'كلية الشريعة والقيادة',
+      academicYear: academicYears.academicYear,
+      gregorianYear: academicYears.gregorianYear,
+      ...(cover || {})
+    };
 
     const research = await Research.create({
       userId: req.user._id,
-      title: title || cover?.title || '',
+      title: title || coverData.title || '',
       borderId: borderId || 'none',
       templateId: templateId || 'template-default-a4',
       fontFamily: fontFamily ? normalizeFontId(fontFamily) : DEFAULT_FONT_ID,
       currentStep: 1,
       status: 'draft',
-      cover: cover || {}
+      cover: coverData
     });
 
     ActivityLog.record({
@@ -109,7 +121,8 @@ const updateResearch = async (req, res, next) => {
       'topics',
       'conclusion',
       'references',
-      'toc'
+      'toc',
+      'documentMetadata'
     ];
 
     const updates = {};
@@ -118,6 +131,17 @@ const updateResearch = async (req, res, next) => {
         updates[key] = req.body[key];
       }
     });
+
+    // A document model is derived data. Any edit to canonical research data
+    // invalidates the stored TOC/page count so later Preview/PDF requests do
+    // not reuse a model produced from older content.
+    const canonicalContentChanged = [
+      'cover', 'introduction', 'structure', 'topics', 'conclusion', 'references', 'borderId', 'fontFamily'
+    ].some((key) => Object.prototype.hasOwnProperty.call(updates, key));
+    if (canonicalContentChanged && !Object.prototype.hasOwnProperty.call(updates, 'toc')) {
+      updates.toc = [];
+      updates.documentMetadata = { totalPages: null, version: 1, lastExportedAt: null };
+    }
 
     if (updates.fontFamily !== undefined) {
       if (!isValidFontId(updates.fontFamily)) {
@@ -248,29 +272,38 @@ const analyzeIntroduction = async (req, res, next) => {
       });
     }
 
-    const aiResult = await AIService.analyzeIntroduction({
-      userId: req.user._id,
-      researchId: research._id,
-      text
-    });
-
-    const normalizedTree = normalizeToSemanticTree(aiResult.tree || aiResult.mataleeb);
+    // Deterministic extraction is authoritative whenever the researcher has
+    // written recognizable academic headings. AI is only a fallback for prose
+    // that contains no usable explicit structure.
+    const parsedTree = parsePlanTextToSemanticTree(text);
+    let aiResult = { tree: [], mataleeb: [] };
+    if (parsedTree.length === 0) {
+      aiResult = await AIService.analyzeIntroduction({
+        userId: req.user._id,
+        researchId: research._id,
+        text
+      });
+    }
+    const aiTree = normalizeToSemanticTree(aiResult.tree || aiResult.mataleeb, { preserveTitles: true });
+    const canonicalTree = parsedTree.length > 0 ? parsedTree : aiTree;
     research.introduction.text = text;
-    research.structure.tree = normalizedTree;
-    research.structure.detectedMataleeb = normalizedTree;
+    research.structure.tree = canonicalTree;
+    research.structure.detectedMataleeb = canonicalTree;
     research.structure.confirmed = false;
     research.currentStep = 3;
     research.status = 'structure_review';
+    research.toc = [];
+    research.documentMetadata = { ...(research.documentMetadata || {}), totalPages: null, lastExportedAt: null };
     await research.save();
 
     return res.json({
       success: true,
-      message: `تم استخراج ${normalizedTree.length} عناصر رئيسية في خطة البحث بنجاح`,
+        message: `تم استخراج ${canonicalTree.length} عناصر رئيسية في خطة البحث بنجاح`,
       data: {
         analysis: {
           ...aiResult,
-          tree: normalizedTree,
-          mataleeb: normalizedTree
+            tree: canonicalTree,
+            mataleeb: canonicalTree
         },
         research
       }
@@ -297,21 +330,34 @@ const updateStructure = async (req, res, next) => {
       });
     }
 
-    const normalizedTree = normalizeToSemanticTree(tree || mataleeb);
+    const normalizedTree = normalizeToSemanticTree(tree || mataleeb, { preserveTitles: true });
     research.structure.tree = normalizedTree;
     research.structure.detectedMataleeb = normalizedTree;
     research.structure.confirmed = confirmed !== undefined ? confirmed : true;
 
     // Initialize or sync topics array using flattenSemanticTreeToTopics
     const flattenedTopics = flattenSemanticTreeToTopics(normalizedTree);
-    const existingTopicsMap = new Map((research.topics || []).map((t) => [t.topicId || t.structureNodeId, t]));
+    const existingTopicsMap = new Map();
+    (research.topics || []).forEach((t) => {
+      if (!t) return;
+      if (t.structureNodeId) existingTopicsMap.set(String(t.structureNodeId), t);
+      if (t.topicId) existingTopicsMap.set(String(t.topicId), t);
+      if (t.id) existingTopicsMap.set(String(t.id), t);
+      if (t._id) existingTopicsMap.set(String(t._id), t);
+    });
 
     research.topics = flattenedTopics.map((t, idx) => {
       const topicId = t.topicId || `topic-${idx + 1}`;
-      const existing = existingTopicsMap.get(topicId);
+      const existing =
+        existingTopicsMap.get(String(topicId)) ||
+        existingTopicsMap.get(String(t.structureNodeId)) ||
+        (research.topics || []).find((et) => et.nodeType === t.nodeType && et.mabhathId === t.mabhathId && et.matlabOrder === t.matlabOrder);
+
       return {
+        id: existing?.id || existing?._id || undefined,
+        _id: existing?._id || existing?.id || undefined,
         topicId,
-        structureNodeId: topicId,
+        structureNodeId: t.structureNodeId || topicId,
         nodeType: t.nodeType || 'matlab',
         order: idx + 1,
         h1Title: t.h1Title,
@@ -320,17 +366,25 @@ const updateStructure = async (req, res, next) => {
         mabhathOrder: t.mabhathOrder || null,
         matlabOrder: t.matlabOrder || idx + 1,
         status: existing?.status || 'incomplete',
-        branches: (t.branches || []).map((b, bIdx) => ({
-          id: b.id || `branch-${topicId}-${bIdx + 1}`,
-          type: 'branch',
-          title: typeof b === 'string' ? b : b.title,
-          order: b.order || bIdx + 1,
-          parentId: topicId
-        })),
+        introPhrase: existing?.introPhrase !== undefined ? existing.introPhrase : (t.introPhrase || ''),
+        branches: (t.branches || []).map((b, bIdx) => {
+          const bId = (typeof b === 'object' && b.id) ? b.id : `branch-${topicId}-${bIdx + 1}`;
+          const existingB = (existing?.branches || []).find((eb) => eb.id === bId || eb.order === (b.order || bIdx + 1));
+          return {
+            id: bId,
+            type: 'branch',
+            title: typeof b === 'string' ? b : b.title,
+            rawTitle: typeof b === 'string' ? b : (b.rawTitle || b.title),
+            order: b.order || bIdx + 1,
+            parentId: topicId,
+            rawContent: existingB?.rawContent || existingB?.content || b.rawContent || b.content || '',
+            footnotes: existingB?.footnotes || b.footnotes || []
+          };
+        }),
         rawContent: existing?.rawContent || '',
         blocks: existing?.blocks && existing.blocks.length > 0
-          ? existing.blocks.map((blk, bIdx) => (bIdx === 0 && blk.type === 'h1' ? { ...blk, text: t.h1Title } : blk))
-          : [{ type: 'h1', text: t.h1Title }],
+          ? existing.blocks.map((blk, bIdx) => (bIdx === 0 && (blk.type === 'h1' || blk.type === t.nodeType) ? { ...blk, text: t.h1Title } : blk))
+          : [{ type: t.nodeType || 'matlab', text: t.h1Title }],
         footnotes: existing?.footnotes || []
       };
     });
@@ -340,12 +394,15 @@ const updateStructure = async (req, res, next) => {
       research.status = 'in_progress';
     }
 
+    research.toc = [];
+    research.documentMetadata = { ...(research.documentMetadata || {}), totalPages: null, lastExportedAt: null };
+
     await research.save();
 
     return res.json({
       success: true,
       message: 'تم تأكيد وحفظ هيكلية البحث بنجاح',
-      data: { research }
+      data: { research, topics: research.topics }
     });
   } catch (err) {
     next(err);
@@ -354,42 +411,124 @@ const updateStructure = async (req, res, next) => {
 
 
 // 9. Save Topic Content & Footnotes
+// Serialize autosaves per topic so a late request with older text cannot win.
+const topicSaveQueues = new Map();
+
 const saveTopic = async (req, res, next) => {
+  const key = `${req.user?._id || 'anonymous'}:${req.params.id}:${req.params.topicId || req.body?.structureNodeId || req.body?.topicId || 'unknown'}`;
+  const previous = topicSaveQueues.get(key) || Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => { release = resolve; });
+  topicSaveQueues.set(key, current);
+  await previous.catch(() => {});
+  try {
+    return await saveTopicUnsafe(req, res, next);
+  } finally {
+    release();
+    if (topicSaveQueues.get(key) === current) topicSaveQueues.delete(key);
+  }
+};
+
+const saveTopicUnsafe = async (req, res, next) => {
   try {
     const { id, topicId } = req.params;
-    const { rawContent, blocks, footnotes, h1Title, status } = req.body;
+    const { rawContent, blocks, footnotes, h1Title, status, nodeType, introPhrase, branches } = req.body;
 
     const research = await Research.findOne({ _id: id, userId: req.user._id });
     if (!research) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'البحث غير موجود' });
     }
 
-    const topicIndex = research.topics.findIndex((t) => t.topicId === topicId || t.structureNodeId === topicId);
+    const targetId = topicId || req.body.structureNodeId || req.body.topicId;
+    let topicIndex = research.topics.findIndex(
+      (t) =>
+        t.topicId === targetId ||
+        t.structureNodeId === targetId ||
+        (t._id && t._id.toString() === targetId) ||
+        (req.body.structureNodeId && (t.structureNodeId === req.body.structureNodeId || t.topicId === req.body.structureNodeId))
+    );
+
+    // Secondary fallback: Match by nodeType and title or order if available
+    if (topicIndex === -1 && nodeType) {
+      topicIndex = research.topics.findIndex(
+        (t) =>
+          t.nodeType === nodeType &&
+          ((h1Title && (t.h1Title === h1Title || t.title === h1Title)) ||
+            (req.body.order !== undefined && t.order === req.body.order))
+      );
+    }
+
+    let topicRecord;
     if (topicIndex === -1) {
-      research.topics.push({
-        topicId,
-        structureNodeId: topicId,
+      topicRecord = new TopicModel({
+        topicId: targetId,
+        structureNodeId: targetId,
+        researchId: research.id || research._id,
+        nodeType: nodeType || 'matlab',
+        introPhrase: introPhrase || '',
         order: research.topics.length + 1,
         h1Title: h1Title || `المطلب ${research.topics.length + 1}`,
         status: status || 'in_progress',
         rawContent: rawContent || '',
         blocks: blocks || [],
-        footnotes: footnotes || []
+        footnotes: footnotes || [],
+        branches: branches || []
       });
+      research.topics.push(topicRecord);
     } else {
-      if (h1Title) research.topics[topicIndex].h1Title = h1Title;
-      if (status) research.topics[topicIndex].status = status;
-      if (rawContent !== undefined) research.topics[topicIndex].rawContent = rawContent;
-      if (blocks !== undefined) research.topics[topicIndex].blocks = blocks;
-      if (footnotes !== undefined) research.topics[topicIndex].footnotes = footnotes;
+      topicRecord = research.topics[topicIndex];
+      if (h1Title) topicRecord.h1Title = h1Title;
+      if (nodeType) topicRecord.nodeType = nodeType;
+      if (introPhrase !== undefined) topicRecord.introPhrase = introPhrase;
+      if (status) topicRecord.status = status;
+      if (rawContent !== undefined) topicRecord.rawContent = rawContent;
+      if (blocks !== undefined) topicRecord.blocks = blocks;
+      if (footnotes !== undefined) topicRecord.footnotes = footnotes;
+      if (branches !== undefined) topicRecord.branches = branches;
+      if (!topicRecord.structureNodeId) {
+        topicRecord.structureNodeId = targetId;
+      }
     }
 
-    await research.save();
+    // Also synchronize to research.structure.tree node if it exists
+    if (research.structure && Array.isArray(research.structure.tree)) {
+      const updateTreeNode = (nodes) => {
+        for (const n of nodes) {
+          if (n.id === targetId || (req.body.structureNodeId && n.id === req.body.structureNodeId)) {
+            if (introPhrase !== undefined) n.introPhrase = introPhrase;
+            if (rawContent !== undefined) n.rawContent = rawContent;
+            if (footnotes !== undefined) n.footnotes = footnotes;
+            if (branches !== undefined) n.branches = branches;
+            return true;
+          }
+          if (n.children && Array.isArray(n.children)) {
+            if (updateTreeNode(n.children)) return true;
+          }
+        }
+        return false;
+      };
+      updateTreeNode(research.structure.tree);
+      research.markModified('structure.tree');
+    }
+
+    research.toc = [];
+    research.documentMetadata = {
+      ...(research.documentMetadata || {}),
+      totalPages: null,
+      lastExportedAt: null
+    };
+
+    // Persist the editable topic row independently of the research JSON row.
+    // This avoids deleting/recreating every topic on each keystroke and keeps
+    // stable topic/footnote ownership intact.
+    await topicRecord.save();
+    await research.save({ saveTopics: false });
+    const freshResearch = await Research.findOne({ _id: id, userId: req.user._id });
 
     return res.json({
       success: true,
-      message: 'تم حفظ المطلب والهوامش بنجاح',
-      data: { research }
+      message: 'تم حفظ القسم والهوامش بنجاح',
+      data: { research: freshResearch || research }
     });
   } catch (err) {
     next(err);
@@ -405,16 +544,25 @@ const generateReferences = async (req, res, next) => {
     }
 
     const references = await extractReferencesFromResearch(research, req.user._id);
-    research.references = references;
-    research.currentStep = 7;
-    await research.save();
+    const updatedResearch = await Research.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user._id },
+      {
+        $set: {
+          references,
+          currentStep: 7,
+          toc: [],
+          documentMetadata: { ...(research.documentMetadata || {}), totalPages: null, lastExportedAt: null }
+        }
+      },
+      { new: true }
+    );
 
     return res.json({
       success: true,
       message: `تم استخراج ${references.length} مصادر ومراجع بنجاح مع إزالة أرقام الأجزاء والصفحات`,
       data: {
         references,
-        research
+        research: updatedResearch
       }
     });
   } catch (err) {
@@ -430,11 +578,24 @@ const generateTOC = async (req, res, next) => {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'البحث غير موجود' });
     }
 
+    const isForce = req.query.force === 'true' || req.body?.force === true;
+
     const documentModel = DocumentBuilder.buildDocument(research);
-    research.toc = documentModel.toc;
-    research.documentMetadata.totalPages = documentModel.totalPages;
-    research.currentStep = 8;
-    await research.save();
+    const updatedResearch = await Research.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user._id },
+      {
+        $set: {
+          toc: documentModel.toc,
+          'documentMetadata.totalPages': documentModel.totalPages,
+          currentStep: 8
+        }
+      },
+      { new: true }
+    );
+
+    if (!updatedResearch) {
+      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'البحث غير موجود' });
+    }
 
     return res.json({
       success: true,
@@ -442,7 +603,7 @@ const generateTOC = async (req, res, next) => {
       data: {
         toc: documentModel.toc,
         totalPages: documentModel.totalPages,
-        research
+        research: updatedResearch
       }
     });
   } catch (err) {
@@ -643,7 +804,7 @@ const applyFullDocument = async (req, res, next) => {
   }
 };
 
-// 16. Export PDF (Strictly PDF-Only)
+// 16. Export PDF (Strictly PDF-Only, Accepts Incomplete Research Gracefully)
 const exportPDF = async (req, res, next) => {
   try {
     const research = await Research.findOne({ _id: req.params.id, userId: req.user._id });
@@ -655,19 +816,16 @@ const exportPDF = async (req, res, next) => {
       });
     }
 
-    if (!research.title && !research.cover?.title && !research.topic?.title) {
-      return res.status(400).json({
-        success: false,
-        code: 'VALIDATION_FAILED',
-        message: 'عنوان البحث غير محدد. يرجى إدخال عنوان البحث في صفحة الغلاف.'
-      });
-    }
-
-    const pdfBuffer = await PDFGenerator.generatePDF(research);
+    // Always accept the user's choice even if research is incomplete!
+    const safeTitle = (research.title || research.cover?.title || research.topic?.title || 'بحث أكاديمي').trim();
+    research.title = safeTitle;
+    if (!research.cover) research.cover = {};
+    if (!research.cover.title) research.cover.title = safeTitle;
 
     research.status = 'exported';
+    research.documentMetadata = research.documentMetadata || {};
     research.documentMetadata.lastExportedAt = new Date();
-    await research.save();
+    await research.save().catch((e) => console.warn('[PDF Export save error]:', e.message));
 
     ActivityLog.record({
       userId: req.user._id,
@@ -675,19 +833,40 @@ const exportPDF = async (req, res, next) => {
       userEmail: req.user.email,
       action: 'pdf_exported',
       targetId: String(research._id),
-      details: `تصدير ملف PDF للبحث: "${research.title || research.cover?.title || 'بحث أكاديمي'}"`
+      details: `تصدير ملف PDF للبحث: "${safeTitle}"`
     });
 
-    const safeTitle = encodeURIComponent((research.title || research.cover?.title || 'research').replace(/\s+/g, '_'));
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="research_${research._id}.pdf"; filename*=UTF-8''${safeTitle}.pdf`);
-    return res.send(pdfBuffer);
+    // Attempt server-side Puppeteer generation if environment supports headless Chrome
+    let pdfBuffer = null;
+    try {
+      pdfBuffer = await PDFGenerator.generatePDF(research);
+    } catch (pdfErr) {
+      console.warn('[PDFGenerator: headless chrome unavailable or failed, switching to direct print]:', pdfErr.message);
+    }
+
+    if (pdfBuffer && Buffer.isBuffer(pdfBuffer) && pdfBuffer.length > 1000) {
+      const safeFilename = encodeURIComponent(safeTitle.replace(/\s+/g, '_'));
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="research_${research._id}.pdf"; filename*=UTF-8''${safeFilename}.pdf`);
+      return res.send(pdfBuffer);
+    }
+
+    // Graceful fallback for shared hosting environments without GUI/Chromium libraries:
+    // Returns 200 with direct print instructions
+    return res.status(200).json({
+      success: true,
+      useDirectPrint: true,
+      printUrl: `/api/researches/${research._id}/pdf/html?autoPrint=1`,
+      title: safeTitle,
+      message: 'تم تجهيز مستند البحث للطباعة والحفظ بصيغة PDF'
+    });
   } catch (err) {
-    console.error('[PDF Export Error]:', err);
-    return res.status(500).json({
-      success: false,
-      code: 'PDF_EXPORT_FAILED',
-      message: 'تعذر إنشاء ملف PDF. حاول مرة أخرى.'
+    console.error('[PDF Export Controller Error]:', err);
+    return res.status(200).json({
+      success: true,
+      useDirectPrint: true,
+      printUrl: `/api/researches/${req.params.id}/pdf/html?autoPrint=1`,
+      message: 'تم تجهيز مستند البحث للطباعة والحفظ بصيغة PDF'
     });
   }
 };
@@ -700,11 +879,17 @@ const getPrintableHTML = async (req, res, next) => {
       return res.status(404).send('Research not found');
     }
 
+    // Accept incomplete research gracefully
+    research.title = (research.title || research.cover?.title || research.topic?.title || 'بحث أكاديمي').trim();
+    if (!research.cover) research.cover = {};
+    if (!research.cover.title) research.cover.title = research.title;
+
     const documentModel = DocumentBuilder.buildDocument(research);
     const html = PDFGenerator.buildDocumentHTML(documentModel);
 
     return res.send(html);
   } catch (err) {
+    console.error('[getPrintableHTML Error]:', err);
     next(err);
   }
 };

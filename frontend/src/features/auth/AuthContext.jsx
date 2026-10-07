@@ -60,16 +60,7 @@ export const AuthProvider = ({ children }) => {
     }
   }, [isClerkLoaded, isSignedIn, refreshCurrentUser]);
 
-  // Unified user object merging Clerk identity and backend MongoDB attributes / localStorage fallback
-  const localAuthToken = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-  const localUserJson = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
-  let localUser = null;
-  if (localUserJson) {
-    try {
-      localUser = JSON.parse(localUserJson);
-    } catch (_) {}
-  }
-
+  // Unified user object built exclusively from Clerk + MongoDB backend profile
   const user = isSignedIn
     ? {
         id: mongoUser?.id || mongoUser?._id || clerkUser?.id,
@@ -80,9 +71,9 @@ export const AuthProvider = ({ children }) => {
         imageUrl: clerkUser?.imageUrl,
         createdAt: mongoUser?.createdAt || clerkUser?.createdAt
       }
-    : (localAuthToken && localUser ? localUser : null);
+    : null;
 
-  const isAuthenticated = !!isSignedIn || (!!localAuthToken && !!localUser);
+  const isAuthenticated = !!isSignedIn;
   const isAdmin = !!user && (user.role === 'admin' || user.role === 'super_admin');
   const isSuperAdmin = !!user && user.role === 'super_admin';
 
@@ -94,10 +85,6 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       console.error('Sign out error:', err);
     } finally {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('user');
-      }
       setMongoUser(null);
       setError(null);
     }
@@ -107,7 +94,7 @@ export const AuthProvider = ({ children }) => {
     user,
     mongoUser,
     clerkUser,
-    loading: !isClerkLoaded && !(localAuthToken && localUser),
+    loading: !isClerkLoaded,
     syncLoading,
     error,
     isAuthenticated,

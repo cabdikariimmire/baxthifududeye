@@ -18,9 +18,10 @@ const A4ScaleWrapper = ({ children, className = '', pageCount = 1 }) => {
 
   const recalcScale = useCallback(() => {
     if (!containerRef.current) return;
-    const containerWidth = containerRef.current.clientWidth;
-    // Add padding allowance (32px = 16px each side)
-    const availableWidth = containerWidth - 32;
+    const rect = containerRef.current.getBoundingClientRect();
+    const style = window.getComputedStyle(containerRef.current);
+    const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const availableWidth = Math.max(0, rect.width - padX);
     const newScale = Math.min(1, availableWidth / A4_WIDTH_PX);
     setScale(newScale);
   }, []);
@@ -39,8 +40,11 @@ const A4ScaleWrapper = ({ children, className = '', pageCount = 1 }) => {
     return () => ro.disconnect();
   }, [recalcScale]);
 
-  // Calculate the scaled height so the container doesn't collapse
-  const scaledHeight = A4_HEIGHT_PX * scale * pageCount + (pageCount > 1 ? (pageCount - 1) * 32 * scale : 0);
+  // Total unscaled height of the pages plus inter-page gaps
+  const unscaledHeight = A4_HEIGHT_PX * pageCount + (pageCount > 1 ? (pageCount - 1) * 32 : 0);
+  // Calculate scaled height to pull following layout up and eliminate dead space
+  const scaledHeight = unscaledHeight * scale;
+  const heightDifference = scaledHeight - unscaledHeight;
 
   return (
     <div
@@ -54,14 +58,11 @@ const A4ScaleWrapper = ({ children, className = '', pageCount = 1 }) => {
           transformOrigin: 'top center',
           width: `${A4_WIDTH_PX}px`,
           minHeight: `${A4_HEIGHT_PX}px`,
+          marginBottom: scale < 1 ? `${heightDifference}px` : undefined,
         }}
       >
         {children}
       </div>
-      {/* Spacer to maintain correct layout flow */}
-      {scale < 1 && (
-        <div style={{ height: `${scaledHeight - A4_HEIGHT_PX * pageCount}px` }} aria-hidden="true" />
-      )}
     </div>
   );
 };

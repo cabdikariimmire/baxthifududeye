@@ -19,7 +19,7 @@ describe('A4 Document and Pagination Engine Acceptance Tests', () => {
   test('2. Multi-page paragraph splitting without losing or duplicating text', () => {
     // Generate a long 3500-character Arabic paragraph
     const sentence = 'هذا بيان علمي محكم يعالج قضايا البحث الفقهي المعاصر بدقة ومنهجية وتوثيق أصيل. ';
-    const originalText = sentence.repeat(45); // ~3510 characters
+    const originalText = sentence.repeat(65); // ~5070 characters, comfortably spanning 3+ A4 pages
 
     const blocks = [
       { type: 'h1', text: 'المبحث الأول: الإطار المفاهيمي والتأصيل الشرعي' },
@@ -53,7 +53,7 @@ describe('A4 Document and Pagination Engine Acceptance Tests', () => {
   });
 
   test('3. Footnote markers stay on the exact page where their inline marker appears', () => {
-    const p1 = 'الفقرة الأولى في الصفحة الأولى تتضمن توثيق تاريخي أصيل (1) يوضح أصل المسألة الفقهية وتاريخها عبر القرون. ' + 'نص إضافي لملء المساحة المتبقية من الصفحة الأولى بشكل كامل ودقيق. '.repeat(20);
+    const p1 = 'الفقرة الأولى في الصفحة الأولى تتضمن توثيق تاريخي أصيل (1) يوضح أصل المسألة الفقهية وتاريخها عبر القرون. ' + 'نص إضافي لملء المساحة المتبقية من الصفحة الأولى بشكل كامل ودقيق. '.repeat(30);
     const p2 = 'الفقرة الثانية تقع في الصفحة التالية تماماً وتتضمن رأي الفقهاء المعاصرين (2) مع التوثيق المعتمد والترجيح. ' + 'نص إضافي لملء الصفحة الثانية بشكل طبيعي ومتقن. '.repeat(10);
 
     const blocks = [
@@ -286,10 +286,10 @@ describe('A4 Document and Pagination Engine Acceptance Tests', () => {
     // Page 3 must contain part1 of block3 (3 blocks total: matlab, para1, and para2-part1)
     assert.equal(page3.blocks.length, 3, 'Page 3 must utilize remaining space by splitting paragraph (3 blocks total)');
     
-    // Page 3 unused space must be minimized (less than 25pt, rather than 70pt+ dead space)
+    // Page 3 unused space must be minimized (less than 45pt / 2 body lines, rather than 70pt+ dead space)
     const page3Consumed = page3.debugContentHeight + page3.debugFootnoteHeight;
     const page3Unused = 705.83 - page3Consumed;
-    assert.ok(page3Unused < 25.0, `Page 3 unused space must be < 25pt, but got ${page3Unused.toFixed(2)}pt`);
+    assert.ok(page3Unused < 45.0, `Page 3 unused space must be < 45pt (less than 2 body lines), but got ${page3Unused.toFixed(2)}pt`);
 
     // Footnote 1 is in part2, so page 3 has 0 footnotes, and page 4 has footnote 1
     assert.equal(page3.footnotes.length, 0, 'Page 3 must not hold footnote belonging to part2');

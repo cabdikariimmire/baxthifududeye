@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Layers,
   Plus,
@@ -16,8 +16,6 @@ import {
   ACADEMIC_LEVELS,
   normalizeToSemanticTree,
   getArabicOrdinal,
-  stripAcademicPrefix,
-  formatAcademicHeadingTitle,
   flattenSemanticTreeToTopics
 } from '../../../utils/academicHierarchy';
 import ArabicTypoInput from '../../../components/ArabicTypoInput';
@@ -33,12 +31,21 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
       : research?.topics?.length
       ? research.topics
       : [];
-    return normalizeToSemanticTree(raw);
+    return normalizeToSemanticTree(raw, { preserveTitles: true });
   }, [research]);
 
   const [tree, setTree] = useState(initialTree);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+
+  // The Step 2 analysis response can update the parent research object just
+  // before Step 3 mounts. If the first render saw the old empty object, bring
+  // the saved canonical tree into the editor once it becomes available.
+  useEffect(() => {
+    if (tree.length === 0 && initialTree.length > 0) {
+      setTree(initialTree);
+    }
+  }, [initialTree, tree.length]);
 
   const hasMabhath = tree.some((n) => n.type === ACADEMIC_LEVELS.MABHATH);
 
@@ -77,15 +84,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
             title: 'موضوع المطلب الأول',
             parentId: `mabhath-${newMbOrder}`,
             order: 1,
-            children: [
-              {
-                id: `branch-${newMbOrder}-1-1`,
-                type: ACADEMIC_LEVELS.BRANCH,
-                title: 'فرع توضيحي أول',
-                parentId: `matlab-${newMbOrder}-1`,
-                order: 1
-              }
-            ]
+            children: []
           }
         ]
       };
@@ -106,15 +105,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
         title: `عنوان المطلب ${matlabOrdinal}`,
         parentId: targetMabhath.id,
         order: newMatlabOrder,
-        children: [
-          {
-            id: `branch-${Date.now()}`,
-            type: ACADEMIC_LEVELS.BRANCH,
-            title: 'فرع توضيحي',
-            parentId: `matlab-${targetMabhath.id}-${Date.now()}`,
-            order: 1
-          }
-        ]
+        children: []
       };
 
       const updated = tree.map((mb, idx) => {
@@ -136,15 +127,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
         title: `عنوان المطلب ${matlabOrdinal}`,
         parentId: null,
         order: newMatlabOrder,
-        children: [
-          {
-            id: `branch-${Date.now()}`,
-            type: ACADEMIC_LEVELS.BRANCH,
-            title: 'فرع توضيحي',
-            parentId: `matlab-${Date.now()}`,
-            order: 1
-          }
-        ]
+        children: []
       };
       setTree([...tree, newMatlab]);
     }
@@ -318,6 +301,12 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
 
   // 8. CONFIRM AND PERSIST
   const handleConfirmStructure = async () => {
+    const targetId = research?._id || research?.id;
+    if (!targetId || targetId === 'draft' || targetId === 'new') {
+      setError('يرجى حفظ بيانات البحث أولاً أو إعادة تحميل الصفحة.');
+      return;
+    }
+
     setSaving(true);
     setError(null);
 
@@ -334,7 +323,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
         branches: t.branches
       }));
 
-      const res = await api.patch(`/researches/${research._id}/structure`, {
+      const res = await api.patch(`/researches/${targetId}/structure`, {
         tree,
         mataleeb: detectedMataleeb,
         confirmed: true
@@ -355,16 +344,16 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-6">
         {/* Header with Semantic Level Indicators */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
           <div>
             <div className="flex items-center gap-2">
-              <span className="p-2 rounded-xl bg-teal-50 text-teal-800">
+              <span className="p-2 rounded-xl bg-teal-50 text-teal-800 shrink-0">
                 <FolderTree className="w-5 h-5" />
               </span>
               <div>
-                <h2 className="text-xl font-bold text-slate-900 font-cairo">
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-cairo">
                   ٣. مراجعة وتأكيد الهيكلية الأكاديمية (شجرة المباحث والمطالب)
                 </h2>
                 <p className="text-xs text-slate-500 font-amiri mt-0.5">
@@ -376,7 +365,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
             <button
               type="button"
               onClick={handleAddMabhath}
@@ -438,7 +427,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
           <div className="space-y-6">
             {tree.map((mabhath, mbIdx) => {
               const mbOrdinal = getArabicOrdinal(mbIdx + 1);
-              const cleanMbTitle = stripAcademicPrefix(mabhath.title) || mabhath.title;
+              const cleanMbTitle = mabhath.title;
 
               return (
                 <div
@@ -484,7 +473,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
 
                     {(mabhath.children || []).map((matlab, mIdx) => {
                       const matlabOrdinal = getArabicOrdinal(mIdx + 1);
-                      const cleanMatlabTitle = stripAcademicPrefix(matlab.title) || matlab.title;
+                      const cleanMatlabTitle = matlab.title;
 
                       return (
                         <div
@@ -522,7 +511,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
                           <div className="pr-6 space-y-2 border-r-2 border-teal-300 mr-2">
                             {(matlab.children || []).map((branch, bIdx) => {
                               const branchOrdinal = getArabicOrdinal(bIdx + 1);
-                              const cleanBranchTitle = stripAcademicPrefix(branch.title) || branch.title;
+                              const cleanBranchTitle = branch.title;
 
                               return (
                                 <div key={branch.id || bIdx} className="flex items-center gap-2">
@@ -586,7 +575,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
           <div className="space-y-4">
             {tree.map((matlab, mIdx) => {
               const matlabOrdinal = getArabicOrdinal(mIdx + 1);
-              const cleanMatlabTitle = stripAcademicPrefix(matlab.title) || matlab.title;
+              const cleanMatlabTitle = matlab.title;
 
               return (
                 <div
@@ -628,7 +617,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
                   <div className="pr-6 space-y-2 border-r-2 border-teal-300 mr-3">
                     {(matlab.children || []).map((branch, bIdx) => {
                       const branchOrdinal = getArabicOrdinal(bIdx + 1);
-                      const cleanBranchTitle = stripAcademicPrefix(branch.title) || branch.title;
+                      const cleanBranchTitle = branch.title;
 
                       return (
                         <div key={branch.id || bIdx} className="flex items-center gap-2">
@@ -672,8 +661,8 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
         )}
 
         {/* Navigation & Confirm Action */}
-        <div className="pt-6 border-t border-slate-200 mt-6 flex items-center justify-between">
-          <button type="button" onClick={onPrev} className="btn btn-secondary">
+        <div className="pt-6 border-t border-slate-200 mt-6 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+          <button type="button" onClick={onPrev} className="btn btn-secondary text-xs sm:text-sm">
             <ArrowRight className="w-4 h-4" />
             <span>السابق (المقدمة)</span>
           </button>
@@ -682,11 +671,11 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
             type="button"
             onClick={handleConfirmStructure}
             disabled={saving}
-            className="btn btn-primary px-8 py-3 text-base shadow-md shadow-teal-700/20 flex items-center gap-2 font-bold font-cairo"
+            className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-2 font-bold font-cairo"
           >
-            <CheckCircle className="w-5 h-5" />
-            <span>{saving ? 'جاري التأكيد...' : 'تأكيد الهيكلية والبدء في المحتوى'}</span>
-            <ArrowLeft className="w-5 h-5" />
+            <CheckCircle className="w-4 sm:w-5 h-4 sm:h-5" />
+            <span>{saving ? 'جاري التأكيد...' : 'تأكيد الهيكلية'}</span>
+            <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5" />
           </button>
         </div>
       </div>

@@ -8,47 +8,147 @@ import {
   PlusCircle,
   ShieldCheck,
   AlertCircle,
-  ArrowRight
+  ArrowRight,
+  Loader2
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../../../services/api';
+import { jsPDF } from 'jspdf';
+import html2canvas from 'html2canvas';
 
 const Step10Export = ({ research, onPrev }) => {
   const [downloadingPDF, setDownloadingPDF] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState('');
   const [error, setError] = useState(null);
 
-  // Download PDF Handler
+  // Direct PDF Download Handler — Downloads an authentic .pdf file directly to disk
   const handleDownloadPDF = async () => {
     setDownloadingPDF(true);
+    setDownloadProgress('جاري تحضير صفحات البحث...');
     setError(null);
-    try {
-      const response = await api.post(
-        `/researches/${research._id}/pdf`,
-        {},
-        {
-          responseType: 'blob'
-        }
-      );
 
-      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
-      const link = document.createElement('a');
-      link.href = url;
-      const cleanTitle = (research.title || research.cover?.title || 'بحث_اكاديمي').replace(/\s+/g, '_');
-      link.setAttribute('download', `${cleanTitle}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+    let iframe = null;
+    try {
+      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || (typeof window !== 'undefined' && window.innerWidth < 768);
+      const renderScale = isMobile ? 0.95 : 1.25;
+      const jpegQuality = isMobile ? 0.70 : 0.85;
+      const BATCH_SIZE = isMobile ? 3 : 2;
+
+      // 1. Fetch the authentic, styled A4 document HTML via authenticated session
+      const htmlRes = await api.get(`/researches/${research._id}/pdf/html`);
+      const html = htmlRes.data;
+
+      if (!html || typeof html !== 'string') {
+        throw new Error('تعذر جلب محتوى البحث من الخادم');
+      }
+
+      // 2. Create an isolated GPU-composited sandbox iframe (avoid off-screen coordinate penalties)
+      iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.left = '0';
+      iframe.style.top = '0';
+      iframe.style.width = '794px';
+      iframe.style.height = '1123px';
+      iframe.style.border = '0';
+      iframe.style.opacity = '0.001';
+      iframe.style.pointerEvents = 'none';
+      iframe.style.zIndex = '-9999';
+      document.body.appendChild(iframe);
+      iframe.srcdoc = html;
+
+      // 3. Wait for iframe DOM and web fonts to fully render
+      await new Promise((resolve) => {
+        iframe.onload = () => {
+          const doc = iframe.contentDocument || iframe.contentWindow?.document;
+          if (doc && doc.fonts && doc.fonts.ready) {
+            doc.fonts.ready.then(() => setTimeout(resolve, 80)).catch(() => setTimeout(resolve, 150));
+          } else {
+            setTimeout(resolve, 200);
+          }
+        };
+      });
+
+      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+      if (!doc) {
+        throw new Error('فشل تهيئة محرك المستند');
+      }
+
+      // Hide the screen toolbar if present in the sandbox
+      const toolbar = doc.querySelector('.no-print');
+      if (toolbar) toolbar.style.display = 'none';
+
+      // 4. Query all generated A4 pages
+      const pageElements = Array.from(doc.querySelectorAll('.a4-page'));
+      if (pageElements.length === 0) {
+        throw new Error('لم يتم العثور على صفحات المستند لتوليد PDF');
+      }
+
+      // 5. Build high-fidelity A4 PDF using jsPDF with concurrent accelerated rendering
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+        compress: true
+      });
+
+      for (let i = 0; i < pageElements.length; i += BATCH_SIZE) {
+        const batch = pageElements.slice(i, i + BATCH_SIZE);
+        const percent = Math.min(98, Math.round(((i + batch.length) / pageElements.length) * 100));
+        setDownloadProgress(`جاري تجهيز وتحميل ملف الـ PDF (${percent}%)...`);
+
+        const batchCanvases = await Promise.all(
+          batch.map((pageEl) =>
+            html2canvas(pageEl, {
+              scale: renderScale,
+              useCORS: true,
+              allowTaint: true,
+              backgroundColor: '#ffffff',
+              logging: false,
+              imageTimeout: 0,
+              removeContainer: true,
+              windowWidth: 794,
+              windowHeight: 1123
+            })
+          )
+        );
+
+        for (let j = 0; j < batchCanvases.length; j++) {
+          const canvas = batchCanvases[j];
+          const imgData = canvas.toDataURL('image/jpeg', jpegQuality);
+          if (i + j > 0) {
+            pdf.addPage('a4', 'portrait');
+          }
+          pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+          // Immediately free canvas bitmap memory to keep mobile browser smooth
+          canvas.width = 1;
+          canvas.height = 1;
+        }
+      }
+
+      setDownloadProgress('جاري حفظ الملف على جهازك...');
+      const cleanTitle = (research.title || research.cover?.title || 'بحث_أكاديمي').replace(/\s+/g, '_');
+      pdf.save(`${cleanTitle}.pdf`);
     } catch (err) {
-      console.error('[PDF Download Error]:', err);
-      setError('تعذر إنشاء ملف PDF. تأكد من اكتمال عناصر البحث وحاول مرة أخرى.');
+      console.error('[Direct PDF Download Error]:', err);
+      setError('تعذر إنشاء وتنزيل ملف PDF تلقائياً. يمكنك استخدام زر "معاينة الطباعة المباشرة" لفتح المستند وطباعته.');
     } finally {
+      if (iframe && iframe.parentNode) {
+        iframe.parentNode.removeChild(iframe);
+      }
       setDownloadingPDF(false);
+      setDownloadProgress('');
     }
   };
 
+  // Open Direct Print View in a Separate Independent Tab
   const handleOpenPrintView = () => {
-    window.open(`/api/researches/${research._id}/pdf/html`, '_blank');
+    try {
+      const token = localStorage.getItem('token');
+      const url = `/api/researches/${research._id}/pdf/html${token ? `?token=${token}` : ''}`;
+      window.open(url, '_blank');
+    } catch (_) {
+      window.open(`/api/researches/${research._id}/pdf/html`, '_blank');
+    }
   };
 
   const totalPages = Number(research?.documentMetadata?.totalPages) || null;
@@ -67,7 +167,7 @@ const Step10Export = ({ research, onPrev }) => {
           </h1>
 
           <p className="text-teal-100 text-sm font-amiri leading-relaxed">
-            تمت صياغة وتنسيق البحث وفق المعايير الجامعية الصارمة بصفحات A4 معتمدة وهوامش سفلية مدمجة بكل صفحة وفهرس موضوعات آلي. المنصة هي المصدر الحصري والمعتمد للبحث.
+            تمت صياغة وتنسيق البحث وفق المعايير الجامعية الصارمة بصفحات A4 معتمدة وهوامش سفلية مدمجة بكل صفحة وفهرس موضوعات آلي. يمكنك تحميل ملف PDF مباشرة إلى جهازك أو فتح صفحة الطباعة في تبويب مستقل.
           </p>
 
           {/* Action Buttons */}
@@ -75,18 +175,22 @@ const Step10Export = ({ research, onPrev }) => {
             <button
               onClick={handleDownloadPDF}
               disabled={downloadingPDF}
-              className="btn bg-white text-teal-950 hover:bg-teal-50 px-8 py-4 text-base font-black shadow-xl flex items-center gap-3 transition-transform active:scale-95 cursor-pointer"
+              className="btn bg-white text-teal-950 hover:bg-teal-50 px-5 sm:px-8 py-3 sm:py-4 text-sm sm:text-base font-black shadow-xl flex items-center justify-center gap-3 transition-transform active:scale-95 cursor-pointer w-full sm:w-auto"
             >
-              <Download className={`w-5 h-5 text-teal-800 ${downloadingPDF ? 'animate-bounce' : ''}`} />
-              <span>{downloadingPDF ? 'جاري إنشاء وتجهيز PDF...' : 'تحميل PDF (مستند قياسي A4)'}</span>
+              {downloadingPDF ? (
+                <Loader2 className="w-5 h-5 text-teal-800 animate-spin" />
+              ) : (
+                <Download className="w-5 h-5 text-teal-800" />
+              )}
+              <span>{downloadingPDF ? (downloadProgress || 'جاري تجهيز وتنزيل PDF...') : 'تحميل PDF (مستند قياسي A4)'}</span>
             </button>
 
             <button
               onClick={handleOpenPrintView}
-              className="btn bg-teal-800/60 hover:bg-teal-700/80 text-white border border-teal-500/40 px-6 py-4 text-sm font-bold backdrop-blur-md flex items-center gap-2 cursor-pointer"
+              className="btn bg-teal-800/60 hover:bg-teal-700/80 text-white border border-teal-500/40 px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm font-bold backdrop-blur-md flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto"
             >
               <Printer className="w-4 h-4" />
-              <span>معاينة الطباعة المباشرة</span>
+              <span>معاينة الطباعة المباشرة (تبويب منفصل)</span>
             </button>
           </div>
         </div>
@@ -99,19 +203,8 @@ const Step10Export = ({ research, onPrev }) => {
         </div>
       )}
 
-      {/* Canonical Source Notice */}
-      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 text-xs text-slate-600 leading-relaxed font-amiri space-y-1">
-        <div className="font-bold text-slate-900 flex items-center gap-2 text-sm font-cairo">
-          <ShieldCheck className="w-4 h-4 text-teal-700" />
-          <span>الموقع هو المصدر الوحيد والحصري للبحث الأكاديمي</span>
-        </div>
-        <p>
-          ملف PDF المصدر هو المنتج النهائي المعتمد وفق المعايير الأكاديمية القياسية (A4). في حال رغبتك بإجراء أي تعديلات علمية أو لغوية على متن البحث أو إضافة مصادر وهوامش جديدة، يرجى دائماً العودة إلى محرر المنصة، تعديل البحث هنا، ثم إعادة توليد ملف PDF الجديد.
-        </p>
-      </div>
-
       {/* Research Summary Card */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4">
         <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
           <FileText className="w-5 h-5 text-teal-700" />
           <span>بطاقة وبيانات البحث المنجز</span>

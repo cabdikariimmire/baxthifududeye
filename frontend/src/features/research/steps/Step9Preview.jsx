@@ -236,11 +236,11 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
       </div>
 
       {/* Bottom Actions */}
-      <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
+      <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onPrev}
-          className="btn btn-secondary"
+          className="btn btn-secondary text-xs sm:text-sm"
         >
           <ArrowRight className="w-4 h-4" />
           <span>السابق (الفهرس)</span>
@@ -249,10 +249,10 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
         <button
           type="button"
           onClick={onNext}
-          className="btn btn-primary px-8 py-3 text-base shadow-md shadow-teal-700/20"
+          className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20"
         >
           <span>تأكيد المستند والانتقال لتصدير PDF</span>
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
       </div>
     </div>

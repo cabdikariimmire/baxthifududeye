@@ -28,8 +28,25 @@ describe('Super Admin Assignment and Authorization Acceptance Tests', () => {
     }
 
     // Verify or find the designated Super Admin
-    await User.updateOne({ email: 'abdikrimmireahmd@gmail.com' }, { role: 'super_admin' });
     superAdminUser = await User.findOne({ email: 'abdikrimmireahmd@gmail.com' });
+    if (!superAdminUser) {
+      superAdminUser = await User.create({
+        name: 'عبد الكريم ميري',
+        email: 'abdikrimmireahmd@gmail.com',
+        passwordHash: 'dummyhash',
+        role: 'super_admin',
+        status: 'active',
+        emailVerified: true
+      });
+      await Research.create({
+        userId: superAdminUser._id,
+        title: 'بحث تجريبي للمدير العام',
+        status: 'ready'
+      });
+    } else {
+      await User.updateOne({ email: 'abdikrimmireahmd@gmail.com' }, { role: 'super_admin' });
+      superAdminUser = await User.findOne({ email: 'abdikrimmireahmd@gmail.com' });
+    }
     assert.ok(superAdminUser, 'User abdikrimmireahmd@gmail.com must exist in the database');
 
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Hero from '../components/home/Hero';
 import StorySections from '../components/home/StorySections';
+import TutorialVideosSection from '../components/home/TutorialVideosSection';
 import SimpleCTA from '../components/home/SimpleCTA';
 import HowItWorksModal from '../components/home/HowItWorksModal';
 import Footer from '../components/common/Footer';
@@ -25,19 +26,22 @@ const LandingPage = () => {
       {/* 1. Main Hero Section with simple academic illustration */}
       <Hero onOpenHowItWorks={handleOpenHowItWorks} />
 
-      {/* 2. Exactly 4 Visual Storytelling Sections (Alternating RTL Layout) */}
+      {/* 2. Visual Storytelling Sections (Alternating RTL Layout) */}
       <StorySections />
 
-      {/* 3. Small Final CTA Section */}
+      {/* 3. Dynamic Homepage Tutorial Videos Section (شاهد كيف يعمل) */}
+      <TutorialVideosSection />
+
+      {/* 4. Small Final CTA Section */}
       <SimpleCTA />
 
-      {/* 4. Interactive "How It Works" Dialog Modal (Triggers on "شاهد كيف يعمل") */}
+      {/* 5. Interactive "How It Works" Dialog Modal (Triggers on "شاهد كيف يعمل") */}
       <HowItWorksModal
         isOpen={isHowItWorksOpen}
         onClose={handleCloseHowItWorks}
       />
 
-      {/* 5. Minimal Clean Footer */}
+      {/* 6. Minimal Clean Footer */}
       <Footer />
 
     </div>

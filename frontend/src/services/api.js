@@ -8,7 +8,7 @@ export const setTokenGetter = (fn) => {
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
-  timeout: 30000,
+  timeout: 60000,
   withCredentials: true, // Enables automatic cookie transmission
   headers: {
     'Content-Type': 'application/json'
@@ -28,11 +28,6 @@ api.interceptors.request.use(
       }
     }
 
-    // Fallback to localStorage auth_token if Clerk token is not available
-    if (!token && typeof window !== 'undefined') {
-      token = localStorage.getItem('auth_token');
-    }
-
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -40,6 +35,7 @@ api.interceptors.request.use(
   },
   (error) => Promise.reject(error)
 );
+
 
 // Response interceptor for consistent error unwrapping
 api.interceptors.response.use(

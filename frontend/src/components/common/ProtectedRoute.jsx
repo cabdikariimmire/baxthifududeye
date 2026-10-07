@@ -1,13 +1,13 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from '@clerk/react';
+import { useAuth } from '../../features/auth/AuthContext';
 import { Loader2 } from 'lucide-react';
 
 const ProtectedRoute = ({ children }) => {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
 
-  if (!isLoaded) {
+  if (loading) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 font-cairo" dir="rtl">
         <Loader2 className="w-8 h-8 animate-spin text-teal-700" />
@@ -16,7 +16,7 @@ const ProtectedRoute = ({ children }) => {
     );
   }
 
-  if (!isSignedIn) {
+  if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

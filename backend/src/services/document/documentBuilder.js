@@ -80,8 +80,6 @@ class DocumentBuilder {
 
     if (!introFullText.trim()) {
       introFullText = introOpening;
-    } else if (introOpening && !introFullText.includes('الحمد لله رب العالمين')) {
-      introFullText = `${introOpening}\n\n${introFullText}`;
     }
 
     const introParagraphs = introFullText
@@ -123,6 +121,7 @@ class DocumentBuilder {
     // ==========================================
     const canonicalTopics = buildTopicViewModels(res);
     if (canonicalTopics && canonicalTopics.length > 0) {
+      const hasMabhath = hasMabhathLevel([], res);
       let lastMabhathId = null;
       let allAcademicBlocks = [];
       let allAcademicFootnotes = [];
@@ -157,21 +156,25 @@ class DocumentBuilder {
           };
         });
 
-        const hasMabhath = hasMabhathLevel([], res);
         const isNewMabhathGroup = !!(topic.mabhathId && topic.mabhathId !== lastMabhathId);
         if (topic.mabhathId) {
           lastMabhathId = topic.mabhathId;
         }
 
-        let topicBlocks = topic.blocks && topic.blocks.length > 0 && topic.blocks.some((b) => {
-          const lvl = detectAcademicLevel(b);
-          return lvl === ACADEMIC_LEVELS.BRANCH || lvl === ACADEMIC_LEVELS.MATALAB || lvl === ACADEMIC_LEVELS.MABHATH;
-        })
-          ? topic.blocks
-          : null;
-
         const topicTopLevel = detectAcademicLevel(topic.h1Title) || ACADEMIC_LEVELS.MATALAB;
         const formattedTopicH1 = topic.h1Title;
+        let topicBlocks = null;
+        if (topic.blocks && topic.blocks.length > 0) {
+          const hasHeading = topic.blocks.some((b) => {
+            const lvl = detectAcademicLevel(b);
+            return lvl === ACADEMIC_LEVELS.BRANCH || lvl === ACADEMIC_LEVELS.MATALAB || lvl === ACADEMIC_LEVELS.MABHATH;
+          });
+          if (hasHeading) {
+            topicBlocks = topic.blocks;
+          } else {
+            topicBlocks = [{ type: topicTopLevel, text: formattedTopicH1 }, ...topic.blocks];
+          }
+        }
 
         if (!topicBlocks) {
           const rawText = topic.rawContent || '';
@@ -213,18 +216,44 @@ class DocumentBuilder {
 
             flushParagraph();
           } else {
-            topicBlocks = [
-              { type: topicTopLevel, text: formattedTopicH1 },
-              { type: 'paragraph', text: '' }
-            ];
+            // A new topic has no body yet. Render its confirmed heading only;
+            // never manufacture an empty/sample paragraph for the researcher.
+            topicBlocks = [{ type: topicTopLevel, text: formattedTopicH1 }];
           }
         }
 
         // Filter or ensure Mabhath heading based on whether this is the start of a new Mabhath group
-        const nonMabhathBlocks = (topicBlocks || []).filter((b) => detectAcademicLevel(b) !== ACADEMIC_LEVELS.MABHATH);
-        let rawBlocksToNormalize = (isNewMabhathGroup && topic.mabhathTitle)
-          ? [{ type: ACADEMIC_LEVELS.MABHATH, text: topic.mabhathTitle }, ...nonMabhathBlocks]
-          : nonMabhathBlocks;
+        const nonMabhathBlocks = (topicBlocks || []).filter((b) => {
+          const lvl = detectAcademicLevel(b);
+          if (lvl === ACADEMIC_LEVELS.MABHATH) return false;
+          // When not start of new Mabhath group, strictly remove any parent "وفيه ..." subtitle
+          if (!isNewMabhathGroup && (b.type === 'subheading' || b.type === 'h2' || b.type === 'intro_phrase') && /^(وفيه|وفيهما)/i.test(b.text || '')) {
+            return false;
+          }
+          return true;
+        });
+
+        let rawBlocksToNormalize = [];
+        if (isNewMabhathGroup && topic.mabhathTitle) {
+          rawBlocksToNormalize.push({
+            type: ACADEMIC_LEVELS.MABHATH,
+            text: topic.mabhathTitle,
+            structureNodeId: topic.mabhathId || topic.structureNodeId,
+            blockId: topic.mabhathId || topic.structureNodeId
+          });
+          const hasIntro = nonMabhathBlocks.some(b => b.type === 'intro_phrase' || /^(وفيه|وفيهما)/i.test(b.text || ''));
+          if (!hasIntro && topic.introPhrase) {
+            rawBlocksToNormalize.push({
+              type: 'intro_phrase',
+              text: topic.introPhrase,
+              structureNodeId: topic.mabhathId || topic.structureNodeId,
+              blockId: `intro-${topic.mabhathId || topic.structureNodeId}`
+            });
+          }
+          rawBlocksToNormalize.push(...nonMabhathBlocks);
+        } else {
+          rawBlocksToNormalize = nonMabhathBlocks;
+        }
 
         // Unpack any embedded branch heading lines inside paragraph blocks
         const finalNormalizedBlocks = [];
@@ -235,6 +264,17 @@ class DocumentBuilder {
           if (!block || !block.text) return;
           const textTrim = block.text.trim();
           if (!textTrim) return;
+
+          // Preserve intro_phrase block explicitly
+          if (block.type === 'intro_phrase' || (block.type !== ACADEMIC_LEVELS.MABHATH && /^(وفيه|وفيهما)/i.test(textTrim))) {
+            finalNormalizedBlocks.push({
+              type: 'intro_phrase',
+              text: textTrim,
+              structureNodeId: block.structureNodeId || topic.mabhathId || topic.structureNodeId,
+              blockId: block.blockId || `intro-${topic.mabhathId || topic.structureNodeId}`
+            });
+            return;
+          }
 
           const level = detectAcademicLevel(block);
           // If already a single-line heading without newlines, keep it as heading
@@ -250,6 +290,9 @@ class DocumentBuilder {
                 sNodeId = sNodeId || `branch-${topic.structureNodeId}-${branchIdx}`;
                 bId = bId || sNodeId;
               }
+            } else if (level === ACADEMIC_LEVELS.MABHATH) {
+              sNodeId = topic.mabhathId || topic.structureNodeId;
+              bId = bId || sNodeId;
             } else {
               sNodeId = sNodeId || topic.structureNodeId;
               bId = bId || sNodeId;
@@ -315,10 +358,10 @@ class DocumentBuilder {
                 structureNodeId: tb.id,
                 blockId: tb.id
               });
-              if (tb.content) {
+              if (tb.content || tb.rawContent) {
                 finalNormalizedBlocks.push({
                   type: 'paragraph',
-                  text: tb.content
+                  text: tb.content || tb.rawContent
                 });
               }
             });
@@ -327,31 +370,95 @@ class DocumentBuilder {
 
         topicBlocks = finalNormalizedBlocks;
 
-        // Paginate each topic individually starting on a fresh A4 page
-        const paginatedTopic = paginationEngine.paginateSection({
+        if (hasMabhath) {
+          allAcademicBlocks.push(...topicBlocks);
+          allAcademicFootnotes.push(...topicFootnotes);
+        } else {
+          // Paginate each topic individually starting on a fresh A4 page
+          const paginatedTopic = paginationEngine.paginateSection({
+            sectionType: 'topic',
+            title: topic.title || topic.h1Title,
+            h1Title: topic.h1Title,
+            topicId: topic.structureNodeId || topic.topicId,
+            structureNodeId: topic.structureNodeId,
+            topicOrder: topicIdx + 1,
+            hasMabhath: false,
+            mabhathTitle: null,
+            mabhathId: null,
+            status: topic.status || 'complete',
+            blocks: topicBlocks,
+            footnotes: topicFootnotes,
+            startPageNumber: currentPageNumber
+          });
+
+          paginatedTopic.pages.forEach((p) => {
+            p.topicOrder = topic.matlabOrder || topic.order || (topicIdx + 1);
+          });
+
+          pages.push(...paginatedTopic.pages);
+          paginationDiagnostics.push(...(paginatedTopic.diagnostics || []));
+          currentPageNumber = paginatedTopic.nextPageNumber;
+        }
+      });
+
+      if (hasMabhath && allAcademicBlocks.length > 0) {
+        // Paginate all academic blocks continuously
+        const paginatedTopics = paginationEngine.paginateSection({
           sectionType: 'topic',
-          title: topic.title || topic.h1Title,
-          h1Title: topic.h1Title,
-          topicId: topic.structureNodeId || topic.topicId,
-          structureNodeId: topic.structureNodeId,
-          topicOrder: topicIdx + 1,
-          hasMabhath,
-          mabhathTitle: isNewMabhathGroup ? topic.mabhathTitle : null,
-          mabhathId: topic.mabhathId,
-          status: topic.status || 'complete',
-          blocks: topicBlocks,
-          footnotes: topicFootnotes,
+          title: canonicalTopics[0]?.title || canonicalTopics[0]?.h1Title,
+          h1Title: canonicalTopics[0]?.h1Title,
+          topicId: canonicalTopics[0]?.structureNodeId || canonicalTopics[0]?.topicId,
+          structureNodeId: canonicalTopics[0]?.structureNodeId,
+          topicOrder: 1,
+          hasMabhath: true,
+          status: 'complete',
+          blocks: allAcademicBlocks,
+          footnotes: allAcademicFootnotes,
           startPageNumber: currentPageNumber
         });
 
-        paginatedTopic.pages.forEach((p) => {
-          p.topicOrder = topic.matlabOrder || topic.order || (topicIdx + 1);
+        // Set page metadata (title, structureNodeId, isContinuation, topicOrder)
+        let currentMabhathTitle = null;
+        let currentMabhathId = null;
+        let currentMatlabTitle = null;
+        let currentStructureNodeId = null;
+
+        paginatedTopics.pages.forEach((p, pIdx) => {
+          let hasHeadingOnThisPage = false;
+          (p.blocks || []).forEach((b) => {
+            const lvl = detectAcademicLevel(b);
+            if (lvl === ACADEMIC_LEVELS.MABHATH) {
+              currentMabhathTitle = b.text;
+              currentMabhathId = b.structureNodeId || b.blockId;
+              currentMatlabTitle = null;
+              currentStructureNodeId = currentMabhathId;
+              hasHeadingOnThisPage = true;
+            } else if (lvl === ACADEMIC_LEVELS.MATALAB) {
+              currentMatlabTitle = b.text;
+              currentStructureNodeId = b.structureNodeId || b.blockId;
+              hasHeadingOnThisPage = true;
+            }
+          });
+
+          p.mabhathTitle = currentMabhathTitle;
+          p.mabhathId = currentMabhathId;
+          p.hasMabhath = true;
+          if (currentMatlabTitle) {
+            p.title = currentMatlabTitle;
+          } else if (currentMabhathTitle) {
+            p.title = currentMabhathTitle;
+          }
+          if (currentStructureNodeId) {
+            p.structureNodeId = currentStructureNodeId;
+            p.topicId = currentStructureNodeId;
+          }
+          p.isContinuation = !hasHeadingOnThisPage && pIdx > 0;
         });
 
-        pages.push(...paginatedTopic.pages);
-        paginationDiagnostics.push(...(paginatedTopic.diagnostics || []));
-        currentPageNumber = paginatedTopic.nextPageNumber;
-      });
+        pages.push(...paginatedTopics.pages);
+        paginationDiagnostics.push(...(paginatedTopics.diagnostics || []));
+        currentPageNumber = paginatedTopics.nextPageNumber;
+      }
     }
 
     // ==========================================

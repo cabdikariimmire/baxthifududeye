@@ -64,17 +64,17 @@ const Step6Conclusion = ({ research, onSave, onNext, onPrev }) => {
     <div className="space-y-8 w-full">
       {/* ═══════ EDITOR / FORM CONTROLS (TOP) ═══════ */}
       <div className="max-w-4xl mx-auto w-full space-y-6">
-        <form onSubmit={handleSubmit} className="bg-white rounded-xl p-6 border border-slate-200 shadow-sm space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h2 className="text-xl font-bold text-slate-900 font-cairo flex items-center gap-2">
-              <Award className="w-5 h-5 text-teal-700" />
+        <form onSubmit={handleSubmit} className="bg-white rounded-xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-cairo flex items-center gap-2">
+              <Award className="w-5 h-5 text-teal-700 shrink-0" />
               <span>٥. خاتمة البحث وأهم النتائج</span>
             </h2>
 
             <button
               type="button"
               onClick={handleAddPoint}
-              className="btn btn-secondary text-xs"
+              className="btn btn-secondary text-xs self-start sm:self-auto"
             >
               <Plus className="w-3.5 h-3.5 text-teal-700" />
               <span>إضافة نتيجة جديدة</span>
@@ -147,11 +147,11 @@ const Step6Conclusion = ({ research, onSave, onNext, onPrev }) => {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
             <button
               type="button"
               onClick={onPrev}
-              className="btn btn-secondary"
+              className="btn btn-secondary text-xs sm:text-sm"
             >
               <ArrowRight className="w-4 h-4" />
               <span>السابق (محتوى المطالب)</span>
@@ -160,10 +160,10 @@ const Step6Conclusion = ({ research, onSave, onNext, onPrev }) => {
             <button
               type="submit"
               disabled={saving}
-              className="btn btn-primary px-8 py-3 text-base shadow-md shadow-teal-700/20"
+              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5"
             >
               <span>{saving ? 'جاري الحفظ...' : 'حفظ ومتابعة للمصادر والمراجع'}</span>
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5" />
             </button>
           </div>
         </form>

@@ -240,14 +240,9 @@ class OpenRouterAdapter extends AIAdapter {
         }
         planLines.push(''); // blank line separation
       });
-    } else {
       planLines.push(`المطلب الأول: مدخل ومفاهيم أساسية في ${researchTitle}`);
-      planLines.push('الفرع الأول: المعنى اللغوي');
-      planLines.push('الفرع الثاني: المعنى الاصطلاحي');
       planLines.push('');
       planLines.push(`المطلب الثاني: الأحكام والضوابط الشرعية المتعلقة بـ ${researchTitle}`);
-      planLines.push('الفرع الأول: الشروط والأركان');
-      planLines.push('الفرع الثاني: المسائل والمستجدات المعاصرة');
       planLines.push('');
       planLines.push(`المطلب الثالث: المقاصد والآثار التربوية لـ ${researchTitle}`);
       planLines.push('');

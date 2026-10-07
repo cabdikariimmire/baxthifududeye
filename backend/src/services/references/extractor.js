@@ -31,6 +31,24 @@ async function extractReferencesFromResearch(research, userId) {
           }
         });
       }
+      if (topic.branches && Array.isArray(topic.branches)) {
+        topic.branches.forEach((b) => {
+          if (b.footnotes && Array.isArray(b.footnotes)) {
+            b.footnotes.forEach((f) => {
+              const txt = (f.text || f.rawText || '').trim();
+              if (txt) {
+                allFootnotes.push({
+                  footnoteId: f.footnoteId || `fn-${f.number}`,
+                  number: f.number,
+                  marker: f.marker || `(${f.number})`,
+                  text: txt,
+                  topicId: b.id || topic.topicId
+                });
+              }
+            });
+          }
+        });
+      }
     });
   }
 

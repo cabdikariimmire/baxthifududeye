@@ -51,6 +51,70 @@ function getArabicOrdinal(num) {
 }
 
 /**
+ * Generates canonical Arabic wording for the number of Mataleeb in a Mabhath (e.g. وفيه مطلبان, وفيه ثلاثة مطالب).
+ * Strictly uses Arabic words, never digits.
+ */
+function getArabicMataleebCountPhrase(count) {
+  if (!count || count <= 0) return '';
+  if (count === 1) return 'وفيه مطلب واحد';
+  if (count === 2) return 'وفيه مطلبان';
+  const numerals = {
+    3: 'ثلاثة',
+    4: 'أربعة',
+    5: 'خمسة',
+    6: 'ستة',
+    7: 'سبعة',
+    8: 'ثمانية',
+    9: 'تسعة',
+    10: 'عشرة'
+  };
+  if (count >= 3 && count <= 10) {
+    return `وفيه ${numerals[count]} مطالب`;
+  }
+  if (count === 11) return 'وفيه أحد عشر مطلباً';
+  if (count === 12) return 'وفيه اثنا عشر مطلباً';
+  if (count === 13) return 'وفيه ثلاثة عشر مطلباً';
+  if (count === 14) return 'وفيه أربعة عشر مطلباً';
+  if (count === 15) return 'وفيه خمسة عشر مطلباً';
+  if (count === 16) return 'وفيه ستة عشر مطلباً';
+  if (count === 17) return 'وفيه سبعة عشر مطلباً';
+  if (count === 18) return 'وفيه ثمانية عشر مطلباً';
+  if (count === 19) return 'وفيه تسعة عشر مطلباً';
+  if (count === 20) return 'وفيه عشرون مطلباً';
+
+  const tensWords = {
+    20: 'عشرون',
+    30: 'ثلاثون',
+    40: 'أربعون',
+    50: 'خمسون',
+    60: 'ستون',
+    70: 'سبعون',
+    80: 'ثمانون',
+    90: 'تسعون'
+  };
+  const unitWords = {
+    1: 'واحد',
+    2: 'اثنان',
+    3: 'ثلاثة',
+    4: 'أربعة',
+    5: 'خمسة',
+    6: 'ستة',
+    7: 'سبعة',
+    8: 'ثمانية',
+    9: 'تسعة'
+  };
+
+  const tens = Math.floor(count / 10) * 10;
+  const units = count % 10;
+  if (tensWords[tens]) {
+    if (units === 0) return `وفيه ${tensWords[tens]} مطلباً`;
+    return `وفيه ${unitWords[units]} و${tensWords[tens]} مطلباً`;
+  }
+
+  return `وفيه ${count} مطلباً`;
+}
+
+/**
  * Strips any existing academic ordinal prefix (e.g., "المطلب الأول: ", "المبحث الثاني: ", "الفرع الأول: ")
  * to allow dynamic recalculation of numberings while preserving the exact title string.
  */
@@ -63,6 +127,22 @@ function stripAcademicPrefix(text = '') {
     )
     .replace(/^(المبحث|مبحث|المطلب|مطلب|الفرع|فرع|المسألة|مسألة|الفصل|فصل)\s*[:：\-–—.]\s*/i, '')
     .trim();
+}
+
+// Step 2 is a free-form editor, so researchers often use Markdown-like
+// bullets/headings for the plan. Remove only presentation markers before
+// semantic detection; the academic heading itself remains intact.
+function normalizePlanHeadingLine(line = '') {
+  return String(line)
+    .replace(/^\s*#{1,6}\s*/, '')
+    .replace(/^\s*[-*+•]\s+/, '')
+    .replace(/^\s*\d+[.)]\s+/, '')
+    .replace(/^\s*(?:\*\*|__)+/, '')
+    .replace(/(?:\*\*|__)+\s*$/, '')
+    .replace(/\*\*/g, '')
+    .replace(/__/g, '')
+    .trim()
+    .replace(/\s+/g, ' ');
 }
 
 /**
@@ -79,6 +159,11 @@ function detectAcademicLevel(blockOrText) {
   } else if (typeof blockOrText === 'object') {
     type = (blockOrText.type || blockOrText.nodeType || blockOrText.level || '').toLowerCase();
     text = (blockOrText.text || blockOrText.title || blockOrText.h1Title || '').trim();
+  }
+
+  // Introductory metadata phrase (e.g. وفيه مطلبان, وفيه ثلاثة مطالب) is metadata, not a branch heading
+  if (type === 'intro_phrase' || /^(وفيه|وفيهما)/i.test(text)) {
+    return ACADEMIC_LEVELS.BODY;
   }
 
   // Check explicit semantic types first (strictly non-string detection when type is set)
@@ -117,7 +202,7 @@ function detectAcademicLevel(blockOrText) {
 function parsePlanTextToSemanticTree(text = '') {
   if (!text || typeof text !== 'string') return [];
 
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = text.split(/\r?\n/).map(normalizePlanHeadingLine).filter(Boolean);
   const mabhathRegex = /^(المبحث|مبحث)\s*(الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الحادي\s+عشر|الثاني\s+عشر|\d+)?\s*[:：\-–—.]?\s*(.*)$/i;
   const matlabRegex = /^(المطلب|مطلب)\s*(الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الحادي\s+عشر|الثاني\s+عشر|\d+)?\s*[:：\-–—.]?\s*(.*)$/i;
   const branchRegex = /^(الفرع|المسألة|فرع|مسألة)\s*(الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الحادي\s+عشر|الثاني\s+عشر|\d+)?\s*[:：\-–—.]?\s*(.*)$/i;
@@ -136,12 +221,12 @@ function parsePlanTextToSemanticTree(text = '') {
       }
 
       if (mabhathRegex.test(line)) {
-        const clean = stripAcademicPrefix(line) || line;
+        const exactTitle = line;
         const mbOrder = mabhathNodes.length + 1;
         currentMabhath = {
           id: `mabhath-${mbOrder}`,
           type: ACADEMIC_LEVELS.MABHATH,
-          title: clean,
+          title: exactTitle,
           parentId: null,
           order: mbOrder,
           children: []
@@ -152,24 +237,16 @@ function parsePlanTextToSemanticTree(text = '') {
       }
 
       if (matlabRegex.test(line)) {
-        if (!currentMabhath) {
-          currentMabhath = {
-            id: `mabhath-${mabhathNodes.length + 1}`,
-            type: ACADEMIC_LEVELS.MABHATH,
-            title: 'المبحث الأول',
-            parentId: null,
-            order: mabhathNodes.length + 1,
-            children: []
-          };
-          mabhathNodes.push(currentMabhath);
-        }
+        // An orphan Matlab is not evidence for an invented Mabhath. Ignore it
+        // until the researcher has explicitly written a parent heading.
+        if (!currentMabhath) return;
 
-        const clean = stripAcademicPrefix(line) || line;
+        const exactTitle = line;
         const mOrder = currentMabhath.children.length + 1;
         currentMatlab = {
           id: `matlab-${currentMabhath.id}-${mOrder}`,
           type: ACADEMIC_LEVELS.MATALAB,
-          title: clean,
+          title: exactTitle,
           parentId: currentMabhath.id,
           order: mOrder,
           children: []
@@ -179,36 +256,15 @@ function parsePlanTextToSemanticTree(text = '') {
       }
 
       if (branchRegex.test(line)) {
-        if (!currentMabhath) {
-          currentMabhath = {
-            id: `mabhath-${mabhathNodes.length + 1}`,
-            type: ACADEMIC_LEVELS.MABHATH,
-            title: 'المبحث الأول',
-            parentId: null,
-            order: mabhathNodes.length + 1,
-            children: []
-          };
-          mabhathNodes.push(currentMabhath);
-        }
-        if (!currentMatlab) {
-          const mOrder = currentMabhath.children.length + 1;
-          currentMatlab = {
-            id: `matlab-${currentMabhath.id}-${mOrder}`,
-            type: ACADEMIC_LEVELS.MATALAB,
-            title: 'المطلب الأول',
-            parentId: currentMabhath.id,
-            order: mOrder,
-            children: []
-          };
-          currentMabhath.children.push(currentMatlab);
-        }
+        // A branch without both explicit parents must not create fake nodes.
+        if (!currentMabhath || !currentMatlab) return;
 
-        const clean = stripAcademicPrefix(line) || line;
+        const exactTitle = line;
         const bOrder = currentMatlab.children.length + 1;
         const branchNode = {
           id: `branch-${currentMatlab.id}-${bOrder}`,
           type: ACADEMIC_LEVELS.BRANCH,
-          title: clean,
+          title: exactTitle,
           parentId: currentMatlab.id,
           order: bOrder
         };
@@ -229,12 +285,12 @@ function parsePlanTextToSemanticTree(text = '') {
     }
 
     if (matlabRegex.test(line)) {
-      const clean = stripAcademicPrefix(line) || line;
+      const exactTitle = line;
       const mOrder = matlabNodes.length + 1;
       currentMatlab = {
         id: `matlab-${mOrder}`,
         type: ACADEMIC_LEVELS.MATALAB,
-        title: clean,
+        title: exactTitle,
         parentId: null,
         order: mOrder,
         children: []
@@ -244,25 +300,15 @@ function parsePlanTextToSemanticTree(text = '') {
     }
 
     if (branchRegex.test(line)) {
-      if (!currentMatlab) {
-        const mOrder = matlabNodes.length + 1;
-        currentMatlab = {
-          id: `matlab-${mOrder}`,
-          type: ACADEMIC_LEVELS.MATALAB,
-          title: 'المطلب الأول',
-          parentId: null,
-          order: mOrder,
-          children: []
-        };
-        matlabNodes.push(currentMatlab);
-      }
+      // Do not invent a Matlab for an orphan branch.
+      if (!currentMatlab) return;
 
-      const clean = stripAcademicPrefix(line) || line;
+      const exactTitle = line;
       const bOrder = currentMatlab.children.length + 1;
       const branchNode = {
         id: `branch-${currentMatlab.id}-${bOrder}`,
         type: ACADEMIC_LEVELS.BRANCH,
-        title: clean,
+        title: exactTitle,
         parentId: currentMatlab.id,
         order: bOrder
       };
@@ -277,7 +323,12 @@ function parsePlanTextToSemanticTree(text = '') {
  * Normalizes any research structure representation into the canonical semantic parent-child tree.
  * Strictly preserves IDs, types, parentId relationships, and exact titles.
  */
-function normalizeToSemanticTree(rawStructure) {
+function normalizeToSemanticTree(rawStructure, options = {}) {
+  const preserveTitles = options.preserveTitles === true;
+  const titleValue = (value = '') => {
+    const rawTitle = String(value || '').trim();
+    return preserveTitles ? rawTitle : (stripAcademicPrefix(rawTitle) || rawTitle);
+  };
   if (!rawStructure) return [];
 
   let items = [];
@@ -300,7 +351,7 @@ function normalizeToSemanticTree(rawStructure) {
     if (hasMb) {
       return items.map((mb, mbIdx) => {
         const mbId = mb.id || `mabhath-${mbIdx + 1}`;
-        const cleanMbTitle = stripAcademicPrefix(mb.title) || mb.title;
+        const cleanMbTitle = titleValue(mb.title);
         return {
           id: mbId,
           type: ACADEMIC_LEVELS.MABHATH,
@@ -309,7 +360,7 @@ function normalizeToSemanticTree(rawStructure) {
           order: mbIdx + 1,
           children: (mb.children || []).map((m, mIdx) => {
             const mId = m.id || `matlab-${mbId}-${mIdx + 1}`;
-            const cleanMTitle = stripAcademicPrefix(m.title) || m.title;
+            const cleanMTitle = titleValue(m.title);
             return {
               id: mId,
               type: ACADEMIC_LEVELS.MATALAB,
@@ -319,7 +370,7 @@ function normalizeToSemanticTree(rawStructure) {
               children: (m.children || m.branches || []).map((b, bIdx) => ({
                 id: (typeof b === 'object' && b.id) ? b.id : `branch-${mId}-${bIdx + 1}`,
                 type: ACADEMIC_LEVELS.BRANCH,
-                title: stripAcademicPrefix(typeof b === 'string' ? b : b.title || '') || (typeof b === 'string' ? b : b.title || ''),
+                title: titleValue(typeof b === 'string' ? b : b.title || ''),
                 parentId: mId,
                 order: bIdx + 1
               }))
@@ -332,7 +383,7 @@ function normalizeToSemanticTree(rawStructure) {
     // No Mabhath tree
     return items.map((m, mIdx) => {
       const mId = m.id || `matlab-${mIdx + 1}`;
-      const cleanMTitle = stripAcademicPrefix(m.title) || m.title;
+      const cleanMTitle = titleValue(m.title);
       return {
         id: mId,
         type: ACADEMIC_LEVELS.MATALAB,
@@ -342,7 +393,7 @@ function normalizeToSemanticTree(rawStructure) {
         children: (m.children || m.branches || []).map((b, bIdx) => ({
           id: (typeof b === 'object' && b.id) ? b.id : `branch-${mId}-${bIdx + 1}`,
           type: ACADEMIC_LEVELS.BRANCH,
-          title: stripAcademicPrefix(typeof b === 'string' ? b : b.title || '') || (typeof b === 'string' ? b : b.title || ''),
+          title: titleValue(typeof b === 'string' ? b : b.title || ''),
           parentId: mId,
           order: bIdx + 1
         }))
@@ -363,7 +414,7 @@ function normalizeToSemanticTree(rawStructure) {
     items.forEach((item, idx) => {
       const lvl = detectAcademicLevel(item);
       const rawTitle = item.title || item.h1Title || item.text || '';
-      const cleanTitle = stripAcademicPrefix(rawTitle) || rawTitle;
+      const cleanTitle = titleValue(rawTitle);
 
       if (lvl === ACADEMIC_LEVELS.MABHATH) {
         const mbId = item.id || item.mabhathId || `mabhath-${mabhathList.length + 1}`;
@@ -383,7 +434,7 @@ function normalizeToSemanticTree(rawStructure) {
 
         const childItems = item.children || item.mataleeb || [];
         childItems.forEach((cItem, cIdx) => {
-          const cTitle = stripAcademicPrefix(cItem.title || cItem.text || '') || (cItem.title || cItem.text || '');
+          const cTitle = titleValue(cItem.title || cItem.text || '');
           const mId = cItem.id || `matlab-${mbNode.id}-${cIdx + 1}`;
           const matlabNode = {
             id: mId,
@@ -394,7 +445,7 @@ function normalizeToSemanticTree(rawStructure) {
             children: (cItem.children || cItem.branches || []).map((b, bIdx) => ({
               id: (typeof b === 'object' && b.id) ? b.id : `branch-${mId}-${bIdx + 1}`,
               type: ACADEMIC_LEVELS.BRANCH,
-              title: stripAcademicPrefix(typeof b === 'string' ? b : b.title || '') || (typeof b === 'string' ? b : b.title || ''),
+              title: titleValue(typeof b === 'string' ? b : b.title || ''),
               parentId: mId,
               order: bIdx + 1
             }))
@@ -408,7 +459,7 @@ function normalizeToSemanticTree(rawStructure) {
 
         if (!targetMb) {
           const mbId = parentMbId || `mabhath-${mabhathList.length + 1}`;
-          const mbTitle = item.mabhathTitle ? stripAcademicPrefix(item.mabhathTitle) : 'المبحث الأول';
+          const mbTitle = item.mabhathTitle ? titleValue(item.mabhathTitle) : 'المبحث الأول';
           targetMb = {
             id: mbId,
             type: ACADEMIC_LEVELS.MABHATH,
@@ -431,7 +482,7 @@ function normalizeToSemanticTree(rawStructure) {
           children: (item.children || item.branches || []).map((b, bIdx) => ({
             id: (typeof b === 'object' && b.id) ? b.id : `branch-${mId}-${bIdx + 1}`,
             type: ACADEMIC_LEVELS.BRANCH,
-            title: stripAcademicPrefix(typeof b === 'string' ? b : b.title || '') || (typeof b === 'string' ? b : b.title || ''),
+            title: titleValue(typeof b === 'string' ? b : b.title || ''),
             parentId: mId,
             order: bIdx + 1
           }))
@@ -446,11 +497,11 @@ function normalizeToSemanticTree(rawStructure) {
   // Case B: No Mabhath
   return items.map((item, idx) => {
     const rawTitle = item.title || item.h1Title || item.text || '';
-    const cleanTitle = stripAcademicPrefix(rawTitle) || rawTitle;
+    const cleanTitle = titleValue(rawTitle);
     const matlabId = item.id || item.topicId || `matlab-${idx + 1}`;
 
     const branches = (item.children || item.branches || []).map((b, bIdx) => {
-      const bTitle = stripAcademicPrefix(typeof b === 'string' ? b : b.title || '') || (typeof b === 'string' ? b : b.title || '');
+      const bTitle = titleValue(typeof b === 'string' ? b : b.title || '');
       return {
         id: (typeof b === 'object' && b.id) ? b.id : `branch-${matlabId}-${bIdx + 1}`,
         type: ACADEMIC_LEVELS.BRANCH,
@@ -598,45 +649,59 @@ function resolveAcademicHeadingStyle(blockOrText, highestLevel = ACADEMIC_LEVELS
 /**
  * Converts canonical semantic tree into research.topics array, preserving stable IDs.
  */
-function flattenSemanticTreeToTopics(tree = []) {
+function flattenSemanticTreeToTopics(tree = [], options = {}) {
+  const { includeMabhath = false } = options;
   const topics = [];
-  const normalizedTree = normalizeToSemanticTree(tree);
+  const normalizedTree = normalizeToSemanticTree(tree, { preserveTitles: true });
   const hasMabhath = normalizedTree.some((n) => n.type === ACADEMIC_LEVELS.MABHATH);
 
   if (hasMabhath) {
     let globalTopicIndex = 0;
     normalizedTree.forEach((mabhath, mbIdx) => {
       const mbOrdinal = getArabicOrdinal(mbIdx + 1);
-      const mabhathFormatted = `المبحث ${mbOrdinal}: ${mabhath.title}`;
+      const cleanMbTitle = mabhath.title;
+      const mabhathFormatted = /^(المبحث|مبحث)\b/i.test(cleanMbTitle)
+        ? cleanMbTitle
+        : `المبحث ${mbOrdinal}: ${cleanMbTitle}`;
+      const mataleebCount = (mabhath.children || []).length;
+      const introPhrase = getArabicMataleebCountPhrase(mataleebCount);
 
-      if (!mabhath.children || mabhath.children.length === 0) {
+      if (includeMabhath || !mabhath.children || mabhath.children.length === 0) {
         globalTopicIndex++;
         topics.push({
           topicId: mabhath.id || `mabhath-${mbIdx + 1}`,
           structureNodeId: mabhath.id || `mabhath-${mbIdx + 1}`,
           nodeType: ACADEMIC_LEVELS.MABHATH,
           order: globalTopicIndex,
+          title: cleanMbTitle,
           h1Title: mabhathFormatted,
-          mabhathId: mabhath.id,
+          introPhrase,
+          mabhathId: mabhath.id || `mabhath-${mbIdx + 1}`,
           mabhathTitle: mabhathFormatted,
           mabhathOrder: mbIdx + 1,
           matlabOrder: null,
+          mataleebCount,
           branches: []
         });
+      }
+
+      if (!mabhath.children || mabhath.children.length === 0) {
         return;
       }
 
       (mabhath.children || []).forEach((matlab, mIdx) => {
         globalTopicIndex++;
         const matlabOrdinal = getArabicOrdinal(mIdx + 1);
-        const matlabFormatted = `المطلب ${matlabOrdinal}: ${matlab.title}`;
+        const matlabFormatted = /^(المطلب|مطلب)\b/i.test(matlab.title)
+          ? matlab.title
+          : `المطلب ${matlabOrdinal}: ${matlab.title}`;
 
         const branchesFormatted = (matlab.children || []).map((b, bIdx) => {
           const bOrdinal = getArabicOrdinal(bIdx + 1);
           return {
             id: b.id || `branch-${matlab.id || globalTopicIndex}-${bIdx + 1}`,
             type: ACADEMIC_LEVELS.BRANCH,
-            title: `الفرع ${bOrdinal}: ${b.title}`,
+            title: /^(الفرع|فرع)\b/i.test(b.title || '') ? b.title : `الفرع ${bOrdinal}: ${b.title}`,
             order: b.order || bIdx + 1,
             parentId: matlab.id || `topic-${globalTopicIndex}`
           };
@@ -659,14 +724,16 @@ function flattenSemanticTreeToTopics(tree = []) {
   } else {
     normalizedTree.forEach((matlab, mIdx) => {
       const matlabOrdinal = getArabicOrdinal(mIdx + 1);
-      const matlabFormatted = `المطلب ${matlabOrdinal}: ${matlab.title}`;
+      const matlabFormatted = /^(المطلب|مطلب)\b/i.test(matlab.title)
+        ? matlab.title
+        : `المطلب ${matlabOrdinal}: ${matlab.title}`;
 
       const branchesFormatted = (matlab.children || []).map((b, bIdx) => {
         const bOrdinal = getArabicOrdinal(bIdx + 1);
         return {
           id: b.id || `branch-${matlab.id || mIdx + 1}-${bIdx + 1}`,
           type: ACADEMIC_LEVELS.BRANCH,
-          title: `الفرع ${bOrdinal}: ${b.title}`,
+          title: /^(الفرع|فرع)\b/i.test(b.title || '') ? b.title : `الفرع ${bOrdinal}: ${b.title}`,
           order: b.order || bIdx + 1,
           parentId: matlab.id || `topic-${mIdx + 1}`
         };
@@ -728,83 +795,94 @@ function buildTopicViewModels(research) {
       const cleanMbTitle = stripAcademicPrefix(mabhath.title) || mabhath.title;
       const mabhathFormatted = `المبحث ${mbOrdinal}: ${cleanMbTitle}`;
 
+      const mataleebCount = (mabhath.children || []).length;
+      const defaultIntro = getArabicMataleebCountPhrase(mataleebCount);
+
+      const mabhathNodeId = String(mabhath.id || `mabhath-${mbIdx + 1}`);
+
+      // 1. DEDICATED MABHATH TOPIC NODE (Introductory & Overview Content Area)
+      globalTopicIndex++;
+      const existingMb =
+        existingMap.get(mabhathNodeId) ||
+        existingTopics.find(
+          (t) =>
+            t.structureNodeId === mabhathNodeId ||
+            t.topicId === mabhathNodeId ||
+            (t.nodeType === ACADEMIC_LEVELS.MABHATH && (t.mabhathOrder === (mabhath.order || mbIdx + 1) || t.order === globalTopicIndex))
+        );
+
+      // Preserve user custom introPhrase / description if provided without raw digits; otherwise use default Arabic word phrase
+      const rawIntro =
+        (existingMb?.introPhrase !== undefined && existingMb?.introPhrase !== null && existingMb.introPhrase !== '')
+          ? existingMb.introPhrase
+          : (mabhath.introPhrase !== undefined && mabhath.introPhrase !== null && mabhath.introPhrase !== '')
+          ? mabhath.introPhrase
+          : (existingMb?.description !== undefined && existingMb?.description !== null && existingMb.description !== '')
+          ? existingMb.description
+          : (mabhath.description !== undefined && mabhath.description !== null && mabhath.description !== '')
+          ? mabhath.description
+          : defaultIntro;
+
+      const introPhrase = (rawIntro && !/\d/.test(rawIntro)) ? rawIntro : defaultIntro;
+
+      const mbRawContent = existingMb?.rawContent || mabhath.rawContent || mabhath.content || '';
+      const mbFootnotes = (existingMb?.footnotes || mabhath.footnotes || []).map((fn, idx) => ({
+        footnoteId: fn.footnoteId || fn.id || `fn-${mabhathNodeId}-${idx + 1}`,
+        number: fn.number || idx + 1,
+        marker: fn.marker || `(${fn.number || idx + 1})`,
+        text: fn.text || ''
+      }));
+
+      const mbStatus = existingMb?.status || (mbRawContent.trim().length > 30 ? 'complete' : 'incomplete');
+      const mabhathBlock = { type: ACADEMIC_LEVELS.MABHATH, text: mabhathFormatted };
+      const introSubBlock = introPhrase ? { type: 'intro_phrase', text: introPhrase } : null;
+
+      let mbBlocks = [];
+      if (existingMb?.blocks && existingMb.blocks.length > 0) {
+        const contentBlocks = existingMb.blocks.filter(
+          (blk) => detectAcademicLevel(blk) !== ACADEMIC_LEVELS.MABHATH && blk.type !== 'h1' && blk.type !== 'subheading'
+        );
+        mbBlocks = [mabhathBlock, ...(introSubBlock ? [introSubBlock] : []), ...contentBlocks];
+      } else {
+        mbBlocks = [
+          mabhathBlock,
+          ...(introSubBlock ? [introSubBlock] : []),
+          ...(mbRawContent.trim() ? [{ type: 'paragraph', text: mbRawContent }] : [])
+        ];
+      }
+
+      result.push({
+        topicId: existingMb?.topicId || mabhathNodeId,
+        structureNodeId: existingMb?.structureNodeId || mabhathNodeId,
+        nodeType: ACADEMIC_LEVELS.MABHATH,
+        order: globalTopicIndex,
+        title: cleanMbTitle,
+        h1Title: mabhathFormatted,
+        introPhrase,
+        mabhathId: mabhathNodeId,
+        mabhathTitle: mabhathFormatted,
+        mabhathOrder: mabhath.order || mbIdx + 1,
+        matlabOrder: null,
+        mataleebCount,
+        isFirstInMabhath: true,
+        branches: [],
+        rawContent: mbRawContent,
+        blocks: mbBlocks,
+        footnotes: mbFootnotes,
+        status: mbStatus
+      });
+
       if (!mabhath.children || mabhath.children.length === 0) {
-        globalTopicIndex++;
-        const structureNodeId = String(mabhath.id || `mabhath-${mbIdx + 1}`);
-        const existing =
-          existingMap.get(structureNodeId) ||
-          existingTopics.find(
-            (t) =>
-              t.structureNodeId === structureNodeId ||
-              t.topicId === structureNodeId ||
-              t.order === globalTopicIndex
-          ) ||
-          existingTopics[globalTopicIndex - 1];
-
-        const rawContent = existing?.rawContent || '';
-        const footnotes = (existing?.footnotes || []).map((fn, idx) => ({
-          footnoteId: fn.footnoteId || fn.id || `fn-${structureNodeId}-${idx + 1}`,
-          number: fn.number || idx + 1,
-          marker: fn.marker || `(${fn.number || idx + 1})`,
-          text: fn.text || ''
-        }));
-
-        const status = existing?.status || (rawContent.trim().length > 30 ? 'complete' : 'incomplete');
-        const mabhathBlock = { type: ACADEMIC_LEVELS.MABHATH, text: mabhathFormatted };
-
-        let blocks = [];
-        if (existing?.blocks && existing.blocks.length > 0) {
-          const contentBlocks = existing.blocks.filter(
-            (blk) => detectAcademicLevel(blk) !== ACADEMIC_LEVELS.MABHATH && blk.type !== 'h1'
-          );
-          blocks = [mabhathBlock, ...contentBlocks];
-        } else {
-          blocks = [
-            mabhathBlock,
-            ...(rawContent.trim() ? [{ type: 'paragraph', text: rawContent }] : [])
-          ];
-        }
-
-        result.push({
-          topicId: existing?.topicId || structureNodeId,
-          structureNodeId: existing?.structureNodeId || structureNodeId,
-          nodeType: ACADEMIC_LEVELS.MABHATH,
-          order: globalTopicIndex,
-          title: cleanMbTitle,
-          h1Title: mabhathFormatted,
-          mabhathId: String(mabhath.id || `mabhath-${mbIdx + 1}`),
-          mabhathTitle: mabhathFormatted,
-          mabhathOrder: mabhath.order || mbIdx + 1,
-          matlabOrder: null,
-          isFirstInMabhath: true,
-          branches: [],
-          rawContent,
-          blocks,
-          footnotes,
-          status
-        });
         return;
       }
 
+      // 2. CHILD MATLAB TOPIC NODES (Dedicated Matlab Content Areas)
       (mabhath.children || []).forEach((matlab, mIdx) => {
         globalTopicIndex++;
         const matlabOrdinal = getArabicOrdinal(matlab.order || mIdx + 1);
         const cleanMatlabTitle = stripAcademicPrefix(matlab.title) || matlab.title;
         const matlabFormatted = `المطلب ${matlabOrdinal}: ${cleanMatlabTitle}`;
-        const structureNodeId = String(matlab.id || `matlab-${mabhath.id || mbIdx + 1}-${mIdx + 1}`);
-
-        const canonicalBranches = (matlab.children || []).map((b, bIdx) => {
-          const bOrdinal = getArabicOrdinal(b.order || bIdx + 1);
-          const cleanBTitle = stripAcademicPrefix(b.title) || b.title;
-          return {
-            id: String(b.id || `branch-${structureNodeId}-${bIdx + 1}`),
-            type: ACADEMIC_LEVELS.BRANCH,
-            title: `الفرع ${bOrdinal}: ${cleanBTitle}`,
-            rawTitle: cleanBTitle,
-            order: b.order || bIdx + 1,
-            parentId: structureNodeId
-          };
-        });
+        const structureNodeId = String(matlab.id || `matlab-${mabhathNodeId}-${mIdx + 1}`);
 
         const existing =
           existingMap.get(structureNodeId) ||
@@ -812,9 +890,27 @@ function buildTopicViewModels(research) {
             (t) =>
               t.structureNodeId === structureNodeId ||
               t.topicId === structureNodeId ||
-              t.order === globalTopicIndex
+              (t.nodeType === ACADEMIC_LEVELS.MATALAB && t.mabhathId === mabhathNodeId && t.matlabOrder === (matlab.order || mIdx + 1))
           ) ||
-          existingTopics[globalTopicIndex - 1];
+          existingTopics.find((t) => t.structureNodeId === structureNodeId || t.topicId === structureNodeId);
+
+        const canonicalBranches = (matlab.children || []).map((b, bIdx) => {
+          const bOrdinal = getArabicOrdinal(b.order || bIdx + 1);
+          const cleanBTitle = stripAcademicPrefix(b.title) || b.title;
+          const branchId = String(b.id || `branch-${structureNodeId}-${bIdx + 1}`);
+          const existingBranch = (existing?.branches || []).find((eb) => eb.id === branchId || eb.order === (b.order || bIdx + 1));
+
+          return {
+            id: branchId,
+            type: ACADEMIC_LEVELS.BRANCH,
+            title: `الفرع ${bOrdinal}: ${cleanBTitle}`,
+            rawTitle: cleanBTitle,
+            order: b.order || bIdx + 1,
+            parentId: structureNodeId,
+            rawContent: existingBranch?.rawContent || existingBranch?.content || b.rawContent || b.content || '',
+            footnotes: existingBranch?.footnotes || b.footnotes || []
+          };
+        });
 
         const rawContent = existing?.rawContent || '';
         const footnotes = (existing?.footnotes || []).map((fn, idx) => ({
@@ -825,30 +921,21 @@ function buildTopicViewModels(research) {
         }));
 
         const status = existing?.status || (rawContent.trim().length > 30 ? 'complete' : 'incomplete');
-        const isFirstInMabhath = mIdx === 0;
-        const mabhathBlock = { type: ACADEMIC_LEVELS.MABHATH, text: mabhathFormatted };
         const matlabBlock = { type: ACADEMIC_LEVELS.MATALAB, text: matlabFormatted };
 
         let blocks = [];
         if (existing?.blocks && existing.blocks.length > 0) {
           const contentBlocks = existing.blocks.filter((blk) => {
             const lvl = detectAcademicLevel(blk);
-            return lvl !== ACADEMIC_LEVELS.MABHATH && lvl !== ACADEMIC_LEVELS.MATALAB && blk.type !== 'h1';
+            const isIntro = (blk.type === 'subheading' || blk.type === 'h2') && /^(وفيه|وفيهما)/i.test(blk.text || '');
+            return lvl !== ACADEMIC_LEVELS.MABHATH && lvl !== ACADEMIC_LEVELS.MATALAB && blk.type !== 'h1' && !isIntro;
           });
-          blocks = isFirstInMabhath
-            ? [mabhathBlock, matlabBlock, ...contentBlocks]
-            : [matlabBlock, ...contentBlocks];
+          blocks = [matlabBlock, ...contentBlocks];
         } else {
-          blocks = isFirstInMabhath
-            ? [
-                mabhathBlock,
-                matlabBlock,
-                ...(rawContent.trim() ? [{ type: 'paragraph', text: rawContent }] : [])
-              ]
-            : [
-                matlabBlock,
-                ...(rawContent.trim() ? [{ type: 'paragraph', text: rawContent }] : [])
-              ];
+          blocks = [
+            matlabBlock,
+            ...(rawContent.trim() ? [{ type: 'paragraph', text: rawContent }] : [])
+          ];
         }
 
         result.push({
@@ -858,11 +945,14 @@ function buildTopicViewModels(research) {
           order: globalTopicIndex,
           title: cleanMatlabTitle,
           h1Title: matlabFormatted,
-          mabhathId: String(mabhath.id || `mabhath-${mbIdx + 1}`),
+          mabhathId: mabhathNodeId,
           mabhathTitle: mabhathFormatted,
           mabhathOrder: mabhath.order || mbIdx + 1,
           matlabOrder: matlab.order || mIdx + 1,
-          isFirstInMabhath,
+          isFirstInMabhath: false,
+          isFirstMatlabInMabhath: mIdx === 0,
+          introPhrase: mIdx === 0 ? introPhrase : '',
+          mataleebCount,
           branches: canonicalBranches,
           rawContent,
           blocks,
@@ -879,19 +969,6 @@ function buildTopicViewModels(research) {
       const matlabFormatted = `المطلب ${matlabOrdinal}: ${cleanMatlabTitle}`;
       const structureNodeId = String(matlab.id || `matlab-${mIdx + 1}`);
 
-      const canonicalBranches = (matlab.children || []).map((b, bIdx) => {
-        const bOrdinal = getArabicOrdinal(b.order || bIdx + 1);
-        const cleanBTitle = stripAcademicPrefix(b.title) || b.title;
-        return {
-          id: String(b.id || `branch-${structureNodeId}-${bIdx + 1}`),
-          type: ACADEMIC_LEVELS.BRANCH,
-          title: `الفرع ${bOrdinal}: ${cleanBTitle}`,
-          rawTitle: cleanBTitle,
-          order: b.order || bIdx + 1,
-          parentId: structureNodeId
-        };
-      });
-
       const existing =
         existingMap.get(structureNodeId) ||
         existingTopics.find(
@@ -901,6 +978,24 @@ function buildTopicViewModels(research) {
             t.order === (matlab.order || globalTopicIndex)
         ) ||
         existingTopics[globalTopicIndex - 1];
+
+      const canonicalBranches = (matlab.children || []).map((b, bIdx) => {
+        const bOrdinal = getArabicOrdinal(b.order || bIdx + 1);
+        const cleanBTitle = stripAcademicPrefix(b.title) || b.title;
+        const branchId = String(b.id || `branch-${structureNodeId}-${bIdx + 1}`);
+        const existingBranch = (existing?.branches || []).find((eb) => eb.id === branchId || eb.order === (b.order || bIdx + 1));
+
+        return {
+          id: branchId,
+          type: ACADEMIC_LEVELS.BRANCH,
+          title: `الفرع ${bOrdinal}: ${cleanBTitle}`,
+          rawTitle: cleanBTitle,
+          order: b.order || bIdx + 1,
+          parentId: structureNodeId,
+          rawContent: existingBranch?.rawContent || existingBranch?.content || b.rawContent || b.content || '',
+          footnotes: existingBranch?.footnotes || b.footnotes || []
+        };
+      });
 
       const rawContent = existing?.rawContent || '';
       const footnotes = (existing?.footnotes || []).map((fn, idx) => ({
@@ -1090,6 +1185,7 @@ module.exports = {
   resolveAcademicHeadingStyle,
   flattenSemanticTreeToTopics,
   buildTopicViewModels,
+  getArabicMataleebCountPhrase,
   getTopicByStructureNodeId,
   moveSemanticNode
 };

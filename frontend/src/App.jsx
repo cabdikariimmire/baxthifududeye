@@ -34,6 +34,7 @@ import AdminDashboardPage from './features/admin/pages/DashboardPage';
 import AdminUsersPage from './features/admin/pages/UsersPage';
 import AdminSettingsPage from './features/admin/pages/SettingsPage';
 import MaintenancePage from './pages/public/MaintenancePage';
+import FloatingChatbot from './components/chat/FloatingChatbot';
 import api from './services/api';
 import { useAuth } from './features/auth/AuthContext';
 
@@ -267,6 +268,9 @@ const AppContent = () => {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+
+      {/* Floating AI Chatbot Assistant */}
+      {!isExplicitMaintenancePath && <FloatingChatbot />}
     </div>
   );
 };

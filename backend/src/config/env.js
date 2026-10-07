@@ -13,6 +13,12 @@ if (isProduction) {
   if (!process.env.COOKIE_SECRET || process.env.COOKIE_SECRET.includes('dev') || process.env.COOKIE_SECRET.length < 16) {
     throw new Error('FATAL SECURITY ERROR: COOKIE_SECRET must be explicitly set with high entropy in production environment.');
   }
+  if (isProduction && !process.env.MYSQL_DATABASE) {
+    throw new Error('FATAL CONFIG ERROR: MYSQL_DATABASE must be explicitly set in production environment.');
+  }
+  if (!process.env.CLERK_SECRET_KEY || !process.env.CLERK_SECRET_KEY.startsWith('sk_')) {
+    throw new Error('FATAL SECURITY ERROR: CLERK_SECRET_KEY must be set in production environment (server-side only).');
+  }
 }
 
 const config = {
@@ -20,7 +26,13 @@ const config = {
   host: process.env.HOST || '0.0.0.0',
   nodeEnv: process.env.NODE_ENV || 'development',
 
-  mongoUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/ai_research_assistant',
+  mysql: {
+    host: process.env.MYSQL_HOST || 'localhost',
+    port: parseInt(process.env.MYSQL_PORT || '3306', 10),
+    user: process.env.MYSQL_USER || 'root',
+    password: process.env.MYSQL_PASSWORD || '',
+    database: process.env.MYSQL_DATABASE || 'academic_research_db'
+  },
   clerkPublishableKey: process.env.CLERK_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || '',
   clerkSecretKey: process.env.CLERK_SECRET_KEY || '',
   jwtSecret: process.env.JWT_SECRET || (isProduction ? '' : 'academic_research_jwt_secret_dev_2026'),

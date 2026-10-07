@@ -15,42 +15,58 @@ const TYPOGRAPHY = require('./typography');
  * heading margins, and actual page footnotes.
  */
 
-// Character advance metrics for Amiri Arabic font
+// Character advance metrics for Amiri Arabic font (calibrated against browser font rendering)
 function getArabicCharWidthEm(char) {
-  // Arabic Diacritics (Harakat / Tashkeel) take zero advance width
+  // Diacritics (Harakat / Tashkeel) take zero advance width
   if (/[\u064B-\u065F\u0670\u06D6-\u06ED]/.test(char)) {
     return 0;
   }
   // Whitespace
-  if (char === ' ') return 0.28;
-  if (char === '\t') return 0.56;
+  if (char === ' ') return 0.25;
+  if (char === '\t') return 0.50;
 
-  // Wide Arabic letters
-  if (/[سشصضطظعغفقكلمنيئىـ]/.test(char)) {
-    return 0.58;
+  // Very narrow Arabic letters: alif, lam
+  if (/[ال]/.test(char)) {
+    return 0.22;
   }
-  // Medium Arabic letters
-  if (/[بتثجحخهـ]/.test(char)) {
-    return 0.48;
+  // Narrow letters: baa, taa, thaa, noon, yaa, alif maksura, hamza on yaa, faa, taa marbuta
+  if (/[بتثنيىئفة]/.test(char)) {
+    return 0.28;
   }
-  // Narrow Arabic letters
-  if (/[ادذرزوءة]/.test(char)) {
-    return 0.30;
+  // Narrow-medium: qaaf, daal, dhaal
+  if (/[قدذ]/.test(char)) {
+    return 0.32;
+  }
+  // Medium: meem, haa, ayn, ghayn, kaaf, hamza
+  if (/[مهعغكء]/.test(char)) {
+    return 0.38;
+  }
+  // Medium-wide: waw, raa, zay
+  if (/[ورز]/.test(char)) {
+    return 0.44;
+  }
+  // Wide: jeem, haa (middle), khaa, seen, sheen, taa (emphatic), dhaa
+  if (/[جحخسشطظ]/.test(char)) {
+    return 0.52;
+  }
+  // Very wide: saad, daad
+  if (/[صض]/.test(char)) {
+    return 0.72;
   }
   // Digits (Arabic-Indic & Western)
   if (/[\u0660-\u06690-9]/.test(char)) {
-    return 0.45;
+    return 0.36;
   }
   // Punctuation
   if (/[.،؛:!؟?,\-\(\)\[\]"']/.test(char)) {
-    return 0.32;
+    return 0.26;
   }
   // Latin alphabet
-  if (/[A-Z]/.test(char)) return 0.62;
-  if (/[a-z]/.test(char)) return 0.48;
+  if (/[A-Z]/.test(char)) return 0.56;
+  if (/[a-z]/.test(char)) return 0.40;
 
   // Default glyph fallback
-  return 0.46;
+  return 0.34;
 }
 
 function measureTextWidthPt(text, fontSizePt) {
@@ -182,6 +198,30 @@ class PaginationEngine {
     const opts = this.measurementOptions(text, fontSizePt, lineHeightPt, widthPt, textAlign);
     const key = JSON.stringify(opts);
     if (this.measurementCache.has(key)) return this.measurementCache.get(key);
+
+    // Fast path: if this is a split candidate or fragment and we already have a measured line height
+    let cachedLineHeight = null;
+    for (const val of this.measurementCache.values()) {
+      if (val && val.lineHeightPt && Math.abs(val.lineHeightPt - lineHeightPt) < 2) {
+        cachedLineHeight = val.lineHeightPt;
+        break;
+      }
+    }
+    if (cachedLineHeight) {
+      const lines = this.wrapArabicText(text, fontSizePt, widthPt);
+      const lineCount = Math.max(1, lines.length);
+      const computed = {
+        widthPt,
+        heightPt: lineCount * cachedLineHeight,
+        lineCount,
+        lineHeightPt: cachedLineHeight,
+        measuredWidthPx: widthPt * (96 / 72),
+        measuredHeightPx: (lineCount * cachedLineHeight) * (96 / 72)
+      };
+      this.measurementCache.set(key, computed);
+      return computed;
+    }
+
     const { measureSync } = require('./browserMeasurementSync');
     const measured = measureSync(opts);
     this.measurementCache.set(key, measured);
@@ -247,6 +287,13 @@ class PaginationEngine {
       return (lineCount * (measured?.lineHeightPt || 20.0)) + 16.0;
     }
 
+    if (block.type === 'intro_phrase') {
+      const measured = this.useBrowserMeasurement ? this.measuredLineMetrics(text, this.bodyFontSizePt, this.bodyLineHeightPt, this.contentWidthPt, 'right') : null;
+      const lineCount = measured?.lineCount || Math.max(1, this.wrapArabicText(text, this.bodyFontSizePt, this.contentWidthPt).length);
+      const lineHeight = measured?.lineHeightPt || this.bodyLineHeightPt;
+      return (lineCount * lineHeight) + 4.0 + 8.0;
+    }
+
     if (block.type === 'quote') {
       const measured = this.useBrowserMeasurement ? this.measuredLineMetrics(text, this.bodyFontSizePt, this.bodyLineHeightPt, this.contentWidthPt - 20) : null;
       const lineCount = measured?.lineCount || Math.max(1, this.wrapArabicText(text, this.bodyFontSizePt, this.contentWidthPt - 20).length);
@@ -294,12 +341,20 @@ class PaginationEngine {
     }
 
     const wrappedLines = this.wrapArabicText(text, this.bodyFontSizePt, this.contentWidthPt);
-    if (wrappedLines.length <= maxFitLines) {
-      return { part1: text, part2: null };
+    let effectiveFitLines = maxFitLines;
+    if (wrappedLines.length <= effectiveFitLines) {
+      const actualH = this.estimateBlockHeight({ type: 'paragraph', text });
+      if (actualH <= availableHeightPt) {
+        return { part1: text, part2: null };
+      }
+      effectiveFitLines = Math.min(maxFitLines, wrappedLines.length - 1);
+      if (effectiveFitLines < 2) {
+        return { part1: null, part2: text };
+      }
     }
 
-    // Estimate candidate text limit from maxFitLines
-    const candidateLines = wrappedLines.slice(0, maxFitLines);
+    // Estimate candidate text limit from effectiveFitLines
+    const candidateLines = wrappedLines.slice(0, effectiveFitLines);
     const candidateWordText = candidateLines.join(' ');
     const candidateCharLimit = candidateWordText.length;
 
@@ -676,6 +731,83 @@ class PaginationEngine {
       const minHeadingRoom = isHeadingBlock ? (blockHeight + (this.bodyLineHeightPt * 1) + this.bodyMarginBottomPt) : blockHeight;
       const totalProjectedWithMinRoom = currentBodyHeight + minHeadingRoom + currentFootnotesHeight + additionalFnHeight;
 
+      // =========================================================================
+      // MATALAB & MABHATH PAGE BOUNDARY RULES:
+      // 1. If a Mabhath starts, its atomic opening block (Mabhath + intro phrase + first Matlab)
+      //    must stay together. If space is insufficient, break to next page.
+      // 2. A Matlab must NEVER share the same page with another Matlab.
+      //    When a Matlab begins:
+      //    - If it is the first Matlab under a Mabhath, it attaches directly to the Mabhath opening.
+      //    - If the page already has content from a previous Matlab (or previous section),
+      //      FORCE a new A4 page boundary for this Matlab!
+      // =========================================================================
+      // Note: This rule applies ONLY to topic sections, NOT to introduction or conclusion.
+      const isMabhathStart = sectionType === 'topic' && (block.type === 'mabhath' || (block.type === 'h1' && /^(المبحث|مبحث)/.test(block.text || '')));
+
+      // 1. MABHATH START CHECK:
+      // If a Mabhath starts:
+      // - If current page already has any content, ALWAYS force a new page break so every Mabhath starts on a fresh page.
+      // - Its opening block (Mabhath + intro phrase + first Matlab) must stay together.
+      if (isMabhathStart && currentPageBlocks.length > 0) {
+        blockQueue.unshift(block);
+        this.recordDiagnostic({
+          page: pageNumber,
+          blockId,
+          blockType: block.type,
+          blockHeight,
+          footnoteHeight: additionalFnHeight,
+          separatorHeight: currentFootnoteItems.length === 0 && blockFootnotes.length > 0 ? this.footnoteSeparatorHeightPt : 0,
+          currentBodyHeight,
+          currentFootnoteHeight: currentFootnotesHeight,
+          remainingHeight: this.usableHeightPt - currentBodyHeight - currentFootnotesHeight,
+          projectedHeight: totalProjectedHeight,
+          splitAllowed: false,
+          reason: 'break-new-mabhath-page-boundary'
+        });
+        commitPage();
+        continue;
+      }
+
+      // 2. MATALAB PAGE BOUNDARY CHECK:
+      // A Matlab must NEVER share the same page with another Matlab.
+      // When a Matlab begins:
+      // - If the current page already has a prior Matlab (or prior Matlab content),
+      //   FORCE a new A4 page boundary for this Matlab!
+      // - Only the first Matlab under a Mabhath attaches to the Mabhath opening on the same page.
+      const isMatlabHeading = sectionType === 'topic' && (block.type === 'matlab' || (block.type === 'h1' && /^(المطلب|مطلب)/.test(block.text || '')) ||
+        ((block.type === 'h2' || !block.type) && /^(المطلب|مطلب)(\s+|[:：\-–—.]\s*)/.test(block.text || '')));
+
+      if (isMatlabHeading && currentPageBlocks.length > 0) {
+        const hasMabhathOnCurrentPage = currentPageBlocks.some((b) =>
+          b.type === 'mabhath' || (b.type === 'h1' && /^(المبحث|مبحث)/.test(b.text || ''))
+        );
+        const hasPreviousMatlabOnCurrentPage = currentPageBlocks.some((b) =>
+          b.type === 'matlab' || /^(المطلب|مطلب)(\s+|[:：\-–—.]\s*)/.test(b.text || '')
+        );
+
+        // If the page already has a Matlab heading, or if it doesn't have the Mabhath opening,
+        // force a new page so no two Matalib ever share the same page!
+        if (hasPreviousMatlabOnCurrentPage || !hasMabhathOnCurrentPage) {
+          blockQueue.unshift(block);
+          this.recordDiagnostic({
+            page: pageNumber,
+            blockId,
+            blockType: block.type,
+            blockHeight,
+            footnoteHeight: additionalFnHeight,
+            separatorHeight: currentFootnoteItems.length === 0 && blockFootnotes.length > 0 ? this.footnoteSeparatorHeightPt : 0,
+            currentBodyHeight,
+            currentFootnoteHeight: currentFootnotesHeight,
+            remainingHeight: this.usableHeightPt - currentBodyHeight - currentFootnotesHeight,
+            projectedHeight: totalProjectedHeight,
+            splitAllowed: false,
+            reason: 'break-new-matlab-page-boundary'
+          });
+          commitPage();
+          continue;
+        }
+      }
+
       const diagnosticBase = {
         page: pageNumber,
         blockId,
@@ -817,11 +949,15 @@ class PaginationEngine {
     // Commit any remaining page content
     commitPage();
 
-    const assignedIds = new Set(pages.flatMap((page) => (page.footnotes || []).map((fn) => fn.footnoteId)));
-    const unassignedFootnotes = footnotes.filter((fn, index) => {
-      const id = fn.footnoteId || fn.id || `fn-${topicId || 't'}-${index + 1}`;
-      return !assignedIds.has(id);
-    });
+    const isFootnoteAssigned = (fn, index) => {
+      const stableId = fn.footnoteId || fn.id || `fn-${topicId || 't'}-${index + 1}`;
+      return allAssignedFootnoteIds.has(stableId) ||
+        (fn.footnoteId && allAssignedFootnoteIds.has(fn.footnoteId)) ||
+        (fn.id && allAssignedFootnoteIds.has(fn.id)) ||
+        (fn.originalNumber && allAssignedFootnoteIds.has(String(fn.originalNumber)));
+    };
+
+    const unassignedFootnotes = footnotes.filter((fn, index) => !isFootnoteAssigned(fn, index));
 
     if (unassignedFootnotes.length > 0 && pages.length > 0) {
       const targetPage = pages[0];

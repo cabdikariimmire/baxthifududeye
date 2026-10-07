@@ -28,7 +28,19 @@ const AIDocumentModal = ({ isOpen, onClose, researchId, onApplied }) => {
       }
     } catch (err) {
       console.error('Full document analysis error:', err);
-      setError(err.response?.data?.message || 'تعذر تحليل المستند بالذكاء الاصطناعي. يرجى التأكد من اكتمال النص والمحاولة مرة أخرى.');
+      const status = err.response?.status;
+      const retryAfter = err.response?.data?.retryAfter;
+      const errCode = err.response?.data?.error;
+      if (status === 429) {
+        if (errCode === 'OPERATION_IN_PROGRESS') {
+          setError('تحليل المستند قيد التنفيذ بالفعل. يرجى الانتظار حتى يكتمل.');
+        } else {
+          const waitMsg = retryAfter ? ` يرجى المحاولة بعد ${retryAfter} ثانية.` : ' يرجى المحاولة بعد قليل.';
+          setError(`تم تجاوز حد طلبات تحليل المستند الكامل.${waitMsg}`);
+        }
+      } else {
+        setError(err.response?.data?.message || 'تعذر تحليل المستند بالذكاء الاصطناعي. يرجى التأكد من اكتمال النص والمحاولة مرة أخرى.');
+      }
     } finally {
       setAnalyzing(false);
     }
@@ -49,7 +61,14 @@ const AIDocumentModal = ({ isOpen, onClose, researchId, onApplied }) => {
       }
     } catch (err) {
       console.error('Apply document error:', err);
-      setError(err.response?.data?.message || 'تعذر تطبيق البيانات على نموذج البحث.');
+      const status = err.response?.status;
+      const retryAfter = err.response?.data?.retryAfter;
+      if (status === 429) {
+        const waitMsg = retryAfter ? ` يرجى المحاولة بعد ${retryAfter} ثانية.` : ' يرجى المحاولة بعد قليل.';
+        setError(`تم تجاوز الحد المسموح لهذه العملية.${waitMsg}`);
+      } else {
+        setError(err.response?.data?.message || 'تعذر تطبيق البيانات على نموذج البحث.');
+      }
     } finally {
       setApplying(false);
     }

@@ -397,19 +397,49 @@ const defaultCMS = {
       en: 'Learn how to use the platform step by step.'
     },
     tutorialVideos: {
+      video1: {
+        enabled: true,
+        videoUrl: '',
+        thumbnailUrl: '',
+        title: {
+          ar: 'كيف تحصل على المعلومات',
+          so: 'Sida loo helo xogta',
+          en: 'How to Obtain Information'
+        },
+        description: {
+          ar: 'شرح طريقة الحصول على المعلومات وتجهيزها قبل البدء في إنشاء البحث.',
+          so: 'Sharaxaadda habka loo helo xogta loona diyaariyo ka hor inta aan la bilaabin cilmi-baarista.',
+          en: 'Explanation of how to obtain and prepare information before starting research.'
+        }
+      },
+      video2: {
+        enabled: true,
+        videoUrl: '',
+        thumbnailUrl: '',
+        title: {
+          ar: 'كيف تستخدم المنصة لإنشاء البحث',
+          so: 'Sida loo isticmaalo madasha cilmi-baarista',
+          en: 'How to Use the Platform'
+        },
+        description: {
+          ar: 'شرح طريقة استخدام المنصة وتحويل المعلومات التي تم جمعها إلى بحث أكاديمي.',
+          so: 'Sharaxaadda sida loo isticmaalo madasha loona beddelo xogta cilmi-baaris tacliimeed.',
+          en: 'Explanation of how to use the platform and transform collected information into academic research.'
+        }
+      },
       mobile: {
         enabled: true,
         videoUrl: '',
         thumbnailUrl: '',
         title: {
-          ar: 'شرح استخدام الهاتف',
+          ar: 'كيف تحصل على المعلومات',
           so: 'Sharaxaadda telefoonka',
-          en: 'Mobile Tutorial'
+          en: 'How to Obtain Information'
         },
         description: {
-          ar: 'شاهد طريقة استخدام المنصة من الهاتف.',
+          ar: 'شرح طريقة الحصول على المعلومات وتجهيزها قبل البدء في إنشاء البحث.',
           so: 'Daawo sida loo isticmaalo madasha taleefanka.',
-          en: 'Watch how to use the platform on mobile.'
+          en: 'Explanation of how to obtain and prepare information before starting research.'
         }
       },
       desktop: {
@@ -417,14 +447,14 @@ const defaultCMS = {
         videoUrl: '',
         thumbnailUrl: '',
         title: {
-          ar: 'شرح استخدام الكمبيوتر',
+          ar: 'كيف تستخدم المنصة لإنشاء البحث',
           so: 'Sharaxaadda computer-ka',
-          en: 'Desktop Tutorial'
+          en: 'How to Use the Platform'
         },
         description: {
-          ar: 'شاهد طريقة استخدام المنصة من الكمبيوتر.',
+          ar: 'شرح طريقة استخدام المنصة وتحويل المعلومات التي تم جمعها إلى بحث أكاديمي.',
           so: 'Daawo sida loo isticmaalo madasha computer-ka.',
-          en: 'Watch how to use the platform on computer.'
+          en: 'Explanation of how to use the platform and transform collected information into academic research.'
         }
       }
     },

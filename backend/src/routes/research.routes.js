@@ -12,6 +12,14 @@ const multer = require('multer');
 const path = require('path');
 const config = require('../config/env');
 
+const {
+  rateLimitNormal,
+  rateLimitAI,
+  rateLimitFullDocumentAI,
+  rateLimitPDF,
+  concurrencyGuard
+} = require('../middleware/resourceProtection');
+
 // Configure multer storage for university logos
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -40,36 +48,92 @@ const upload = multer({
 // Protect all research routes with authentication
 router.use(authenticate);
 
-router.post('/', validate(createResearchSchema), researchController.createResearch);
-router.get('/', researchController.listResearches);
-router.get('/fonts', researchController.getResearchFonts);
-router.get('/:id', researchController.getResearchById);
-router.patch('/:id', researchController.updateResearch);
-router.delete('/:id', researchController.deleteResearch);
+// ─── Normal Research Operations ────────────────────────────────────────────────
+// These must NEVER block autosave, typing, navigation, or content editing.
+// rateLimitNormal is very generous (200 req / 15 min per user).
+
+router.post('/', rateLimitNormal, validate(createResearchSchema), researchController.createResearch);
+router.get('/', rateLimitNormal, researchController.listResearches);
+router.get('/fonts', researchController.getResearchFonts); // No limit needed — static data
+router.get('/:id', rateLimitNormal, researchController.getResearchById);
+router.patch('/:id/structure', rateLimitNormal, researchController.updateStructure); // Step 3 structure confirmation
+router.put('/:id/structure', rateLimitNormal, researchController.updateStructure);
+router.post('/:id/structure', rateLimitNormal, researchController.updateStructure);
+router.post('/:id/topics/:topicId', rateLimitNormal, researchController.saveTopic); // Step 4 topic save
+router.put('/:id/topics/:topicId', rateLimitNormal, researchController.saveTopic);
+router.patch('/:id/topics/:topicId', rateLimitNormal, researchController.saveTopic);
+router.patch('/:id', rateLimitNormal, researchController.updateResearch);         // autosave hits this
+router.put('/:id', rateLimitNormal, researchController.updateResearch);
+router.delete('/:id', rateLimitNormal, researchController.deleteResearch);
 
 // Cover Logo Upload / Remove
-router.post('/:id/logo', upload.single('logo'), researchController.uploadLogo);
+router.post('/:id/logo', rateLimitNormal, upload.single('logo'), researchController.uploadLogo);
 
-// Full Document AI Extraction Mode
-router.post('/:id/ai/full-document', researchController.analyzeFullDocument);
-router.post('/:id/ai/apply-full-document', researchController.applyFullDocument);
+// ─── AI Operations ─────────────────────────────────────────────────────────────
+// rateLimitAI: 10 per 15 min per user
+// concurrencyGuard('ai'): prevents duplicate simultaneous AI operations per user+research
 
-// Introduction & AI Structure
-router.post('/:id/introduction/generate', researchController.generateIntroduction);
-router.post('/:id/introduction/analyze', validate(analyzeIntroSchema), researchController.analyzeIntroduction);
-router.patch('/:id/structure', researchController.updateStructure);
+router.post(
+  '/:id/introduction/generate',
+  rateLimitAI,
+  concurrencyGuard('ai'),
+  researchController.generateIntroduction
+);
 
-// Topics & Footnotes
-router.post('/:id/topics/:topicId', researchController.saveTopic);
+router.post(
+  '/:id/introduction/analyze',
+  rateLimitAI,
+  concurrencyGuard('ai'),
+  validate(analyzeIntroSchema),
+  researchController.analyzeIntroduction
+);
 
-// References & TOC
-router.post('/:id/references/generate', researchController.generateReferences);
-router.post('/:id/toc/generate', researchController.generateTOC);
+router.post(
+  '/:id/references/generate',
+  rateLimitAI,
+  concurrencyGuard('ai'),
+  researchController.generateReferences
+);
 
-// Preview & PDF Export (Strictly PDF-Only)
-router.get('/:id/preview', researchController.getPreview);
-router.post('/:id/pdf', researchController.exportPDF);
-router.get('/:id/pdf/html', researchController.getPrintableHTML);
-router.get('/:id/printable', researchController.getPrintableHTML);
+router.post(
+  '/:id/toc/generate',
+  rateLimitAI,
+  concurrencyGuard('ai'),
+  researchController.generateTOC
+);
+
+// ─── Full-Document AI ───────────────────────────────────────────────────────────
+// rateLimitFullDocumentAI: 3 per 15 min per user (most expensive LLM call)
+// concurrencyGuard('ai_full'): one full-doc AI per user+research at a time
+
+router.post(
+  '/:id/ai/full-document',
+  rateLimitFullDocumentAI,
+  concurrencyGuard('ai_full'),
+  researchController.analyzeFullDocument
+);
+
+router.post(
+  '/:id/ai/apply-full-document',
+  rateLimitFullDocumentAI,
+  researchController.applyFullDocument
+);
+
+// ─── Preview (read-only, no expensive resource usage) ─────────────────────────
+router.get('/:id/preview', rateLimitNormal, researchController.getPreview);
+
+// ─── PDF Generation ────────────────────────────────────────────────────────────
+// rateLimitPDF: 5 per 15 min per user
+// concurrencyGuard('pdf'): ONE Puppeteer process per user+research at a time
+
+router.post(
+  '/:id/pdf',
+  rateLimitPDF,
+  concurrencyGuard('pdf'),
+  researchController.exportPDF
+);
+
+router.get('/:id/pdf/html', rateLimitNormal, researchController.getPrintableHTML);
+router.get('/:id/printable', rateLimitNormal, researchController.getPrintableHTML);
 
 module.exports = router;

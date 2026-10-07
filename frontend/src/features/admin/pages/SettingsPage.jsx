@@ -1,62 +1,151 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import api from '../../../services/api';
-import { useAuth } from '../../auth/AuthContext';
 import {
-  Settings,
   Palette,
   FileText,
   Image as ImageIcon,
   Mail,
-  Sliders,
+  SlidersHorizontal,
   AlertTriangle,
-  CheckCircle2,
-  AlertCircle,
-  RefreshCw,
-  Save,
   Upload,
   Trash2,
-  ExternalLink,
   Copy,
-  Clock,
+  ExternalLink,
+  Save,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
+  Server,
+  Cpu,
+  Database,
+  GraduationCap,
+  Sparkles,
   Eye,
-  ShieldAlert
+  Phone,
+  MapPin,
+  Share2,
+  Clock,
+  Info,
+  Settings,
+  Youtube,
+  Twitter,
+  Instagram,
+  Facebook,
+  Video,
+  VideoOff,
+  Play
 } from 'lucide-react';
+import api from '../../../services/api';
+import AdminHeader from '../components/AdminHeader';
+import SettingsTabs from '../components/SettingsTabs';
+import SettingsCard from '../components/SettingsCard';
+import FormField from '../components/FormField';
+import ConfirmationDialog from '../components/ConfirmationDialog';
+import LoadingState from '../components/LoadingState';
+import EmptyState from '../components/EmptyState';
+import AdminKnowledgeSection from '../components/AdminKnowledgeSection';
 
 const SettingsPage = () => {
-  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'branding';
+  const activeTab = searchParams.get('tab') || 'maintenance';
 
-  const [settings, setSettings] = useState(null);
-  const [contentHome, setContentHome] = useState(null);
-  const [mediaList, setMediaList] = useState([]);
+  // Loading & Action States
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notification, setNotification] = useState(null);
 
-  // Maintenance state
-  const [maintenanceTitle, setMaintenanceTitle] = useState('');
-  const [maintenanceMessage, setMaintenanceMessage] = useState('');
+  // Settings Data
+  const [settings, setSettings] = useState(null);
+  const [contentHome, setContentHome] = useState({});
+  const [mediaList, setMediaList] = useState([]);
+  const [systemDiag, setSystemDiag] = useState(null);
+
+  // Upload State
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [uploadingMaintenanceImage, setUploadingMaintenanceImage] = useState(false);
+
+  // Media Delete Dialog State
+  const [deleteMediaId, setDeleteMediaId] = useState(null);
+  const [deleteMediaModalOpen, setDeleteMediaModalOpen] = useState(false);
+  const [deletingMedia, setDeletingMedia] = useState(false);
+
+  // Maintenance Toggle Dialog State
+  const [maintenanceModalOpen, setMaintenanceModalOpen] = useState(false);
+  const [targetMaintenanceState, setTargetMaintenanceState] = useState(false);
   const [maintenanceToggling, setMaintenanceToggling] = useState(false);
 
-  // Upload state
-  const [uploadingMedia, setUploadingMedia] = useState(false);
+  // Maintenance Delete Image Dialog State
+  const [deleteImageModalOpen, setDeleteImageModalOpen] = useState(false);
 
+  // Maintenance Form State
+  const [maintenanceTitle, setMaintenanceTitle] = useState('الموقع قيد الصيانة حالياً');
+  const [maintenanceMessage, setMaintenanceMessage] = useState(
+    'نحن نقوم بإجراء بعض التحديثات لتحسين تجربتك.\nسوف نعود قريباً، شكراً لصبركم.'
+  );
+  const [maintenanceImage, setMaintenanceImage] = useState('');
+
+  // Tutorial Videos Form State
+  const [video1Url, setVideo1Url] = useState('');
+  const [video1Title, setVideo1Title] = useState('كيف تحصل على المعلومات');
+  const [video1Desc, setVideo1Desc] = useState(
+    'شرح طريقة الحصول على المعلومات وتجهيزها قبل البدء في إنشاء البحث.'
+  );
+  const [uploadingVideo1, setUploadingVideo1] = useState(false);
+
+  const [video2Url, setVideo2Url] = useState('');
+  const [video2Title, setVideo2Title] = useState('كيف تستخدم المنصة لإنشاء البحث');
+  const [video2Desc, setVideo2Desc] = useState(
+    'شرح طريقة استخدام المنصة وتحويل المعلومات التي تم جمعها إلى بحث أكاديمي.'
+  );
+  const [uploadingVideo2, setUploadingVideo2] = useState(false);
+
+  // Tutorial Video Delete Dialog State
+  const [deleteVideoTarget, setDeleteVideoTarget] = useState(null); // 'video1' | 'video2'
+  const [deleteVideoModalOpen, setDeleteVideoModalOpen] = useState(false);
+
+  // Notification Toast Helper
+  const showNotification = (type, message) => {
+    setNotification({ type, message });
+    setTimeout(() => setNotification(null), 4000);
+  };
+
+  const handleTabChange = (tabId) => {
+    setSearchParams({ tab: tabId });
+  };
+
+  // Fetch All Settings & Real System Diagnostics
   const fetchAllSettings = async () => {
     try {
       setLoading(true);
-      const [settingsRes, contentRes, mediaRes] = await Promise.all([
+      const [settingsRes, contentRes, mediaRes, aiRes] = await Promise.all([
         api.get('/admin/settings'),
         api.get('/admin/content/home'),
-        api.get('/admin/media')
+        api.get('/admin/media'),
+        api.get('/admin/ai-settings').catch(() => ({ data: null }))
       ]);
 
       if (settingsRes.data?.success) {
         const s = settingsRes.data.data.settings;
         setSettings(s);
-        setMaintenanceTitle(s.system?.maintenanceTitle || 'الموقع قيد الصيانة حالياً');
-        setMaintenanceMessage(s.system?.maintenanceMessage || 'نعمل حالياً على إجراء بعض التحسينات والإصلاحات لنقدم لكم تجربة بحث أكاديمي أفضل. يرجى الانتظار حتى انتهاء أعمال الصيانة.');
+        if (s.system?.maintenanceTitle) {
+          setMaintenanceTitle(s.system.maintenanceTitle);
+        }
+        if (s.system?.maintenanceMessage) {
+          setMaintenanceMessage(s.system.maintenanceMessage);
+        }
+        if (s.system?.maintenanceImage) {
+          setMaintenanceImage(s.system.maintenanceImage);
+        }
+        if (s.tutorialVideos?.video1) {
+          if (s.tutorialVideos.video1.videoUrl !== undefined) setVideo1Url(s.tutorialVideos.video1.videoUrl || '');
+          if (s.tutorialVideos.video1.title) setVideo1Title(s.tutorialVideos.video1.title);
+          if (s.tutorialVideos.video1.description) setVideo1Desc(s.tutorialVideos.video1.description);
+        }
+        if (s.tutorialVideos?.video2) {
+          if (s.tutorialVideos.video2.videoUrl !== undefined) setVideo2Url(s.tutorialVideos.video2.videoUrl || '');
+          if (s.tutorialVideos.video2.title) setVideo2Title(s.tutorialVideos.video2.title);
+          if (s.tutorialVideos.video2.description) setVideo2Desc(s.tutorialVideos.video2.description);
+        }
       }
 
       if (contentRes.data?.success) {
@@ -65,6 +154,10 @@ const SettingsPage = () => {
 
       if (mediaRes.data?.success) {
         setMediaList(mediaRes.data.data.media || []);
+      }
+
+      if (aiRes.data?.success) {
+        setSystemDiag(aiRes.data.data);
       }
     } catch (err) {
       console.error('Failed to load settings:', err);
@@ -78,23 +171,62 @@ const SettingsPage = () => {
     fetchAllSettings();
   }, []);
 
-  const showNotification = (type, message) => {
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 4000);
-  };
-
-  const handleTabChange = (tab) => {
-    setSearchParams({ tab });
-  };
-
-  // 1. Save Branding & General Settings
-  const handleSaveSettings = async () => {
+  // Save General Site Settings, Maintenance Settings, or Tutorial Videos
+  const handleSaveAll = async () => {
     setSaving(true);
     try {
-      const res = await api.put('/admin/settings', settings);
-      if (res.data?.success) {
-        setSettings(res.data.data.settings);
-        showNotification('success', 'تم حفظ إعدادات الموقع بنجاح');
+      if (activeTab === 'videos') {
+        const res = await api.put('/admin/settings', {
+          ...settings,
+          tutorialVideos: {
+            video1: {
+              videoUrl: video1Url,
+              title: video1Title,
+              description: video1Desc
+            },
+            video2: {
+              videoUrl: video2Url,
+              title: video2Title,
+              description: video2Desc
+            }
+          }
+        });
+        if (res.data?.success) {
+          setSettings(res.data.data.settings);
+          showNotification('success', 'تم حفظ إعدادات ونصوص فيديوهات التعريف بنجاح');
+        }
+      } else if (activeTab === 'maintenance') {
+        const res = await api.post('/admin/settings/maintenance', {
+          enabled: settings?.system?.maintenanceMode || false,
+          title: maintenanceTitle,
+          message: maintenanceMessage,
+          image: maintenanceImage
+        });
+        if (res.data?.success) {
+          setSettings(res.data.data.settings);
+          showNotification('success', 'تم حفظ إعدادات ونصوص صفحة الصيانة بنجاح');
+        }
+      } else if (activeTab === 'content') {
+        const res = await api.put('/admin/content/home', {
+          title: 'الصفحة الرئيسية',
+          content: contentHome,
+          publishNow: true
+        });
+        if (res.data?.success) {
+          showNotification('success', 'تم حفظ ونشر محتوى الموقع بنجاح');
+        }
+      } else {
+        const res = await api.put('/admin/settings', {
+          ...settings,
+          tutorialVideos: {
+            video1: { videoUrl: video1Url, title: video1Title, description: video1Desc },
+            video2: { videoUrl: video2Url, title: video2Title, description: video2Desc }
+          }
+        });
+        if (res.data?.success) {
+          setSettings(res.data.data.settings);
+          showNotification('success', 'تم حفظ إعدادات الموقع بنجاح');
+        }
       }
     } catch (err) {
       showNotification('error', err.friendlyMessage || 'فشل حفظ الإعدادات');
@@ -103,44 +235,86 @@ const SettingsPage = () => {
     }
   };
 
-  // 2. Save Homepage Content
-  const handleSaveContent = async () => {
-    setSaving(true);
+  // Tutorial Video Upload Handler
+  const handleVideoUpload = async (target, file) => {
+    if (!file) return;
+
+    if (file.size > 100 * 1024 * 1024) {
+      showNotification('error', 'الحد الأقصى لحجم الفيديو هو 100 ميجابايت');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    if (target === 'video1') setUploadingVideo1(true);
+    else setUploadingVideo2(true);
+
     try {
-      const res = await api.put('/admin/content/home', {
-        title: 'الصفحة الرئيسية',
-        content: contentHome,
-        publishNow: true
+      const res = await api.post('/admin/media', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
       });
-      if (res.data?.success) {
-        showNotification('success', 'تم حفظ ونشر محتوى الموقع بنجاح');
+      if (res.data?.success && res.data.data?.media?.url) {
+        const url = res.data.data.media.url;
+        if (target === 'video1') {
+          setVideo1Url(url);
+        } else {
+          setVideo2Url(url);
+        }
+        showNotification('success', 'تم رفع الفيديو بنجاح. اضغط "حفظ التغييرات" لتثبيت التحديث.');
       }
     } catch (err) {
-      showNotification('error', err.friendlyMessage || 'فشل حفظ المحتوى');
+      showNotification('error', err.friendlyMessage || 'فشل رفع ملف الفيديو');
     } finally {
-      setSaving(false);
+      if (target === 'video1') setUploadingVideo1(false);
+      else setUploadingVideo2(false);
     }
   };
 
-  // 3. Maintenance Toggle
-  const handleToggleMaintenance = async (newState) => {
-    const confirmPrompt = newState
-      ? 'هل أنت متأكد من تفعيل وضع الصيانة؟ سيتلقى كافة الزوار العاديين صفحة الصيانة بينما يمكنك أنت الإدارة بشكل طبيعي.'
-      : 'هل تريد إنهاء وضع الصيانة وإتاحة الموقع لكافة الباحثين والزوار؟';
+  // Prompt Delete Tutorial Video
+  const promptDeleteVideo = (target) => {
+    setDeleteVideoTarget(target);
+    setDeleteVideoModalOpen(true);
+  };
 
-    if (!window.confirm(confirmPrompt)) return;
+  // Confirm Delete Tutorial Video
+  const handleConfirmDeleteVideo = () => {
+    if (deleteVideoTarget === 'video1') {
+      setVideo1Url('');
+    } else if (deleteVideoTarget === 'video2') {
+      setVideo2Url('');
+    }
+    setDeleteVideoModalOpen(false);
+    setDeleteVideoTarget(null);
+    showNotification('success', 'تمت إزالة الفيديو. اضغط "حفظ التغييرات" لتثبيت التحديث.');
+  };
 
+  // Prompt Maintenance Modal
+  const promptMaintenanceToggle = (desiredState) => {
+    setTargetMaintenanceState(desiredState);
+    setMaintenanceModalOpen(true);
+  };
+
+  // Confirm Maintenance Toggle
+  const handleConfirmMaintenanceToggle = async () => {
     setMaintenanceToggling(true);
     try {
       const res = await api.post('/admin/settings/maintenance', {
-        enabled: newState,
+        enabled: targetMaintenanceState,
         title: maintenanceTitle,
-        message: maintenanceMessage
+        message: maintenanceMessage,
+        image: maintenanceImage
       });
 
       if (res.data?.success) {
         setSettings(res.data.data.settings);
-        showNotification('success', newState ? 'تم تفعيل وضع الصيانة بنجاح' : 'تم تعطيل وضع الصيانة واستعادة العمل الطبيعي');
+        showNotification(
+          'success',
+          targetMaintenanceState
+            ? 'تم تفعيل وضع الصيانة بنجاح. تظهر شاشة الصيانة للزوار بينما يستمر المشرفون بالإدارة.'
+            : 'تم تعطيل وضع الصيانة واستعادة العمل الطبيعي للموقع العام.'
+        );
+        setMaintenanceModalOpen(false);
       }
     } catch (err) {
       showNotification('error', err.friendlyMessage || 'فشل تغيير حالة وضع الصيانة');
@@ -149,7 +323,45 @@ const SettingsPage = () => {
     }
   };
 
-  // 4. Media Upload
+  // Maintenance Image Upload
+  const handleMaintenanceImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      showNotification('error', 'الحد الأقصى لحجم صورة الصيانة هو 2 ميجابايت');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    setUploadingMaintenanceImage(true);
+    try {
+      const res = await api.post('/admin/media', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      if (res.data?.success && res.data.data?.media?.url) {
+        const imgUrl = res.data.data.media.url;
+        setMaintenanceImage(imgUrl);
+        showNotification('success', 'تم رفع وتعيين صورة الصيانة بنجاح');
+      }
+    } catch (err) {
+      showNotification('error', err.friendlyMessage || 'فشل رفع صورة الصيانة');
+    } finally {
+      setUploadingMaintenanceImage(false);
+      e.target.value = '';
+    }
+  };
+
+  // Confirm Delete Maintenance Image
+  const handleConfirmDeleteMaintenanceImage = () => {
+    setMaintenanceImage('');
+    setDeleteImageModalOpen(false);
+    showNotification('success', 'تمت إزالة صورة الصيانة');
+  };
+
+  // Upload General Media
   const handleMediaUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -179,581 +391,1226 @@ const SettingsPage = () => {
     }
   };
 
-  // 5. Delete Media
-  const handleDeleteMedia = async (id) => {
-    if (!window.confirm('هل أنت متأكد من حذف هذه الصورة؟')) return;
+  // Prompt Delete Media
+  const promptDeleteMedia = (id) => {
+    setDeleteMediaId(id);
+    setDeleteMediaModalOpen(true);
+  };
+
+  // Confirm Delete Media
+  const handleConfirmDeleteMedia = async () => {
+    if (!deleteMediaId) return;
+    setDeletingMedia(true);
     try {
-      const res = await api.delete(`/admin/media/${id}`);
+      const res = await api.delete(`/admin/media/${deleteMediaId}`);
       if (res.data?.success) {
         showNotification('success', 'تم حذف الصورة بنجاح');
+        setDeleteMediaModalOpen(false);
+        setDeleteMediaId(null);
         fetchAllSettings();
       }
     } catch (err) {
       showNotification('error', err.friendlyMessage || 'فشل حذف الصورة');
+    } finally {
+      setDeletingMedia(false);
     }
   };
 
   const copyToClipboard = (text) => {
     navigator.clipboard.writeText(text);
-    showNotification('success', 'تم نسخ الرابط إلى الحافظة');
+    showNotification('success', 'تم نسخ رابط الصورة إلى الحافظة');
   };
 
   const isMaintenanceActive = settings?.system?.maintenanceMode === true;
 
   if (loading) {
-    return (
-      <div className="py-20 text-center text-slate-400 font-cairo">
-        <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-3 text-[#0F8F83]" />
-        <span>جاري تحميل إعدادات النظام...</span>
-      </div>
-    );
+    return <LoadingState message="جاري إعداد وتحميل إعدادات المنصة..." fullPage />;
   }
 
   return (
-    <div className="space-y-6 animate-fadeIn font-cairo" dir="rtl">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">إعدادات المنصة والمحتوى</h1>
-          <p className="text-slate-500 text-sm font-tajawal mt-1">
-            المركز الموحد لإدارة الهوية البصرية، نصوص الموقع، الوسائط، والتكوين العام
-          </p>
-        </div>
+    <div className="max-w-[1500px] w-full mx-auto space-y-6 sm:space-y-8 font-cairo" dir="rtl">
+      {/* 1. Page Header with Gear Icon Badge & Primary Save Button */}
+      <AdminHeader
+        title="الإعدادات"
+        subtitle="إدارة هوية المنصة والمحتوى والوسائط والنظام"
+        badge={
+          <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#0F8F83] shrink-0">
+            <Settings className="w-5 h-5" />
+          </div>
+        }
+        actions={
+          activeTab !== 'images' && activeTab !== 'knowledge' && (
+            <button
+              onClick={handleSaveAll}
+              disabled={saving}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F8F83] hover:bg-[#0d7b70] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#0F8F83]/20 disabled:opacity-50 cursor-pointer transition-all"
+            >
+              {saving ? (
+                <RefreshCw className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              <span>حفظ التغييرات</span>
+            </button>
+          )
+        }
+      />
 
-        {/* Global Action Button */}
-        {activeTab !== 'images' && (
-          <button
-            onClick={activeTab === 'content' ? handleSaveContent : handleSaveSettings}
-            disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F8F83] hover:bg-[#0d7b70] text-white font-bold text-xs shadow-md shadow-[#0F8F83]/20 disabled:opacity-50 cursor-pointer transition-all"
-          >
-            {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>حفظ التعديلات</span>
-          </button>
-        )}
-      </div>
-
-      {/* Toast Notification */}
+      {/* Notification Toast */}
       {notification && (
-        <div className={`p-4 rounded-xl text-sm flex items-center gap-2.5 shadow-sm transition-all ${
-          notification.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
-        }`}>
-          {notification.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" /> : <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />}
+        <div
+          className={`p-4 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-3 shadow-md transition-all ${
+            notification.type === 'success'
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-rose-50 text-rose-800 border border-rose-200'
+          }`}
+        >
+          {notification.type === 'success' ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          ) : (
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+          )}
           <span>{notification.message}</span>
         </div>
       )}
 
-      {/* Sub-Navigation Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-slate-200 text-xs">
-        <button
-          onClick={() => handleTabChange('branding')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all shrink-0 cursor-pointer ${
-            activeTab === 'branding'
-              ? 'bg-[#0F8F83] text-white shadow-xs'
-              : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
-          }`}
-        >
-          <Palette className="w-4 h-4" />
-          <span>الهوية والعلامة التجارية</span>
-        </button>
+      {/* 2. Exactly 6 Settings Tabs Navigation */}
+      <SettingsTabs
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        isMaintenanceActive={isMaintenanceActive}
+      />
 
-        <button
-          onClick={() => handleTabChange('content')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all shrink-0 cursor-pointer ${
-            activeTab === 'content'
-              ? 'bg-[#0F8F83] text-white shadow-xs'
-              : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
-          }`}
-        >
-          <FileText className="w-4 h-4" />
-          <span>محتوى الموقع</span>
-        </button>
-
-        <button
-          onClick={() => handleTabChange('images')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all shrink-0 cursor-pointer ${
-            activeTab === 'images'
-              ? 'bg-[#0F8F83] text-white shadow-xs'
-              : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
-          }`}
-        >
-          <ImageIcon className="w-4 h-4" />
-          <span>إدارة الصور والوسائط</span>
-        </button>
-
-        <button
-          onClick={() => handleTabChange('contact')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all shrink-0 cursor-pointer ${
-            activeTab === 'contact'
-              ? 'bg-[#0F8F83] text-white shadow-xs'
-              : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
-          }`}
-        >
-          <Mail className="w-4 h-4" />
-          <span>التواصل والتذييل</span>
-        </button>
-
-        <button
-          onClick={() => handleTabChange('system')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all shrink-0 cursor-pointer ${
-            activeTab === 'system'
-              ? 'bg-[#0F8F83] text-white shadow-xs'
-              : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
-          }`}
-        >
-          <Sliders className="w-4 h-4" />
-          <span>إعدادات النظام</span>
-        </button>
-
-        <button
-          onClick={() => handleTabChange('maintenance')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all shrink-0 cursor-pointer ${
-            activeTab === 'maintenance'
-              ? 'bg-amber-500 text-slate-900 shadow-xs'
-              : isMaintenanceActive
-                ? 'bg-amber-50 text-amber-800 border border-amber-300'
-                : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
-          }`}
-        >
-          <AlertTriangle className="w-4 h-4 text-amber-600" />
-          <span>وضع الصيانة</span>
-          {isMaintenanceActive && (
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-          )}
-        </button>
-      </div>
-
-      {/* Tab 1: Website / Branding */}
-      {activeTab === 'branding' && (
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <h3 className="font-extrabold text-base text-slate-900">الهوية البصرية والعلامة التجارية</h3>
-            <p className="text-xs text-slate-500 font-tajawal">تخصيص اسم الموقع، الألوان الأساسية، والشعار الرسمي</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">اسم الموقع الرسمي</label>
-              <input
-                type="text"
-                value={settings?.websiteName || ''}
-                onChange={(e) => setSettings({ ...settings, websiteName: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-tajawal text-slate-900 focus:bg-white focus:border-[#0F8F83]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">الشعار اللفظي (الوصف التعريفي)</label>
-              <input
-                type="text"
-                value={settings?.websiteSubtitle || ''}
-                onChange={(e) => setSettings({ ...settings, websiteSubtitle: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-tajawal text-slate-900 focus:bg-white focus:border-[#0F8F83]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">اللون الأساسي (Primary Color)</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={settings?.brand?.primaryColor || '#0F8F83'}
-                  onChange={(e) => setSettings({
-                    ...settings,
-                    brand: { ...settings.brand, primaryColor: e.target.value }
-                  })}
-                  className="w-10 h-10 rounded-xl cursor-pointer border border-slate-200 p-0.5 bg-white"
-                />
-                <input
-                  type="text"
-                  value={settings?.brand?.primaryColor || '#0F8F83'}
-                  onChange={(e) => setSettings({
-                    ...settings,
-                    brand: { ...settings.brand, primaryColor: e.target.value }
-                  })}
-                  className="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">اللون الثانوي (Secondary Color)</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={settings?.brand?.secondaryColor || '#0F2747'}
-                  onChange={(e) => setSettings({
-                    ...settings,
-                    brand: { ...settings.brand, secondaryColor: e.target.value }
-                  })}
-                  className="w-10 h-10 rounded-xl cursor-pointer border border-slate-200 p-0.5 bg-white"
-                />
-                <input
-                  type="text"
-                  value={settings?.brand?.secondaryColor || '#0F2747'}
-                  onChange={(e) => setSettings({
-                    ...settings,
-                    brand: { ...settings.brand, secondaryColor: e.target.value }
-                  })}
-                  className="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tab 2: Website Content */}
-      {activeTab === 'content' && (
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <h3 className="font-extrabold text-base text-slate-900">محتوى ونصوص الموقع القابلة للتحرير</h3>
-            <p className="text-xs text-slate-500 font-tajawal">تحرير العناوين الرئيسية، الوصف، وأزرار الحث على اتخاذ إجراء بالصفحة الرئيسية</p>
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">عنوان الواجهة الرئيسي (Hero Title)</label>
-              <input
-                type="text"
-                value={contentHome?.hero?.title || 'أعد بحثك الأكاديمي المتكامل بأعلى معايير الرصانة العلمية'}
-                onChange={(e) => setContentHome({
-                  ...contentHome,
-                  hero: { ...contentHome?.hero, title: e.target.value }
-                })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-tajawal text-slate-900"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">الوصف التعريفي للواجهة (Hero Description)</label>
-              <textarea
-                rows={3}
-                value={contentHome?.hero?.subtitle || 'مساعدك الذكي لإعداد خطط ومطالب ومحتوى الأبحاث الجامعية وتنسيق الهوامش تلقائياً وفق أدق الضوابط الأكاديمية.'}
-                onChange={(e) => setContentHome({
-                  ...contentHome,
-                  hero: { ...contentHome?.hero, subtitle: e.target.value }
-                })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-tajawal text-slate-900 leading-relaxed"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">نص زر الإجراء الرئيسي (Primary CTA)</label>
-                <input
-                  type="text"
-                  value={contentHome?.hero?.ctaText || 'ابدأ إعداد بحثك الآن مجاناً'}
-                  onChange={(e) => setContentHome({
-                    ...contentHome,
-                    hero: { ...contentHome?.hero, ctaText: e.target.value }
-                  })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-tajawal"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">نص الزر الثانوي (Secondary CTA)</label>
-                <input
-                  type="text"
-                  value={contentHome?.hero?.secondaryCtaText || 'تعرف على كيفية العمل'}
-                  onChange={(e) => setContentHome({
-                    ...contentHome,
-                    hero: { ...contentHome?.hero, secondaryCtaText: e.target.value }
-                  })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-tajawal"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tab 3: Images & Media */}
-      {activeTab === 'images' && (
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div>
-              <h3 className="font-extrabold text-base text-slate-900">مكتبة الصور والوسائط</h3>
-              <p className="text-xs text-slate-500 font-tajawal">رفع وإدارة صور الموقع الرسمي وشعارات الجامعات بشكل آمن</p>
-            </div>
-
-            <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0F8F83] hover:bg-[#0d7b70] text-white text-xs font-bold cursor-pointer transition-all shadow-xs">
-              <Upload className="w-4 h-4" />
-              <span>{uploadingMedia ? 'جاري الرفع...' : 'رفع صورة جديدة'}</span>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                onChange={handleMediaUpload}
-                disabled={uploadingMedia}
-                className="hidden"
-              />
-            </label>
-          </div>
-
-          {mediaList.length === 0 ? (
-            <div className="py-12 text-center text-slate-400 text-xs font-tajawal bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-              <ImageIcon className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-              <span>لا توجد صور مرفوعة في المكتبة بعد. يمكنك رفع الصور لاستخدامها في الموقع.</span>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-              {mediaList.map((item) => (
-                <div key={item._id} className="group relative rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
-                  <div className="h-36 bg-slate-100 flex items-center justify-center p-2 overflow-hidden">
-                    <img
-                      src={item.url}
-                      alt={item.originalName}
-                      className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </div>
-                  <div className="p-3 bg-white border-t border-slate-100 text-xs">
-                    <span className="font-bold text-slate-900 block truncate" title={item.originalName}>
-                      {item.originalName}
-                    </span>
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 font-tajawal mt-1">
-                      <span>{(item.size / 1024).toFixed(1)} KB</span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => copyToClipboard(item.url)}
-                          className="p-1 hover:text-slate-900 hover:bg-slate-100 rounded-sm"
-                          title="نسخ الرابط"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteMedia(item._id)}
-                          className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-sm"
-                          title="حذف"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Tab 4: Contact / Footer */}
-      {activeTab === 'contact' && (
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <h3 className="font-extrabold text-base text-slate-900">بيانات التواصل وروابط التذييل</h3>
-            <p className="text-xs text-slate-500 font-tajawal">تحديث بريد الدعم الفني، أرقام الهواتف، وروابط شبكات التواصل</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1.5">البريد الإلكتروني للدعم</label>
-              <input
-                type="email"
-                value={settings?.contact?.email || ''}
-                onChange={(e) => setSettings({
-                  ...settings,
-                  contact: { ...settings.contact, email: e.target.value }
-                })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-tajawal"
-              />
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1.5">رقم الهاتف / الواتساب</label>
-              <input
-                type="text"
-                value={settings?.contact?.phone || ''}
-                onChange={(e) => setSettings({
-                  ...settings,
-                  contact: { ...settings.contact, phone: e.target.value }
-                })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-tajawal"
-              />
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1.5">رابط تويتر / X</label>
-              <input
-                type="text"
-                value={settings?.contact?.socialLinks?.twitter || ''}
-                onChange={(e) => setSettings({
-                  ...settings,
-                  contact: {
-                    ...settings.contact,
-                    socialLinks: { ...settings.contact?.socialLinks, twitter: e.target.value }
-                  }
-                })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1.5">رابط لينكد إن (LinkedIn)</label>
-              <input
-                type="text"
-                value={settings?.contact?.socialLinks?.linkedin || ''}
-                onChange={(e) => setSettings({
-                  ...settings,
-                  contact: {
-                    ...settings.contact,
-                    socialLinks: { ...settings.contact?.socialLinks, linkedin: e.target.value }
-                  }
-                })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tab 5: System Settings */}
-      {activeTab === 'system' && (
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <h3 className="font-extrabold text-base text-slate-900">إعدادات النظام والتشغيل</h3>
-            <p className="text-xs text-slate-500 font-tajawal">خيارات تسجيل الحسابات والاتصال بقاعدة البيانات</p>
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-200">
-              <div>
-                <span className="font-bold text-xs text-slate-900 block">إتاحة تسجيل الباحثين الجدد</span>
-                <span className="text-[11px] text-slate-500 font-tajawal">السماح للمستخدمين الجدد بإنشاء حسابات على المنصة</span>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings?.system?.registrationEnabled ?? true}
-                onChange={(e) => setSettings({
-                  ...settings,
-                  system: { ...settings.system, registrationEnabled: e.target.checked }
-                })}
-                className="w-5 h-5 rounded-md text-[#0F8F83] focus:ring-[#0F8F83] cursor-pointer"
-              />
-            </div>
-
-            <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-200">
-              <div>
-                <span className="font-bold text-xs text-slate-900 block">تفعيل الواجهة العامة للزوار</span>
-                <span className="text-[11px] text-slate-500 font-tajawal">إتاحة استعراض الموقع التعريفي ومميزات المنصة</span>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings?.system?.publicWebsiteEnabled ?? true}
-                onChange={(e) => setSettings({
-                  ...settings,
-                  system: { ...settings.system, publicWebsiteEnabled: e.target.checked }
-                })}
-                className="w-5 h-5 rounded-md text-[#0F8F83] focus:ring-[#0F8F83] cursor-pointer"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tab 6: Maintenance Mode */}
+      {/* ========================================================
+          TAB 6: وضع الصيانة (Maintenance Mode Tab — Master Specification)
+          ======================================================== */}
       {activeTab === 'maintenance' && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-amber-200 shadow-sm space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-amber-100 pb-5">
-            <div className="flex items-center gap-3">
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-lg ${
-                isMaintenanceActive ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
-              }`}>
-                <AlertTriangle className={`w-6 h-6 ${isMaintenanceActive ? 'animate-bounce text-amber-600' : ''}`} />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+          {/* ========================================================
+              RIGHT COLUMN (~58% width): Maintenance Settings
+              ======================================================== */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Card 1: Maintenance Status Card */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs">
+              <div className="flex items-center justify-between pb-5 border-b border-slate-100 mb-5">
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+                    حالة وضع الصيانة
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-500 font-tajawal mt-0.5">
+                    تفعيل أو إيقاف وضع الصيانة للموقع العام
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-500 shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
               </div>
-              <div>
-                <h3 className="font-black text-lg text-slate-900">نظام وضع الصيانة (Maintenance Mode)</h3>
-                <p className="text-xs text-slate-500 font-tajawal">
-                  نظام حماية خادمي فوري يُغلق الموقع العام أمام الزوار العاديين مع إبقاء صلاحيات الإدارة للمسؤولين
+
+              {/* Status Toggle & Badge Row */}
+              <div className="p-4 sm:p-5 rounded-2xl border border-slate-100 bg-white flex items-center justify-between gap-4">
+                {/* Right: Orange Status Accent Badge */}
+                <div className="bg-[#FFF8EE] border border-amber-200/60 rounded-xl p-3 min-w-[110px] text-center flex flex-col items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5 text-amber-500 mb-1" />
+                  <span className="text-xs font-bold text-amber-900 block leading-tight">
+                    وضع الصيانة
+                  </span>
+                  <span className="text-xs font-medium text-amber-600 block mt-0.5">
+                    {isMaintenanceActive ? 'مفعل' : 'غير مفعل'}
+                  </span>
+                </div>
+
+                {/* Center: State Text */}
+                <div className="flex-1 min-w-0 pr-2">
+                  <h4 className="text-sm sm:text-base font-bold text-slate-900">
+                    وضع الصيانة {isMaintenanceActive ? 'مفعل حالياً' : 'غير مفعل'}
+                  </h4>
+                  <p className="text-xs text-slate-500 font-tajawal mt-0.5">
+                    {isMaintenanceActive
+                      ? 'الموقع العام غير متاح للزوار العاديين'
+                      : 'الموقع العام متاح لكافة الباحثين والزوار بشكل طبيعي'}
+                  </p>
+                </div>
+
+                {/* Left: Large Active ON/OFF Toggle */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isMaintenanceActive}
+                  onClick={() => promptMaintenanceToggle(!isMaintenanceActive)}
+                  className={`w-14 h-8 rounded-full p-1 transition-colors duration-200 ease-in-out cursor-pointer focus:outline-none shrink-0 ${
+                    isMaintenanceActive ? 'bg-[#0F8F83]' : 'bg-slate-200'
+                  }`}
+                >
+                  <div
+                    className={`w-6 h-6 rounded-full bg-white shadow-sm transform transition-transform duration-200 ease-in-out ${
+                      isMaintenanceActive ? '-translate-x-6' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Card 2: Admin Safety Information Card */}
+            <div className="bg-[#EFF6FF] border border-blue-100 rounded-2xl p-4 sm:p-5 flex items-start gap-3.5">
+              <div className="w-8 h-8 rounded-xl bg-blue-100/60 flex items-center justify-center text-blue-600 shrink-0 mt-0.5">
+                <Info className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm font-bold text-blue-900">
+                  ملاحظة مهمة
+                </h4>
+                <p className="text-xs text-blue-800/80 font-tajawal leading-relaxed">
+                  المدراء (Super Admin, Admin) يمكنهم الدخول إلى لوحة الإدارة بشكل طبيعي أثناء تفعيل وضع الصيانة، بينما يتم حجب الوصول إلى الموقع العام عن الزوار والمستخدمين العاديين.
                 </p>
               </div>
             </div>
 
-            {/* Status indicator badge */}
-            <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold border ${
-              isMaintenanceActive
-                ? 'bg-amber-50 text-amber-800 border-amber-300'
-                : 'bg-emerald-50 text-emerald-800 border-emerald-300'
-            }`}>
-              <span className={`w-2 h-2 rounded-full ${isMaintenanceActive ? 'bg-amber-500 animate-ping' : 'bg-emerald-500'}`} />
-              <span>{isMaintenanceActive ? 'وضع الصيانة مفعّل (الموقع مغلق أمام الزوار)' : 'الموقع يعمل بشكل طبيعي'}</span>
+            {/* Card 3: Maintenance Content Card */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-6">
+              <div className="flex items-center justify-between pb-5 border-b border-slate-100">
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+                    محتوى صفحة الصيانة
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-500 font-tajawal mt-0.5">
+                    تخصيص عنوان ورسالة صفحة الصيانة التي تظهر للزوار
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#0F8F83] shrink-0">
+                  <FileText className="w-5 h-5" />
+                </div>
+              </div>
+
+              {/* Field 1: Maintenance Title */}
+              <div>
+                <label className="text-xs sm:text-sm font-bold text-slate-800 mb-2 block">
+                  عنوان صفحة الصيانة
+                </label>
+                <input
+                  type="text"
+                  value={maintenanceTitle}
+                  onChange={(e) => setMaintenanceTitle(e.target.value)}
+                  className="w-full h-11 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:border-[#0F8F83] focus:ring-1 focus:ring-[#0F8F83]"
+                />
+              </div>
+
+              {/* Field 2: Maintenance Message */}
+              <div>
+                <label className="text-xs sm:text-sm font-bold text-slate-800 mb-2 block">
+                  رسالة الصيانة
+                </label>
+                <textarea
+                  rows={4}
+                  value={maintenanceMessage}
+                  onChange={(e) => setMaintenanceMessage(e.target.value)}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 font-tajawal leading-relaxed focus:outline-none focus:border-[#0F8F83] focus:ring-1 focus:ring-[#0F8F83]"
+                />
+              </div>
+
+              {/* Field 3: Maintenance Image Upload */}
+              <div>
+                <label className="text-xs sm:text-sm font-bold text-slate-800 mb-2.5 block">
+                  صورة الصيانة (اختيارية)
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                  {/* Left: Thumbnail Preview Box */}
+                  <div className="sm:col-span-3">
+                    <div className="h-24 rounded-xl border border-slate-200 bg-[#F1F6FF] flex items-center justify-center overflow-hidden relative">
+                      {maintenanceImage ? (
+                        <img
+                          src={maintenanceImage}
+                          alt="Maintenance Preview"
+                          className="max-h-full max-w-full object-contain p-1.5"
+                        />
+                      ) : (
+                        <div className="w-14 h-11 bg-gradient-to-b from-[#8FAADC] to-[#B3C7EA] rounded-lg shadow-sm p-1 flex flex-col relative">
+                          <div className="flex gap-0.5 mb-1 px-0.5">
+                            <span className="w-1 h-1 rounded-full bg-white/70" />
+                            <span className="w-1 h-1 rounded-full bg-white/70" />
+                            <span className="w-1 h-1 rounded-full bg-white/70" />
+                          </div>
+                          <div className="w-full flex-1 bg-white/40 rounded flex items-center justify-center">
+                            <Settings className="w-5 h-5 text-white" />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Center: Dashed Upload Box */}
+                  <div className="sm:col-span-6">
+                    <input
+                      type="file"
+                      id="maintenance-image-file"
+                      accept="image/*"
+                      onChange={handleMaintenanceImageUpload}
+                      disabled={uploadingMaintenanceImage}
+                      className="hidden"
+                    />
+                    <label
+                      htmlFor="maintenance-image-file"
+                      className="h-24 border-2 border-dashed border-blue-200 hover:border-blue-400 bg-white rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer transition-colors text-center"
+                    >
+                      {uploadingMaintenanceImage ? (
+                        <RefreshCw className="w-5 h-5 text-blue-500 animate-spin" />
+                      ) : (
+                        <Upload className="w-5 h-5 text-blue-500 mb-1" />
+                      )}
+                      <span className="text-xs sm:text-sm font-bold text-blue-600 block">
+                        {uploadingMaintenanceImage ? 'جاري الرفع...' : 'تغيير الصورة'}
+                      </span>
+                      <span className="text-[11px] text-slate-400 font-tajawal block">
+                        PNG, JPG, WEBP - بحد أقصى 2MB
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* Right: Delete Button */}
+                  <div className="sm:col-span-3 flex justify-center sm:justify-start">
+                    <button
+                      type="button"
+                      onClick={() => setDeleteImageModalOpen(true)}
+                      disabled={!maintenanceImage}
+                      className="w-full h-24 rounded-xl border border-rose-200 bg-white text-rose-500 hover:bg-rose-50 font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <Trash2 className="w-5 h-5 text-rose-500" />
+                      <span>حذف الصورة</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Toggle Switch Card */}
-          <div className="p-5 rounded-2xl bg-amber-50/50 border border-amber-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div>
-              <h4 className="font-extrabold text-sm text-slate-900 mb-1">التحكم في تشغيل وضع الصيانة</h4>
-              <p className="text-xs text-slate-600 font-tajawal leading-relaxed">
-                عند التفعيل، يحصل الزوار والباحثون العاديون على استجابة 503 وصفحة الصيانة المخصصة. بينما يستمر المسؤول في العمل بكامل الصلاحيات.
-              </p>
-            </div>
+          {/* ========================================================
+              LEFT COLUMN (~42% width): Maintenance Page Preview
+              ======================================================== */}
+          <div className="lg:col-span-5">
+            <div className="sticky top-6">
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-5">
+                {/* Preview Card Header */}
+                <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+                      معاينة صفحة الصيانة
+                    </h3>
+                    <p className="text-xs text-slate-500 font-tajawal mt-0.5">
+                      هذا ما يراه الزوار العاديون عند تفعيل وضع الصيانة
+                    </p>
+                  </div>
+                  <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#0F8F83] shrink-0">
+                    <Eye className="w-5 h-5" />
+                  </div>
+                </div>
 
-            <button
-              onClick={() => handleToggleMaintenance(!isMaintenanceActive)}
-              disabled={maintenanceToggling}
-              className={`px-6 py-3 rounded-xl font-bold text-xs shadow-md transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
-                isMaintenanceActive
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20'
-                  : 'bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-amber-500/20'
-              }`}
-            >
-              {maintenanceToggling && <RefreshCw className="w-4 h-4 animate-spin" />}
-              <span>{isMaintenanceActive ? 'تعطيل الصيانة والعودة للعمل الطبيعي' : 'تفعيل وضع الصيانة الآن'}</span>
-            </button>
-          </div>
+                {/* Realistic Browser Window Mockup */}
+                <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-xs">
+                  {/* Browser Window Header Bar with 3 Colored Dots */}
+                  <div className="h-8 bg-slate-50 border-b border-slate-200/70 px-4 flex items-center justify-start gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                  </div>
 
-          {/* Customizable Maintenance Messages */}
-          <div className="space-y-4 pt-2">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">عنوان صفحة الصيانة (Title)</label>
-              <input
-                type="text"
-                value={maintenanceTitle}
-                onChange={(e) => setMaintenanceTitle(e.target.value)}
-                placeholder="الموقع قيد الصيانة حالياً"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-tajawal text-slate-900"
-              />
-            </div>
+                  {/* Browser Page Viewport */}
+                  <div className="p-6 sm:p-8 flex flex-col items-center justify-center text-center space-y-4 bg-white">
+                    {/* Central Maintenance Illustration / Custom Image */}
+                    <div className="relative flex items-center justify-center my-3">
+                      {maintenanceImage ? (
+                        <img
+                          src={maintenanceImage}
+                          alt="Maintenance Illustration"
+                          className="max-h-28 object-contain rounded-xl"
+                        />
+                      ) : (
+                        <div className="relative">
+                          {/* Subtle background cloud element */}
+                          <div className="absolute -inset-2 bg-blue-50/60 rounded-full blur-xs -z-10" />
+                          <div className="w-28 h-20 bg-gradient-to-b from-[#8FAADC] to-[#B3C7EA] rounded-xl shadow-md p-1.5 flex flex-col relative">
+                            <div className="flex gap-1 mb-1 px-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-white/70" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-white/70" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-white/70" />
+                            </div>
+                            <div className="w-full flex-1 bg-white/90 rounded-lg flex items-center justify-center shadow-inner">
+                              <Settings className="w-9 h-9 text-[#8FAADC]" />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">رسالة الشرح والتوضيح للزوار (Message)</label>
-              <textarea
-                rows={3}
-                value={maintenanceMessage}
-                onChange={(e) => setMaintenanceMessage(e.target.value)}
-                placeholder="نعمل حالياً على إجراء بعض التحسينات والإصلاحات..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-tajawal text-slate-900 leading-relaxed"
-              />
-            </div>
-          </div>
+                    {/* Centered Large Title */}
+                    <h4 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
+                      {maintenanceTitle || 'الموقع قيد الصيانة حالياً'}
+                    </h4>
 
-          {/* Audit trail information */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2 font-tajawal">
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-slate-400" />
-              <span>
-                آخر تحديث: {settings?.system?.maintenanceLastUpdatedByName ? (
-                  <strong className="text-slate-700">{settings.system.maintenanceLastUpdatedByName}</strong>
-                ) : 'النظام'}
-                {settings?.system?.maintenanceLastUpdatedAt && (
-                  <> في {new Date(settings.system.maintenanceLastUpdatedAt).toLocaleString('ar-SA')}</>
-                )}
-              </span>
+                    {/* Centered Message */}
+                    <p className="text-xs text-slate-600 font-tajawal max-w-xs leading-relaxed whitespace-pre-line">
+                      {maintenanceMessage ||
+                        'نحن نقوم بإجراء بعض التحديثات لتحسين تجربتك.\nسوف نعود قريباً، شكراً لصبركم.'}
+                    </p>
+
+                    {/* Reassurance Info Box */}
+                    <div className="bg-[#EFF6FF] border border-blue-100 rounded-xl p-3.5 max-w-xs w-full text-center space-y-0.5">
+                      <div className="flex items-center justify-center gap-1.5 text-blue-700 font-bold text-xs sm:text-sm">
+                        <Clock className="w-4 h-4 text-blue-500 shrink-0" />
+                        <span>نقدر دعمكم وثقتكم</span>
+                      </div>
+                      <p className="text-xs text-blue-600 font-tajawal">
+                        سيكون الموقع متاحاً مرة أخرى قريباً
+                      </p>
+                    </div>
+
+                    {/* Subtle Social Media Icons */}
+                    <div className="pt-2 flex items-center justify-center gap-2">
+                      <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 transition-colors">
+                        <Youtube className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 transition-colors">
+                        <Share2 className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 transition-colors">
+                        <Instagram className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 transition-colors">
+                        <Facebook className="w-3.5 h-3.5" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <a
-              href="/maintenance"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 font-bold text-[#0F8F83] hover:underline"
-            >
-              <span>معاينة صفحة الصيانة المخصصة</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
           </div>
         </div>
       )}
+
+      {/* ========================================================
+          TAB 1: الهوية والعلامة التجارية (Branding Tab)
+          ======================================================== */}
+      {activeTab === 'branding' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-8 space-y-8">
+            <SettingsCard
+              title="معلومات المنصة"
+              description="تحديد الاسم الرسمي للمنصة والوصف التعريفي المختصر"
+              icon={Palette}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <FormField label="اسم المنصة" required>
+                  <input
+                    type="text"
+                    value={settings?.websiteName || ''}
+                    onChange={(e) =>
+                      setSettings({ ...settings, websiteName: e.target.value })
+                    }
+                    className="w-full h-11 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                  />
+                </FormField>
+
+                <FormField label="الوصف التقديمي">
+                  <input
+                    type="text"
+                    value={settings?.websiteSubtitle || ''}
+                    onChange={(e) =>
+                      setSettings({ ...settings, websiteSubtitle: e.target.value })
+                    }
+                    className="w-full h-11 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                  />
+                </FormField>
+              </div>
+            </SettingsCard>
+
+            <SettingsCard
+              title="هوية المنصة"
+              description="الشعار الرئيسي والأيقونة المصغرة للمتصفح"
+              icon={Sparkles}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <FormField
+                  label="الشعار (Logo URL)"
+                  description="رابط الشعار أو اختياره من مكتبة الوسائط"
+                >
+                  <input
+                    type="text"
+                    value={settings?.logo || ''}
+                    onChange={(e) =>
+                      setSettings({ ...settings, logo: e.target.value })
+                    }
+                    placeholder="https://... أو /uploads/logo.png"
+                    className="w-full h-11 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                  />
+                </FormField>
+
+                <FormField
+                  label="أيقونة الموقع (Favicon URL)"
+                  description="الأيقونة التي تظهر في تبويب المتصفح"
+                >
+                  <input
+                    type="text"
+                    value={settings?.favicon || ''}
+                    onChange={(e) =>
+                      setSettings({ ...settings, favicon: e.target.value })
+                    }
+                    placeholder="/favicon.ico أو رابط أيقونة"
+                    className="w-full h-11 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                  />
+                </FormField>
+              </div>
+            </SettingsCard>
+
+            <SettingsCard
+              title="ألوان العلامة التجارية"
+              description="تخصيص لوحة الألوان الأساسية للمنصة وظهورها البرمجي"
+              icon={Palette}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                <FormField label="اللون الأساسي">
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type="color"
+                      value={settings?.brand?.primaryColor || '#0F8F83'}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          brand: { ...settings.brand, primaryColor: e.target.value }
+                        })
+                      }
+                      className="w-11 h-11 rounded-xl border border-slate-200 cursor-pointer p-0.5 shrink-0"
+                    />
+                    <input
+                      type="text"
+                      value={settings?.brand?.primaryColor || '#0F8F83'}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          brand: { ...settings.brand, primaryColor: e.target.value }
+                        })
+                      }
+                      className="w-full h-11 px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-mono font-bold text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                    />
+                  </div>
+                </FormField>
+
+                <FormField label="اللون الثانوي">
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type="color"
+                      value={settings?.brand?.secondaryColor || '#0F2747'}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          brand: { ...settings.brand, secondaryColor: e.target.value }
+                        })
+                      }
+                      className="w-11 h-11 rounded-xl border border-slate-200 cursor-pointer p-0.5 shrink-0"
+                    />
+                    <input
+                      type="text"
+                      value={settings?.brand?.secondaryColor || '#0F2747'}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          brand: { ...settings.brand, secondaryColor: e.target.value }
+                        })
+                      }
+                      className="w-full h-11 px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-mono font-bold text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                    />
+                  </div>
+                </FormField>
+
+                <FormField label="لون التمييز">
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type="color"
+                      value={settings?.brand?.accentColor || '#14B8A6'}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          brand: { ...settings.brand, accentColor: e.target.value }
+                        })
+                      }
+                      className="w-11 h-11 rounded-xl border border-slate-200 cursor-pointer p-0.5 shrink-0"
+                    />
+                    <input
+                      type="text"
+                      value={settings?.brand?.accentColor || '#14B8A6'}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          brand: { ...settings.brand, accentColor: e.target.value }
+                        })
+                      }
+                      className="w-full h-11 px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-mono font-bold text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                    />
+                  </div>
+                </FormField>
+              </div>
+            </SettingsCard>
+          </div>
+
+          {/* Section 4: Live Identity Preview Card */}
+          <div className="lg:col-span-4">
+            <div className="sticky top-6">
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-[#0F8F83]" />
+                    <h3 className="text-sm font-bold text-slate-900">
+                      معاينة الهوية
+                    </h3>
+                  </div>
+                  <span className="text-[10px] text-teal-700 bg-teal-50 border border-teal-100 px-2 py-0.5 rounded-full font-bold">
+                    معاينة حية
+                  </span>
+                </div>
+
+                <div
+                  className="rounded-xl p-5 text-white shadow-sm"
+                  style={{
+                    backgroundColor: settings?.brand?.secondaryColor || '#0F2747'
+                  }}
+                >
+                  <div className="flex items-center gap-3 mb-4">
+                    {settings?.logo ? (
+                      <img
+                        src={settings.logo}
+                        alt="Logo"
+                        className="w-9 h-9 rounded-lg object-contain bg-white/10 p-1"
+                      />
+                    ) : (
+                      <div
+                        className="w-9 h-9 rounded-lg flex items-center justify-center font-black text-white text-base"
+                        style={{
+                          backgroundColor: settings?.brand?.primaryColor || '#0F8F83'
+                        }}
+                      >
+                        ب
+                      </div>
+                    )}
+                    <div>
+                      <h4 className="font-bold text-sm tracking-tight">
+                        {settings?.websiteName || 'مساعد البحث الأكاديمي'}
+                      </h4>
+                      <p className="text-[11px] text-slate-300 font-tajawal mt-0.5">
+                        {settings?.websiteSubtitle || 'من الفكرة إلى البحث المتكامل'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-white/10 flex justify-between items-center text-xs">
+                    <span className="text-slate-300 font-tajawal">المنظومة الأكاديمية</span>
+                    <span
+                      className="px-3 py-1 rounded-lg text-xs font-bold text-white shadow-xs"
+                      style={{
+                        backgroundColor: settings?.brand?.primaryColor || '#0F8F83'
+                      }}
+                    >
+                      ابدأ الآن
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          TAB 2: محتوى الموقع (Website Content Tab)
+          ======================================================== */}
+      {activeTab === 'content' && (
+        <div className="space-y-8">
+          <SettingsCard
+            title="نصوص الواجهة الرئيسية"
+            description="التحكم بالعناوين والفقرات التقديمية في الصفحة الترحيبية للمنصة"
+            icon={FileText}
+          >
+            <div className="space-y-5">
+              <FormField
+                label="العنوان الرئيسي"
+                description="العنوان الترحيبي الأبرز في واجهة الموقع العام"
+              >
+                <input
+                  type="text"
+                  value={contentHome?.heroTitle || ''}
+                  onChange={(e) =>
+                    setContentHome({ ...contentHome, heroTitle: e.target.value })
+                  }
+                  className="w-full h-11 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                />
+              </FormField>
+
+              <FormField
+                label="الوصف الرئيسي"
+                description="الفقرة التوضيحية أسفل العنوان الترحيبي"
+              >
+                <textarea
+                  rows={3}
+                  value={contentHome?.heroSubtitle || ''}
+                  onChange={(e) =>
+                    setContentHome({ ...contentHome, heroSubtitle: e.target.value })
+                  }
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 font-tajawal leading-relaxed focus:outline-none focus:border-[#0F8F83]"
+                />
+              </FormField>
+            </div>
+          </SettingsCard>
+
+          <SettingsCard
+            title="الدعوة للإجراء والميزات"
+            description="نصوص أزرار الإجراء السريع وروابطها المباشرة"
+            icon={Sparkles}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <FormField label="نص زر الدعوة للإجراء">
+                <input
+                  type="text"
+                  value={contentHome?.ctaButtonText || ''}
+                  onChange={(e) =>
+                    setContentHome({ ...contentHome, ctaButtonText: e.target.value })
+                  }
+                  className="w-full h-11 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                />
+              </FormField>
+
+              <FormField label="رابط زر الدعوة للإجراء">
+                <input
+                  type="text"
+                  value={contentHome?.ctaButtonLink || ''}
+                  onChange={(e) =>
+                    setContentHome({ ...contentHome, ctaButtonLink: e.target.value })
+                  }
+                  className="w-full h-11 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                />
+              </FormField>
+            </div>
+          </SettingsCard>
+        </div>
+      )}
+
+      {/* ========================================================
+          TAB 3: إدارة الصور والوسائط (Media Tab)
+          ======================================================== */}
+      {activeTab === 'images' && (
+        <div className="space-y-8">
+          <SettingsCard
+            title="رفع وسائط وصور جديدة"
+            description="رفع الشعارات والوسائط (PNG, JPG, WEBP, SVG بحجم أقصى 5 ميجابايت)"
+            icon={ImageIcon}
+          >
+            <div className="border-2 border-dashed border-slate-200 rounded-2xl p-8 sm:p-10 text-center bg-slate-50/60 hover:bg-slate-50 hover:border-teal-300 transition-all">
+              <input
+                type="file"
+                id="media-file-upload-lib"
+                accept="image/*"
+                onChange={handleMediaUpload}
+                disabled={uploadingMedia}
+                className="hidden"
+              />
+              <label
+                htmlFor="media-file-upload-lib"
+                className="cursor-pointer flex flex-col items-center justify-center space-y-3"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#0F8F83] shadow-xs">
+                  {uploadingMedia ? (
+                    <RefreshCw className="w-6 h-6 animate-spin" />
+                  ) : (
+                    <Upload className="w-6 h-6" />
+                  )}
+                </div>
+                <div>
+                  <span className="text-sm font-bold text-slate-800 block">
+                    {uploadingMedia ? 'جاري رفع الملف...' : 'اضغط هنا لاختيار ملف من جهازك'}
+                  </span>
+                  <span className="text-xs text-slate-400 font-tajawal mt-1 block">
+                    أو اسحب وأفلت الصورة داخل هذه المساحة
+                  </span>
+                </div>
+              </label>
+            </div>
+          </SettingsCard>
+
+          {/* Media Grid Section */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between pb-1">
+              <h3 className="text-sm font-bold text-slate-800">
+                مكتبة الوسائط الحالية ({mediaList.length} ملف)
+              </h3>
+              <button
+                onClick={fetchAllSettings}
+                className="text-xs text-[#0F8F83] font-bold hover:underline flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>تحديث المكتبة</span>
+              </button>
+            </div>
+
+            {mediaList.length === 0 ? (
+              <EmptyState
+                icon={ImageIcon}
+                title="مكتبة الوسائط فارغة"
+                description="لم يتم رفع أي صور أو وسائط حتى الآن. استخدم منطقة الرفع أعلاه لإضافة أول ملف."
+              />
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+                {mediaList.map((item) => (
+                  <div
+                    key={item._id}
+                    className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs hover:shadow-sm transition-all group flex flex-col justify-between"
+                  >
+                    <div className="aspect-square bg-slate-100 relative overflow-hidden flex items-center justify-center p-3">
+                      <img
+                        src={item.url}
+                        alt={item.originalName || 'صورة'}
+                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform"
+                      />
+                    </div>
+
+                    <div className="p-3.5 border-t border-slate-100 bg-white space-y-1.5">
+                      <span className="text-xs font-bold text-slate-800 truncate block">
+                        {item.originalName || 'صورة'}
+                      </span>
+                      <span className="text-[11px] text-slate-400 font-tajawal block">
+                        {item.size ? `${Math.round(item.size / 1024)} كيلوبايت` : 'صورة'}
+                      </span>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                        <button
+                          onClick={() => copyToClipboard(item.url)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F8F83] hover:bg-teal-50 transition-colors cursor-pointer"
+                          title="نسخ الرابط"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </button>
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                          title="معاينة في نافذة جديدة"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                        <button
+                          onClick={() => promptDeleteMedia(item._id)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          title="حذف الصورة"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          TAB 4: التواصل والتنبيهات (Contact & Notifications Tab)
+          ======================================================== */}
+      {activeTab === 'contact' && (
+        <div className="space-y-8">
+          <SettingsCard
+            title="بيانات التواصل"
+            description="معلومات الاتصال والدعم الفني المعتمدة في المنصة"
+            icon={Mail}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <FormField label="البريد الإلكتروني للدعم الفني">
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="email"
+                    value={settings?.contact?.email || ''}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        contact: { ...settings.contact, email: e.target.value }
+                      })
+                    }
+                    className="w-full h-11 pr-11 pl-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                  />
+                </div>
+              </FormField>
+
+              <FormField label="رقم الهاتف أو خدمة العملاء">
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={settings?.contact?.phone || ''}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        contact: { ...settings.contact, phone: e.target.value }
+                      })
+                    }
+                    className="w-full h-11 pr-11 pl-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#0F8F83]"
+                  />
+                </div>
+              </FormField>
+            </div>
+          </SettingsCard>
+        </div>
+      )}
+
+      {/* ========================================================
+          TAB 5: إعدادات النظام (System Settings Tab)
+          ======================================================== */}
+      {activeTab === 'system' && (
+        <div className="space-y-8">
+          <SettingsCard
+            title="تكوين النظام والتسجيل"
+            description="التحكم في تسجيل الحسابات الجديدة واللغة والنطاق الزمني"
+            icon={SlidersHorizontal}
+          >
+            <div className="space-y-5">
+              <div className="flex items-center justify-between p-5 rounded-xl border border-slate-200 bg-slate-50/60">
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900">
+                    إتاحة تسجيل الباحثين الجدد
+                  </h4>
+                  <p className="text-xs text-slate-500 font-tajawal mt-1">
+                    عند التعطيل، يُحجب تسجيل الحسابات الجديدة وتصبح المنصة متاحة فقط للمستخدمين الحاليين.
+                  </p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={settings?.system?.registrationEnabled !== false}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        system: {
+                          ...settings.system,
+                          registrationEnabled: e.target.checked
+                        }
+                      })
+                    }
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0F8F83]"></div>
+                </label>
+              </div>
+            </div>
+          </SettingsCard>
+        </div>
+      )}
+
+      {/* ========================================================
+          TAB 7: فيديوهات التعريف (Tutorial Videos Tab — Master Specification)
+          ======================================================== */}
+      {activeTab === 'videos' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 items-start">
+          {/* Card 1: Video 1 — كيف تحصل على المعلومات */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-7 shadow-xs space-y-5">
+            {/* Card Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+                  الفيديو الأول
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 font-tajawal mt-0.5">
+                  شرح كيفية الحصول على المعلومات وتجهيزها للبحث
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#0F8F83] shrink-0">
+                <Video className="w-5 h-5" />
+              </div>
+            </div>
+
+            {/* Video 1 Preview (Preserves Natural Aspect Ratio — No Fixed Dimensions) */}
+            <div className="w-full">
+              {video1Url ? (
+                <div className="w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-200/80 shadow-inner flex items-center justify-center min-h-[220px] max-h-[380px]">
+                  <video
+                    controls
+                    playsInline
+                    className="w-full h-auto max-h-[380px] object-contain rounded-xl"
+                    src={video1Url}
+                  >
+                    متصفحك لا يدعم تشغيل هذا الفيديو.
+                  </video>
+                </div>
+              ) : (
+                <div className="w-full min-h-[220px] rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-6 flex flex-col items-center justify-center text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#0F8F83]">
+                    <VideoOff className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-800">
+                      لم يتم رفع فيديو بعد
+                    </h4>
+                    <p className="text-xs text-slate-400 font-tajawal mt-1">
+                      MP4, WebM, MOV - بحد أقصى 100MB مع الحفاظ التلقائي على الأبعاد الأصلية
+                    </p>
+                  </div>
+                  <label
+                    htmlFor="upload-video-1"
+                    className="px-5 py-2.5 rounded-xl bg-[#0F8F83] hover:bg-[#0c746a] text-white text-xs sm:text-sm font-bold shadow-xs hover:shadow-md cursor-pointer flex items-center gap-2 transition-all"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>رفع الفيديو</span>
+                  </label>
+                </div>
+              )}
+            </div>
+
+            {/* Field 1: Video 1 Title */}
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-bold text-slate-800 block">
+                عنوان الفيديو
+              </label>
+              <input
+                type="text"
+                value={video1Title}
+                onChange={(e) => setVideo1Title(e.target.value)}
+                placeholder="كيف تحصل على المعلومات"
+                className="w-full h-11 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:border-[#0F8F83] focus:ring-1 focus:ring-[#0F8F83]"
+              />
+            </div>
+
+            {/* Field 2: Video 1 Description */}
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-bold text-slate-800 block">
+                وصف الفيديو
+              </label>
+              <textarea
+                rows={3}
+                value={video1Desc}
+                onChange={(e) => setVideo1Desc(e.target.value)}
+                placeholder="شرح طريقة الحصول على المعلومات وتجهيزها قبل البدء في إنشاء البحث."
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 font-tajawal leading-relaxed focus:outline-none focus:border-[#0F8F83] focus:ring-1 focus:ring-[#0F8F83]"
+              />
+            </div>
+
+            {/* Action Buttons: Upload/Replace & Delete */}
+            <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
+              <input
+                type="file"
+                id="upload-video-1"
+                accept="video/mp4,video/webm,video/quicktime,video/*"
+                onChange={(e) => {
+                  handleVideoUpload('video1', e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+                disabled={uploadingVideo1}
+                className="hidden"
+              />
+              <label
+                htmlFor="upload-video-1"
+                className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-teal-800 hover:border-teal-300 hover:bg-teal-50/50 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all shadow-xs"
+              >
+                {uploadingVideo1 ? (
+                  <RefreshCw className="w-4 h-4 animate-spin text-teal-600" />
+                ) : (
+                  <Upload className="w-4 h-4 text-teal-600" />
+                )}
+                <span>{uploadingVideo1 ? 'جاري الرفع...' : video1Url ? 'تغيير الفيديو' : 'رفع الفيديو'}</span>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => promptDeleteVideo('video1')}
+                disabled={!video1Url}
+                className="px-4 py-2.5 rounded-xl border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Trash2 className="w-4 h-4 text-rose-500" />
+                <span>حذف الفيديو</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Card 2: Video 2 — كيف تستخدم المنصة لإنشاء البحث */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-7 shadow-xs space-y-5">
+            {/* Card Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+                  الفيديو الثاني
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 font-tajawal mt-0.5">
+                  شرح كيفية استخدام المنصة بعد الحصول على المعلومات لإنشاء البحث
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#0F8F83] shrink-0">
+                <Video className="w-5 h-5" />
+              </div>
+            </div>
+
+            {/* Video 2 Preview (Preserves Natural Aspect Ratio — No Fixed Dimensions) */}
+            <div className="w-full">
+              {video2Url ? (
+                <div className="w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-200/80 shadow-inner flex items-center justify-center min-h-[220px] max-h-[380px]">
+                  <video
+                    controls
+                    playsInline
+                    className="w-full h-auto max-h-[380px] object-contain rounded-xl"
+                    src={video2Url}
+                  >
+                    متصفحك لا يدعم تشغيل هذا الفيديو.
+                  </video>
+                </div>
+              ) : (
+                <div className="w-full min-h-[220px] rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-6 flex flex-col items-center justify-center text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#0F8F83]">
+                    <VideoOff className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-800">
+                      لم يتم رفع فيديو بعد
+                    </h4>
+                    <p className="text-xs text-slate-400 font-tajawal mt-1">
+                      MP4, WebM, MOV - بحد أقصى 100MB مع الحفاظ التلقائي على الأبعاد الأصلية
+                    </p>
+                  </div>
+                  <label
+                    htmlFor="upload-video-2"
+                    className="px-5 py-2.5 rounded-xl bg-[#0F8F83] hover:bg-[#0c746a] text-white text-xs sm:text-sm font-bold shadow-xs hover:shadow-md cursor-pointer flex items-center gap-2 transition-all"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>رفع الفيديو</span>
+                  </label>
+                </div>
+              )}
+            </div>
+
+            {/* Field 1: Video 2 Title */}
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-bold text-slate-800 block">
+                عنوان الفيديو
+              </label>
+              <input
+                type="text"
+                value={video2Title}
+                onChange={(e) => setVideo2Title(e.target.value)}
+                placeholder="كيف تستخدم المنصة لإنشاء البحث"
+                className="w-full h-11 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:border-[#0F8F83] focus:ring-1 focus:ring-[#0F8F83]"
+              />
+            </div>
+
+            {/* Field 2: Video 2 Description */}
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-bold text-slate-800 block">
+                وصف الفيديو
+              </label>
+              <textarea
+                rows={3}
+                value={video2Desc}
+                onChange={(e) => setVideo2Desc(e.target.value)}
+                placeholder="شرح طريقة استخدام المنصة وتحويل المعلومات التي تم جمعها إلى بحث أكاديمي."
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 font-tajawal leading-relaxed focus:outline-none focus:border-[#0F8F83] focus:ring-1 focus:ring-[#0F8F83]"
+              />
+            </div>
+
+            {/* Action Buttons: Upload/Replace & Delete */}
+            <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
+              <input
+                type="file"
+                id="upload-video-2"
+                accept="video/mp4,video/webm,video/quicktime,video/*"
+                onChange={(e) => {
+                  handleVideoUpload('video2', e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+                disabled={uploadingVideo2}
+                className="hidden"
+              />
+              <label
+                htmlFor="upload-video-2"
+                className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-teal-800 hover:border-teal-300 hover:bg-teal-50/50 text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all shadow-xs"
+              >
+                {uploadingVideo2 ? (
+                  <RefreshCw className="w-4 h-4 animate-spin text-teal-600" />
+                ) : (
+                  <Upload className="w-4 h-4 text-teal-600" />
+                )}
+                <span>{uploadingVideo2 ? 'جاري الرفع...' : video2Url ? 'تغيير الفيديو' : 'رفع الفيديو'}</span>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => promptDeleteVideo('video2')}
+                disabled={!video2Url}
+                className="px-4 py-2.5 rounded-xl border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Trash2 className="w-4 h-4 text-rose-500" />
+                <span>حذف الفيديو</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          TAB 8: قاعدة معرفة المساعد (Knowledge Base Management)
+          ======================================================== */}
+      {activeTab === 'knowledge' && <AdminKnowledgeSection />}
+
+      {/* Delete Tutorial Video Confirmation Dialog */}
+      <ConfirmationDialog
+        isOpen={deleteVideoModalOpen}
+        onClose={() => {
+          setDeleteVideoModalOpen(false);
+          setDeleteVideoTarget(null);
+        }}
+        onConfirm={handleConfirmDeleteVideo}
+        title="حذف الفيديو؟"
+        message="هل أنت متأكد من حذف هذا الفيديو؟ لن يظهر في الصفحة الرئيسية بعد الحذف."
+        confirmText="حذف الفيديو"
+        cancelText="إلغاء"
+        type="danger"
+      />
+
+      {/* Delete Maintenance Image Confirmation Dialog */}
+      <ConfirmationDialog
+        isOpen={deleteImageModalOpen}
+        onClose={() => setDeleteImageModalOpen(false)}
+        onConfirm={handleConfirmDeleteMaintenanceImage}
+        title="تأكيد حذف صورة الصيانة"
+        message="هل أنت متأكد من رغبتك في إزالة صورة الصيانة؟ ستتم العودة إلى الأيقونة التلقائية في صفحة الصيانة."
+        confirmText="حذف الصورة"
+        cancelText="إلغاء"
+        type="danger"
+      />
+
+      {/* Delete Media Confirmation Dialog */}
+      <ConfirmationDialog
+        isOpen={deleteMediaModalOpen}
+        onClose={() => {
+          setDeleteMediaModalOpen(false);
+          setDeleteMediaId(null);
+        }}
+        onConfirm={handleConfirmDeleteMedia}
+        title="تأكيد حذف الصورة"
+        message="هل أنت متأكد من رغبتك في حذف هذه الصورة نهائياً من مكتبة الوسائط؟ لا يمكن التراجع عن هذا الإجراء."
+        confirmText="حذف نهائي"
+        cancelText="إلغاء"
+        type="danger"
+        loading={deletingMedia}
+      />
+
+      {/* Maintenance Mode Toggle Confirmation Dialog */}
+      <ConfirmationDialog
+        isOpen={maintenanceModalOpen}
+        onClose={() => setMaintenanceModalOpen(false)}
+        onConfirm={handleConfirmMaintenanceToggle}
+        title={targetMaintenanceState ? 'تأكيد تفعيل وضع الصيانة' : 'تأكيد تعطيل وضع الصيانة'}
+        message={
+          targetMaintenanceState
+            ? 'عند تفعيل وضع الصيانة، سيتلقى كافة الزوار العاديين شاشة الصيانة ويُمنعون مؤقتاً من تصفح المنصة. بصفتك مشرفاً، يمكنك دائماً الدخول للوحة الإدارة ومتابعة العمل.'
+            : 'هل تريد إنهاء وضع الصيانة وإعادة إتاحة الموقع العام ولوحة الأبحاث لكافة الباحثين والزوار فوراً؟'
+        }
+        confirmText={targetMaintenanceState ? 'تفعيل وضع الصيانة' : 'إلغاء وضع الصيانة'}
+        cancelText="تراجع"
+        type={targetMaintenanceState ? 'warning' : 'primary'}
+        loading={maintenanceToggling}
+      />
     </div>
   );
 };

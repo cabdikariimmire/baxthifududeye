@@ -149,6 +149,8 @@ const authenticate = async (req, res, next) => {
       token = req.cookies.token || req.cookies.auth_token;
     } else if (req.headers && req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
       token = req.headers.authorization.split(' ')[1];
+    } else if (req.query && (req.query.token || req.query.auth_token)) {
+      token = req.query.token || req.query.auth_token;
     }
 
     if (token && typeof token === 'string' && token.trim()) {
@@ -189,9 +191,33 @@ const authenticate = async (req, res, next) => {
 };
 
 /**
- * Strict Role Authorization Middleware: Super Admin & Admin Allowed
+ * Role Authorization Middleware: Super Admin, Admin, and Editor
  */
 const requireAdmin = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({
+      success: false,
+      code: 'UNAUTHORIZED',
+      message: 'يرجى تسجيل الدخول أولاً'
+    });
+  }
+
+  const role = req.user.role;
+  if (!['admin', 'super_admin', 'editor'].includes(role)) {
+    return res.status(403).json({
+      success: false,
+      code: 'FORBIDDEN',
+      message: 'غير مصرح لك بالوصول إلى لوحة الإدارة'
+    });
+  }
+
+  return next();
+};
+
+/**
+ * Role Authorization Middleware: Super Admin & Admin Only (Excludes Editor)
+ */
+const requireFullAdmin = (req, res, next) => {
   if (!req.user) {
     return res.status(401).json({
       success: false,
@@ -205,7 +231,7 @@ const requireAdmin = (req, res, next) => {
     return res.status(403).json({
       success: false,
       code: 'FORBIDDEN',
-      message: 'غير مصرح لك بالوصول إلى لوحة الإدارة'
+      message: 'يتطلب هذا الإجراء صلاحيات مسؤول النظام (Admin) على الأقل'
     });
   }
 
@@ -239,6 +265,7 @@ const requireSuperAdmin = (req, res, next) => {
 module.exports = {
   authenticate,
   requireAdmin,
+  requireFullAdmin,
   requireSuperAdmin,
   getOrCreateMongoUserForClerk,
   isDesignatedSuperAdmin,

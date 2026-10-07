@@ -10,20 +10,33 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const [totalPages, setTotalPages] = useState(() => research?.documentMetadata?.totalPages || 8);
+  const [totalPages, setTotalPages] = useState(() => research?.documentMetadata?.totalPages || 1);
 
+  // Sync state if research props update with loaded TOC data
   useEffect(() => {
-    handleGenerateTOC();
+    if (Array.isArray(research?.toc) && research.toc.length > 0) {
+      setTocEntries(research.toc);
+    }
+    if (research?.documentMetadata?.totalPages) {
+      setTotalPages(research.documentMetadata.totalPages);
+    }
+  }, [research?.toc, research?.documentMetadata?.totalPages]);
+
+  // Only auto-generate if TOC is completely absent
+  useEffect(() => {
+    if (!research?.toc || research.toc.length === 0) {
+      handleGenerateTOC(false);
+    }
   }, [research?._id]);
 
-  const handleGenerateTOC = async () => {
+  const handleGenerateTOC = async (force = false) => {
     const researchId = research?._id;
     if (!researchId || researchId === 'new') return;
 
     setGenerating(true);
     setError(null);
     try {
-      const res = await api.post(`/researches/${researchId}/toc/generate`);
+      const res = await api.post(`/researches/${researchId}/toc/generate${force ? '?force=true' : ''}`, { force });
       if (res.data?.success && res.data?.data) {
         if (res.data.data.toc) {
           setTocEntries(res.data.data.toc);
@@ -31,10 +44,18 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
         if (res.data.data.totalPages) {
           setTotalPages(res.data.data.totalPages);
         }
+        if (res.data.data.research && onSave) {
+          onSave(res.data.data.research);
+        }
       }
     } catch (err) {
       console.warn('TOC generation notice:', err);
-      setError(err.response?.data?.message || err.message || 'تعذر إعادة حساب الفهرس آلياً');
+      if (err.response?.status === 429) {
+        const retryAfter = err.response?.data?.retryAfter || err.response?.headers?.['retry-after'] || 60;
+        setError(`تم تجاوز حد الطلبات المسموح. يرجى الانتظار ${retryAfter} ثانية قبل إعادة المحاولة.`);
+      } else {
+        setError(err.response?.data?.message || err.message || 'تعذر إعادة حساب الفهرس آلياً');
+      }
     } finally {
       setGenerating(false);
     }
@@ -73,8 +94,8 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
     <div className="space-y-8 w-full">
       {/* ═══════ EDITOR / FORM CONTROLS (TOP) ═══════ */}
       <div className="max-w-4xl mx-auto w-full space-y-6">
-        <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="bg-white rounded-xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
               <div className="flex items-center gap-2">
                 <span className="badge badge-success text-xs font-bold">
@@ -82,17 +103,17 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
                 </span>
                 <span className="text-xs text-slate-400">إجمالي {totalPages} صفحات</span>
               </div>
-              <h2 className="text-xl font-bold text-slate-900 font-cairo mt-1 flex items-center gap-2">
-                <ListOrdered className="w-5 h-5 text-teal-700" />
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-cairo mt-1 flex items-center gap-2">
+                <ListOrdered className="w-5 h-5 text-teal-700 shrink-0" />
                 <span>٧. فهرس الموضوعات المحسوب</span>
               </h2>
             </div>
 
             <button
               type="button"
-              onClick={handleGenerateTOC}
+              onClick={() => handleGenerateTOC(true)}
               disabled={generating}
-              className="btn btn-secondary text-xs"
+              className="btn btn-secondary text-xs self-start sm:self-auto"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${generating ? 'animate-spin' : ''}`} />
               <span>إعادة حساب الترقيم</span>
@@ -133,7 +154,7 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
             ))}
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
             <button
               type="button"
               onClick={onPrev}
@@ -147,7 +168,7 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
               type="button"
               onClick={handleNext}
               disabled={saving}
-              className="btn btn-primary px-8 py-3 text-base shadow-md shadow-teal-700/20"
+              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5"
             >
               <span>{saving ? 'جاري الحفظ...' : 'متابعة لمعاينة البحث كاملاً'}</span>
               <ArrowLeft className="w-5 h-5" />

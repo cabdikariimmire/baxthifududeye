@@ -15,8 +15,8 @@ export const STEPS = [
 
 const Stepper = ({ currentStep, onStepClick, maxUnlockedStep = 10 }) => {
   return (
-    <div className="no-print bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs py-3 px-4 sticky top-16 z-40">
-      <div className="max-w-7xl mx-auto flex items-center justify-between overflow-x-auto gap-2 pb-1 scrollbar-thin">
+    <div className="no-print bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs py-2 sm:py-3 px-2 sm:px-4 sticky top-16 z-40 w-full overflow-hidden">
+      <div className="max-w-7xl mx-auto flex items-center justify-start sm:justify-between overflow-x-auto gap-1.5 sm:gap-2 pb-1 scrollbar-thin w-full">
         {STEPS.map((step, idx) => {
           const isCompleted = step.number < currentStep;
           const isActive = step.number === currentStep;

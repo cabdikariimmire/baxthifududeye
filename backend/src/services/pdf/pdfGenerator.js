@@ -133,7 +133,7 @@ class PDFGenerator {
           if (!text) return '';
           return text
             .replace(/\n/g, '<br/>')
-            .replace(/(\(\d+\)|\([\u0660-\u0669]+\))([.،,؛;:]?)/g, '<span class="inline-footnote-marker">$1$2</span><br/>');
+            .replace(/(\(\d+\)|\([\u0660-\u0669]+\))([.،,؛;:]?)/g, '<span class="inline-footnote-marker">$1$2</span>');
         };
 
         const hasMabhath = hasMabhathLevel(page.blocks, documentModel);
@@ -205,11 +205,13 @@ class PDFGenerator {
           }
 
           const displayTitle = isHeading
-            ? formatAcademicHeadingTitle(b.text, bLevel, {
-                hasMabhath,
-                index: page.topicOrder !== undefined ? page.topicOrder - 1 : itemIndex,
-                branchIndex: itemIndex
-              })
+            ? (b.text && /^(المبحث|مبحث|المطلب|مطلب|الفرع|فرع)\s+(الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الحادي\s+عشر|الثاني\s+عشر|\d+)/i.test(b.text.trim())
+                ? b.text.trim()
+                : formatAcademicHeadingTitle(b.text, bLevel, {
+                    hasMabhath,
+                    index: itemIndex,
+                    branchIndex: itemIndex
+                  }))
             : b.text;
 
           const styleConfig = resolveAcademicHeadingStyle(b, highestLevel);
@@ -219,6 +221,9 @@ class PDFGenerator {
           }
           if (styleConfig.isSubHeading) {
             return `<h2 class="topic-h2"${headingId ? ` id="${headingId}"` : ''} style="font-size: 17pt; font-weight: bold; text-align: right; font-family: ${researchFontFamily}; direction: rtl; margin-top: 10pt; margin-bottom: 8pt;">${displayTitle}</h2>`;
+          }
+          if (b.type === 'intro_phrase' || ((b.type === 'subheading' || b.type === 'h2') && /^(وفيه|وفيهما)/i.test(b.text || ''))) {
+            return `<div class="mabhath-intro-phrase" style="font-size: 16pt; font-weight: normal; text-align: right; font-family: ${researchFontFamily}; direction: rtl; margin-top: 4pt; margin-bottom: 8pt; width: 100%;">${b.text}</div>`;
           }
           if (b.type === 'quote') {
             return `<blockquote class="topic-quote" style="font-size: 16pt; font-family: ${researchFontFamily}; direction: rtl;">${formatParagraphWithFootnotes(b.text)}</blockquote>`;
@@ -279,15 +284,16 @@ class PDFGenerator {
           </div>
         `;
       } else if (page.pageType === 'references') {
-        const d = page.data;
+        const d = page.data || {};
+        const refsList = d.references || page.references || [];
         contentHtml = `
           <div class="inner-page">
-            <h1 class="page-title">${page.title}</h1>
+            <h1 class="page-title">${page.title || 'المصادر والمراجع'}</h1>
             <div class="references-list">
-              ${(d.references || []).map((ref) => `
+              ${refsList.map((ref) => `
                 <div class="ref-row">
                   <span class="ref-num">${ref.orderAr || ref.order}.</span>
-                  <span class="ref-text">${ref.displayText || ref.book}</span>
+                  <span class="ref-text">${ref.displayText || ref.book || ''}</span>
                 </div>
               `).join('')}
             </div>
@@ -324,7 +330,12 @@ class PDFGenerator {
           <div class="border-layer">
             ${border ? border.svgPattern : ''}
           </div>
-          ${isCover ? contentHtml : `
+          ${isCover ? `
+            ${contentHtml}
+            <div class="page-footer">
+              <span class="page-number">${page.pageNumberAr || page.pageNumber || '١'}</span>
+            </div>
+          ` : `
             <div class="page-body">
               ${contentHtml}
             </div>
@@ -454,13 +465,14 @@ class PDFGenerator {
     }
     .inline-footnote-marker {
       font-family: ${researchFontFamily} !important;
-      font-size: 13pt !important;
-      font-weight: 700 !important;
+      font-size: 16pt !important;
+      font-weight: 400 !important;
       color: #000000 !important; /* Solid Black Footnote Marker */
-      margin: 0 3px !important;
-      padding: 0 2px !important;
+      margin: 0 2px !important;
+      padding: 0 1px !important;
       display: inline-block !important;
       vertical-align: baseline !important;
+      line-height: inherit !important;
       direction: rtl !important;
       white-space: nowrap !important;
     }
@@ -475,30 +487,41 @@ class PDFGenerator {
     .topic-page {
       justify-content: space-between;
     }
+    .topic-content {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
     .footnotes-container {
-      margin-top: auto;
-      /* 10px padding + 8px top margin + 1.5px line + 6px bottom margin
-         occupies 25.5px / 19.125pt, matching the measured A4 preview. */
-      padding-top: 10px;
-      width: 100%;
+      margin-top: auto !important;
+      flex: 0 0 auto;
+      padding-top: 10px !important;
+      width: 100% !important;
+      text-align: right !important;
+      direction: rtl !important;
+      align-self: flex-start !important;
     }
     .footnote-separator {
-      width: 38mm; /* Exact 38mm separator line */
-      height: 1.5px;
-      background-color: #000000;
-      margin-top: 8px;
-      margin-bottom: 6px;
-      margin-right: 0;
-      margin-left: auto;
+      width: 38mm !important; /* Exact 38mm separator line */
+      max-width: 140px !important;
+      height: 1.5px !important;
+      background-color: #000000 !important;
+      margin-top: 8px !important;
+      margin-bottom: 6px !important;
+      margin-right: 0 !important;
+      margin-left: auto !important;
+      display: block !important;
     }
     .footnote-item {
       font-family: ${researchFontFamily} !important;
       font-size: 12pt !important; /* Exact 12pt Footnotes */
       line-height: 1.35 !important;
-      margin-bottom: 4px;
-      text-align: right;
-      direction: rtl;
-      color: #1e293b;
+      margin-bottom: 4px !important;
+      text-align: right !important;
+      direction: rtl !important;
+      color: #1e293b !important;
+      width: 100% !important;
+      align-self: flex-start !important;
     }
     .fn-num {
       font-weight: bold;
@@ -546,7 +569,7 @@ class PDFGenerator {
     }
     .ref-num {
       font-weight: bold;
-      color: #0f766e;
+      color: #000000 !important;
       min-width: 24px;
       text-align: right;
       direction: rtl;
@@ -608,9 +631,38 @@ class PDFGenerator {
       text-align: left;
       min-width: 24px;
     }
+    @media print {
+      body {
+        background-color: transparent !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .a4-page {
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+    }
   </style>
 </head>
 <body>
+  <div class="no-print" style="position: sticky; top: 0; z-index: 9999; background: #042f2e; color: #ffffff; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 4px 20px rgba(0,0,0,0.25); font-family: 'Cairo', sans-serif;" dir="rtl">
+    <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+      <button onclick="window.print()" style="background: #10b981; color: #ffffff; border: none; padding: 10px 22px; border-radius: 12px; font-weight: bold; font-size: 15px; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(16,185,129,0.4);">
+        <span>🖨️ حفظ المستند كملف PDF / طباعة</span>
+      </button>
+      <span style="font-size: 13px; color: #ccfbf1;">
+        💡 نصيحة: في نافذة الطباعة، اختر الوجهة <strong>"حفظ بتنسيق PDF" (Save as PDF)</strong> للحصول على ملف PDF عالي الجودة.
+      </span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <button onclick="window.close()" style="background: rgba(255,255,255,0.12); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.2); padding: 8px 16px; border-radius: 10px; font-size: 13px; cursor: pointer;">
+        إغلاق
+      </button>
+    </div>
+  </div>
   ${pagesHtml}
 </body>
 </html>`;
@@ -627,10 +679,12 @@ class PDFGenerator {
     try {
       browser = await puppeteer.launch({
         headless: 'new',
+        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || process.env.CHROME_BIN || undefined,
         args: [
           '--no-sandbox',
           '--disable-setuid-sandbox',
           '--disable-dev-shm-usage',
+          '--disable-gpu',
           '--font-render-hinting=none'
         ]
       });

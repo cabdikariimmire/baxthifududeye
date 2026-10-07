@@ -25,6 +25,7 @@ const {
   normalizeToSemanticTree,
   stripAcademicPrefix,
   getArabicOrdinal,
+  getArabicMataleebCountPhrase,
   ACADEMIC_LEVELS
 } = require('../document/academicHierarchy');
 const { resolveLogoBuffer } = require('../document/logoResolver');
@@ -590,6 +591,29 @@ function createMabhathHeadingParagraph(title, options = {}) {
 }
 
 /**
+ * Creates a 16pt normal right-aligned intro phrase paragraph ("وفيه مطلبان" / "وفيه ثلاثة مطالب")
+ */
+function createIntroPhraseParagraph(phrase) {
+  return new Paragraph({
+    alignment: AlignmentType.RIGHT,
+    bidirectional: true,
+    keepWithNext: true,
+    pageBreakBefore: false,
+    spacing: { before: 80, after: 160 },
+    children: [
+      new TextRun({
+        text: phrase,
+        bold: false,
+        font: docxStyles.fonts.primary,
+        size: docxStyles.sizes.body, // 16pt (32 half-points)
+        color: '000000',
+        rightToLeft: true
+      })
+    ]
+  });
+}
+
+/**
  * Creates a 17pt bold right-aligned subordinate Matlab heading paragraph
  */
 function createMatlabSubordinateHeadingParagraph(title) {
@@ -923,6 +947,17 @@ function buildAcademicContentChildren(research = {}, options = {}) {
       children.push(createMabhathHeadingParagraph(mabhathFormattedTitle, { pageBreakBefore: true }));
 
       const childMataleeb = Array.isArray(mabhathNode.children) ? mabhathNode.children : [];
+
+      // 1.5 Emit "وفيه مطلبان" / "وفيه ثلاثة مطالب" phrase if child mataleeb exist
+      if (childMataleeb.length > 0) {
+        const rawPhrase = mabhathNode.introPhrase || mabhathNode.description || '';
+        const introPhrase = (rawPhrase && !/\d/.test(rawPhrase))
+          ? rawPhrase
+          : getArabicMataleebCountPhrase(childMataleeb.length);
+        if (introPhrase) {
+          children.push(createIntroPhraseParagraph(introPhrase));
+        }
+      }
 
       if (childMataleeb.length === 0) {
         // Leaf Mabhath with no mataleeb

@@ -30,18 +30,18 @@ const Navbar = () => {
 
   return (
     <header className="no-print sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between">
         
         {/* Brand Logo & Title */}
-        <Link to="/" className="flex items-center gap-3 group transition-transform shrink-0">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-teal-700 via-teal-800 to-teal-950 flex items-center justify-center text-white shadow-sm shadow-teal-700/20 group-hover:scale-105 transition-all">
+        <Link to="/" className="flex items-center gap-2 sm:gap-3 group transition-transform shrink-0">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-teal-700 via-teal-800 to-teal-950 flex items-center justify-center text-white shadow-sm shadow-teal-700/20 group-hover:scale-105 transition-all shrink-0">
             <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
-          <div className="flex flex-col">
-            <span className="font-extrabold text-base sm:text-lg text-slate-900 leading-tight tracking-tight">
+          <div className="flex flex-col min-w-0">
+            <span className="font-extrabold text-sm sm:text-lg text-slate-900 leading-tight tracking-tight">
               {websiteName}
             </span>
-            <span className="text-[11px] text-teal-800 font-medium">
+            <span className="text-[10px] sm:text-[11px] text-teal-800 font-medium truncate max-w-[130px] sm:max-w-none">
               {subtitle}
             </span>
           </div>

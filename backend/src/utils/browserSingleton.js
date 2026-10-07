@@ -11,7 +11,8 @@ async function getBrowser() {
   // Default launch options – mirror pdfGenerator settings
   const launchOptions = {
     headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+    executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || process.env.CHROME_BIN || undefined,
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
   };
   browserInstance = await puppeteer.launch(launchOptions);
   // Graceful shutdown

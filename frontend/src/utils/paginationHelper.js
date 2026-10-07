@@ -8,42 +8,58 @@
  * - Page-based footnote numbering restarting at (1) on each page
  */
 
-// Character advance metrics for Amiri Arabic font
+// Character advance metrics for Amiri Arabic font (calibrated against browser font rendering)
 function getArabicCharWidthEm(char) {
   // Diacritics (Harakat / Tashkeel) take zero advance width
   if (/[\u064B-\u065F\u0670\u06D6-\u06ED]/.test(char)) {
     return 0;
   }
   // Whitespace
-  if (char === ' ') return 0.28;
-  if (char === '\t') return 0.56;
+  if (char === ' ') return 0.25;
+  if (char === '\t') return 0.50;
 
-  // Wide Arabic letters
-  if (/[سشصضطظعغفقكلمنيئىـ]/.test(char)) {
-    return 0.58;
+  // Very narrow Arabic letters: alif, lam
+  if (/[ال]/.test(char)) {
+    return 0.22;
   }
-  // Medium Arabic letters
-  if (/[بتثجحخهـ]/.test(char)) {
-    return 0.48;
+  // Narrow letters: baa, taa, thaa, noon, yaa, alif maksura, hamza on yaa, faa, taa marbuta
+  if (/[بتثنيىئفة]/.test(char)) {
+    return 0.28;
   }
-  // Narrow Arabic letters
-  if (/[ادذرزوءة]/.test(char)) {
-    return 0.30;
+  // Narrow-medium: qaaf, daal, dhaal
+  if (/[قدذ]/.test(char)) {
+    return 0.32;
+  }
+  // Medium: meem, haa, ayn, ghayn, kaaf, hamza
+  if (/[مهعغكء]/.test(char)) {
+    return 0.38;
+  }
+  // Medium-wide: waw, raa, zay
+  if (/[ورز]/.test(char)) {
+    return 0.44;
+  }
+  // Wide: jeem, haa (middle), khaa, seen, sheen, taa (emphatic), dhaa
+  if (/[جحخسشطظ]/.test(char)) {
+    return 0.52;
+  }
+  // Very wide: saad, daad
+  if (/[صض]/.test(char)) {
+    return 0.72;
   }
   // Digits (Arabic-Indic & Western)
   if (/[\u0660-\u06690-9]/.test(char)) {
-    return 0.45;
+    return 0.36;
   }
   // Punctuation
   if (/[.،؛:!؟?,\-\(\)\[\]"']/.test(char)) {
-    return 0.32;
+    return 0.26;
   }
   // Latin alphabet
-  if (/[A-Z]/.test(char)) return 0.62;
-  if (/[a-z]/.test(char)) return 0.48;
+  if (/[A-Z]/.test(char)) return 0.56;
+  if (/[a-z]/.test(char)) return 0.40;
 
   // Default glyph fallback
-  return 0.46;
+  return 0.34;
 }
 
 function measureTextWidthPt(text, fontSizePt) {
@@ -164,6 +180,11 @@ export function paginateTopicContent({
       const lineCount = Math.max(1, lines.length);
       return (lineCount * 20.0) + 16.0;
     }
+    if (block.type === 'intro_phrase') {
+      const lines = wrapArabicTextToLines(text, bodyFontSizePt, contentWidthPt);
+      const lineCount = Math.max(1, lines.length);
+      return (lineCount * bodyLineHeightPt) + 4.0 + 8.0;
+    }
     if (block.type === 'quote') {
       const lines = wrapArabicTextToLines(text, bodyFontSizePt, contentWidthPt - 20);
       const lineCount = Math.max(1, lines.length);
@@ -195,11 +216,19 @@ export function paginateTopicContent({
     }
 
     const wrappedLines = wrapArabicTextToLines(text, bodyFontSizePt, contentWidthPt);
-    if (wrappedLines.length <= maxFitLines) {
-      return { part1: text, part2: null };
+    let effectiveFitLines = maxFitLines;
+    if (wrappedLines.length <= effectiveFitLines) {
+      const actualH = estimateBlockHeight({ type: 'paragraph', text });
+      if (actualH <= availableHeightPt) {
+        return { part1: text, part2: null };
+      }
+      effectiveFitLines = Math.min(maxFitLines, wrappedLines.length - 1);
+      if (effectiveFitLines < 2) {
+        return { part1: null, part2: text };
+      }
     }
 
-    const candidateLines = wrappedLines.slice(0, maxFitLines);
+    const candidateLines = wrappedLines.slice(0, effectiveFitLines);
     const candidateWordText = candidateLines.join(' ');
     const candidateCharLimit = candidateWordText.length;
 
@@ -515,9 +544,95 @@ export function paginateTopicContent({
     const isHeadingBlock = block.type === 'h1' || block.type === 'h2' || block.type === 'h3' ||
       block.type === 'mabhath' || block.type === 'matlab' || block.type === 'branch';
 
-    // Heading orphan prevention: heading must have room for at least 2 lines of body text (~55.6pt)
-    const minHeadingRoom = isHeadingBlock ? (blockHeight + (bodyLineHeightPt * 2) + bodyMarginBottomPt) : blockHeight;
+    // Heading orphan prevention: heading must have room for at least 1 line of body text (~30.8pt)
+    const minHeadingRoom = isHeadingBlock ? (blockHeight + (bodyLineHeightPt * 1) + bodyMarginBottomPt) : blockHeight;
     const totalProjectedWithMinRoom = currentBodyHeight + minHeadingRoom + currentFootnotesHeight + additionalFnHeight;
+
+    // =========================================================================
+    // MATALAB & MABHATH PAGE BOUNDARY RULES:
+    // 1. If a Mabhath starts, its opening block must fit or break.
+    // 2. A Matlab must NEVER share the same page with another Matlab.
+    //    When a Matlab begins:
+    //    - If it is the first Matlab under a Mabhath, it attaches directly to the Mabhath opening.
+    //    - If the page already has content from a previous Matlab (or previous section),
+    //      FORCE a new A4 page boundary for this Matlab!
+    //    Note: This rule applies ONLY to topic sections, NOT to introduction or conclusion.
+    // =========================================================================
+    const isIntroOrConclusion = topicId === 'introduction' || topicId === 'conclusion';
+    const isMabhathStart = !isIntroOrConclusion && (block.type === 'mabhath' || (block.type === 'h1' && /^(المبحث|مبحث)/.test(block.text || '')));
+    const isMatlabHeading = !isIntroOrConclusion && (block.type === 'matlab' || (block.type === 'h1' && /^(المطلب|مطلب)/.test(block.text || '')) ||
+      ((block.type === 'h2' || !block.type) && /^(المطلب|مطلب)(\s+|[:：\-–—.]\s*)/.test(block.text || '')));
+
+    if (isMatlabHeading && currentPageBlocks.length > 0) {
+      const hasMabhathOnCurrentPage = currentPageBlocks.some((b) =>
+        b.type === 'mabhath' || (b.type === 'h1' && /^(المبحث|مبحث)/.test(b.text || ''))
+      );
+      const hasPreviousMatlabOnCurrentPage = currentPageBlocks.some((b) =>
+        b.type === 'matlab' || /^(المطلب|مطلب)(\s+|[:：\-–—.]\s*)/.test(b.text || '')
+      );
+
+      if (hasPreviousMatlabOnCurrentPage || !hasMabhathOnCurrentPage) {
+        blockQueue.unshift(block);
+        commitPage();
+        continue;
+      }
+    }
+
+    if (isMabhathStart && currentPageBlocks.length > 0) {
+      let combinedOpeningHeight = blockHeight;
+      let combinedFnHeight = additionalFnHeight;
+
+      for (let i = 0; i < blockQueue.length; i++) {
+        const nextBlock = blockQueue[i];
+        const isNextMb = nextBlock.type === 'mabhath' || (nextBlock.type === 'h1' && /^(المبحث|مبحث)/.test(nextBlock.text || ''));
+        if (isNextMb) break;
+
+        const nextHeight = estimateBlockHeight(nextBlock);
+        combinedOpeningHeight += nextHeight;
+
+        let nextBlockFns = [];
+        if (nextBlock.footnoteRefs && Array.isArray(nextBlock.footnoteRefs)) {
+          nextBlock.footnoteRefs.forEach((ref) => {
+            const refId = typeof ref === 'string' ? ref : ref.footnoteId;
+            const fnObj = footnoteMap.get(refId);
+            if (fnObj && !currentFootnoteItems.some(f => f.footnoteId === fnObj.footnoteId)) {
+              nextBlockFns.push(fnObj);
+            }
+          });
+        } else if (nextBlock.text) {
+          const matches = nextBlock.text.match(/\((\d+|[\u0660-\u0669]+)\)/g) || [];
+          matches.forEach((m) => {
+            const raw = m.replace(/[()]/g, '');
+            const parsed = parseArabicIndicDigits(raw);
+            const fnObj = footnoteMap.get(m) || footnoteMap.get(raw) || footnoteMap.get(String(parsed)) || footnoteMap.get(`(${parsed})`);
+            if (fnObj && !currentFootnoteItems.some(f => f.footnoteId === fnObj.footnoteId)) {
+              nextBlockFns.push(fnObj);
+            }
+          });
+        }
+
+        if (currentFootnoteItems.length === 0 && combinedFnHeight === 0 && nextBlockFns.length > 0) {
+          combinedFnHeight += footnoteSeparatorHeightPt;
+        }
+        nextBlockFns.forEach((fn) => {
+          combinedFnHeight += estimateFootnoteHeight(fn);
+        });
+
+        const isNextMatlab = nextBlock.type === 'matlab' || nextBlock.type === 'h2' || /^(المطلب|مطلب)/.test(nextBlock.text || '');
+        if (isNextMatlab) {
+          break;
+        }
+      }
+
+      const minBodyRoom = (bodyLineHeightPt * 1) + bodyMarginBottomPt;
+      const totalOpeningNeeded = currentBodyHeight + combinedOpeningHeight + minBodyRoom + currentFootnotesHeight + combinedFnHeight;
+
+      if (totalOpeningNeeded > usableHeightPt) {
+        blockQueue.unshift(block);
+        commitPage();
+        continue;
+      }
+    }
 
     if (totalProjectedHeight <= usableHeightPt && (!isHeadingBlock || currentPageBlocks.length === 0 || totalProjectedWithMinRoom <= usableHeightPt)) {
       currentPageBlocks.push(block);

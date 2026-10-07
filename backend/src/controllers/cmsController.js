@@ -291,6 +291,18 @@ const getPublicSettings = async (req, res, next) => {
           registrationEnabled: settings.system?.registrationEnabled ?? true,
           maintenanceTitle: settings.system?.maintenanceTitle || 'الموقع قيد الصيانة حالياً',
           maintenanceMessage: settings.system?.maintenanceMessage || 'نعمل حالياً على إجراء بعض التحسينات والإصلاحات لنقدم لكم تجربة بحث أكاديمي أفضل. يرجى الانتظار حتى انتهاء أعمال الصيانة.'
+        },
+        tutorialVideos: settings.tutorialVideos || {
+          video1: {
+            videoUrl: '',
+            title: 'كيف تحصل على المعلومات',
+            description: 'شرح طريقة الحصول على المعلومات وتجهيزها قبل البدء في إنشاء البحث.'
+          },
+          video2: {
+            videoUrl: '',
+            title: 'كيف تستخدم المنصة لإنشاء البحث',
+            description: 'شرح طريقة استخدام المنصة وتحويل المعلومات التي تم جمعها إلى بحث أكاديمي.'
+          }
         }
       }
     });
@@ -306,6 +318,18 @@ const getPublicSettings = async (req, res, next) => {
           registrationEnabled: true,
           maintenanceTitle: 'الموقع قيد الصيانة حالياً',
           maintenanceMessage: 'نعمل حالياً على إجراء بعض التحسينات والإصلاحات لنقدم لكم تجربة بحث أكاديمي أفضل. يرجى الانتظار حتى انتهاء أعمال الصيانة.'
+        },
+        tutorialVideos: {
+          video1: {
+            videoUrl: '',
+            title: 'كيف تحصل على المعلومات',
+            description: 'شرح طريقة الحصول على المعلومات وتجهيزها قبل البدء في إنشاء البحث.'
+          },
+          video2: {
+            videoUrl: '',
+            title: 'كيف تستخدم المنصة لإنشاء البحث',
+            description: 'شرح طريقة استخدام المنصة وتحويل المعلومات التي تم جمعها إلى بحث أكاديمي.'
+          }
         }
       }
     });
@@ -366,6 +390,44 @@ const updateAdminSettings = async (req, res, next) => {
       }
     }
 
+    if (updates.tutorialVideos) {
+      settings.tutorialVideos = {
+        video1: {
+          videoUrl: updates.tutorialVideos.video1?.videoUrl !== undefined ? updates.tutorialVideos.video1.videoUrl : (settings.tutorialVideos?.video1?.videoUrl || ''),
+          title: updates.tutorialVideos.video1?.title !== undefined ? updates.tutorialVideos.video1.title : (settings.tutorialVideos?.video1?.title || 'كيف تحصل على المعلومات'),
+          description: updates.tutorialVideos.video1?.description !== undefined ? updates.tutorialVideos.video1.description : (settings.tutorialVideos?.video1?.description || 'شرح طريقة الحصول على المعلومات وتجهيزها قبل البدء في إنشاء البحث.')
+        },
+        video2: {
+          videoUrl: updates.tutorialVideos.video2?.videoUrl !== undefined ? updates.tutorialVideos.video2.videoUrl : (settings.tutorialVideos?.video2?.videoUrl || ''),
+          title: updates.tutorialVideos.video2?.title !== undefined ? updates.tutorialVideos.video2.title : (settings.tutorialVideos?.video2?.title || 'كيف تستخدم المنصة لإنشاء البحث'),
+          description: updates.tutorialVideos.video2?.description !== undefined ? updates.tutorialVideos.video2.description : (settings.tutorialVideos?.video2?.description || 'شرح طريقة استخدام المنصة وتحويل المعلومات التي تم جمعها إلى بحث أكاديمي.')
+        }
+      };
+
+      // Also sync to CMS Content 'video' slug for universal access across public endpoints
+      try {
+        let videoCms = await CMSContent.findOne({ slug: 'video' });
+        if (!videoCms) {
+          videoCms = new CMSContent({ slug: 'video', title: 'فيديوهات التعريف' });
+        }
+        const existing = videoCms.content || {};
+        videoCms.content = {
+          ...existing,
+          videoTitle: existing.videoTitle || { ar: 'شاهد كيف يعمل' },
+          tutorialVideos: {
+            video1: settings.tutorialVideos.video1,
+            video2: settings.tutorialVideos.video2
+          }
+        };
+        videoCms.status = 'published';
+        videoCms.publishedAt = new Date();
+        videoCms.publishedBy = req.user._id;
+        await videoCms.save();
+      } catch (cmsSyncErr) {
+        console.warn('[updateAdminSettings] Sync to video CMS warning:', cmsSyncErr.message);
+      }
+    }
+
     await settings.save();
 
     await ActivityLog.record({
@@ -373,7 +435,7 @@ const updateAdminSettings = async (req, res, next) => {
       userName: req.user.name,
       userEmail: req.user.email,
       action: 'settings_updated',
-      details: 'تم تحديث إعدادات الموقع والهوية البصرية'
+      details: updates.tutorialVideos ? 'تم تحديث إعدادات فيديوهات التعريف والمنصة' : 'تم تحديث إعدادات الموقع والهوية البصرية'
     });
 
     return res.json({
@@ -388,7 +450,7 @@ const updateAdminSettings = async (req, res, next) => {
 
 const toggleMaintenanceMode = async (req, res, next) => {
   try {
-    const { enabled, title, message } = req.body;
+    const { enabled, title, message, image } = req.body;
     let settings = await SiteSettings.getSettings();
     const previousState = settings.system?.maintenanceMode || false;
     const newState = enabled !== undefined ? Boolean(enabled) : !previousState;
@@ -396,6 +458,7 @@ const toggleMaintenanceMode = async (req, res, next) => {
     settings.system.maintenanceMode = newState;
     if (title) settings.system.maintenanceTitle = title.trim();
     if (message) settings.system.maintenanceMessage = message.trim();
+    if (image !== undefined) settings.system.maintenanceImage = image;
     settings.system.maintenanceLastUpdatedByName = req.user.name || 'مدير النظام';
     settings.system.maintenanceLastUpdatedAt = new Date();
 

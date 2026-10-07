@@ -53,7 +53,7 @@ function computeFallback(opts) {
   const widthPt = opts?.widthPt || (opts?.widthMm ? (opts.widthMm / 25.4) * 72 : 453.54);
   const lineHeight = opts?.lineHeight || 1.55;
   const lineHeightPt = lineHeight * fontSizePt;
-  const charsPerLine = Math.max(10, Math.floor(widthPt / (fontSizePt * 0.52)));
+  const charsPerLine = Math.max(10, Math.floor(widthPt / (fontSizePt * 0.34)));
   const words = text.split(/\s+/).filter(Boolean);
   let lines = 1;
   let curLen = 0;

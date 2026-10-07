@@ -12,7 +12,38 @@ import Step9Preview from '../features/research/steps/Step9Preview';
 import Step10Export from '../features/research/steps/Step10Export';
 import AIDocumentModal from '../features/research/AIDocumentModal';
 import api from '../services/api';
-import { AlertCircle, RotateCcw, LayoutDashboard, Sparkles } from 'lucide-react';
+import { AlertCircle, RotateCcw, LayoutDashboard, Loader2 } from 'lucide-react';
+import { calculateAcademicYears } from '../utils/academicYear';
+
+const createDefaultDraft = () => {
+  const calculated = calculateAcademicYears();
+  return {
+    _id: 'draft',
+    title: '',
+    borderId: 'none',
+    fontFamily: 'default',
+    currentStep: 1,
+    cover: {
+      country: 'جمهورية الصومال',
+      university: 'جامعة هرمود',
+      college: 'كلية الشريعة والقيادة',
+      subject: '',
+      title: '',
+      studentName: '',
+      level: '',
+      supervisor: '',
+      semester: '',
+      academicYear: calculated.academicYear,
+      gregorianYear: calculated.gregorianYear,
+      badgeColor: '#38761d',
+      borderId: 'none',
+      logoUrl: ''
+    },
+    topics: [],
+    references: [],
+    toc: []
+  };
+};
 
 const ResearchWizardPage = () => {
   const { id, stepId } = useParams();
@@ -21,19 +52,35 @@ const ResearchWizardPage = () => {
 
   const isNew = !id || id === 'new' || location.pathname === '/research/new';
 
-  const [research, setResearch] = useState(null);
+  const [research, setResearch] = useState(() => (isNew ? createDefaultDraft() : null));
   const [currentStep, setCurrentStep] = useState(parseInt(stepId || '1', 10));
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isNew);
   const [error, setError] = useState(null);
   const [targetPageForPreview, setTargetPageForPreview] = useState(null);
   const [isAIModalOpen, setIsAIModalOpen] = useState(false);
 
   // Ref guard to prevent double project creation in React 18 StrictMode
   const creatingRef = useRef(false);
+  const pendingSaveQueueRef = useRef(null);
+  const saveChainRef = useRef(Promise.resolve());
+  const latestAppliedServerTimeRef = useRef(0);
+
+  // Synchronize currentStep from URL stepId param without reloading project
+  useEffect(() => {
+    if (stepId) {
+      const parsedStep = parseInt(stepId, 10);
+      if (!isNaN(parsedStep) && parsedStep >= 1 && parsedStep <= 9) {
+        setCurrentStep((prev) => (prev !== parsedStep ? parsedStep : prev));
+      }
+    }
+  }, [stepId]);
 
   const initResearch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    // If research is already loaded for this id, do not reload
+    if (research && research._id === id && id !== 'draft' && id !== 'new') {
+      setLoading(false);
+      return;
+    }
 
     if (isNew) {
       // Prevent duplicate creation if already creating
@@ -48,9 +95,33 @@ const ResearchWizardPage = () => {
 
         if (res.data?.success && res.data?.data?.research) {
           const newResearch = res.data.data.research;
-          setResearch(newResearch);
           const newId = newResearch._id;
+
+          // Merge server draft while strictly preserving any edits the user typed immediately
+          setResearch((prev) => {
+            if (!prev) return newResearch;
+            return {
+              ...newResearch,
+              title: prev.title || newResearch.title,
+              borderId: prev.borderId || newResearch.borderId,
+              fontFamily: prev.fontFamily || newResearch.fontFamily,
+              cover: {
+                ...newResearch.cover,
+                ...(prev.cover || {})
+              }
+            };
+          });
+
           creatingRef.current = false;
+
+          // Flush any pending save queued before server ID arrived
+          if (pendingSaveQueueRef.current) {
+            const queuedData = pendingSaveQueueRef.current;
+            pendingSaveQueueRef.current = null;
+            api.patch(`/researches/${newId}`, queuedData).catch(console.warn);
+          }
+
+          // Update URL and React Router state without unmounting
           navigate(`/research/${newId}/step/1`, { replace: true });
         } else {
           throw new Error('استجابة غير متوقعة من الخادم');
@@ -63,11 +134,11 @@ const ResearchWizardPage = () => {
           err.message ||
           'تعذر إنشاء مشروع البحث. يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً.';
         setError(errorMsg);
-      } finally {
-        setLoading(false);
       }
-    } else if (id && id !== 'new') {
+    } else if (id && id !== 'new' && id !== 'draft') {
       try {
+        setLoading(true);
+        setError(null);
         const res = await api.get(`/researches/${id}`);
         if (res.data?.success && res.data?.data?.research) {
           const fetchedResearch = res.data.data.research;
@@ -92,7 +163,7 @@ const ResearchWizardPage = () => {
         setLoading(false);
       }
     }
-  }, [id, stepId, isNew, navigate]);
+  }, [id, isNew]);
 
   useEffect(() => {
     initResearch();
@@ -102,25 +173,51 @@ const ResearchWizardPage = () => {
   const handleSaveData = async (updatedFields) => {
     if (!updatedFields) return;
     if (updatedFields._id) {
-      setResearch(updatedFields);
+      const serverTime = Date.parse(updatedFields.updatedAt || '') || 0;
+      if (serverTime >= latestAppliedServerTimeRef.current) {
+        latestAppliedServerTimeRef.current = serverTime;
+        setResearch(updatedFields);
+      }
       return;
     }
+
     const targetId = research?._id || id;
-    if (!targetId || targetId === 'new') return;
-    try {
-      const res = await api.patch(`/researches/${targetId}`, updatedFields);
-      if (res.data?.success && res.data?.data?.research) {
-        setResearch(res.data.data.research);
-      }
-    } catch (err) {
-      console.error('Auto save error:', err);
+    if (!targetId || targetId === 'new' || targetId === 'draft') {
+      // Queue update until real server ID arrives
+      pendingSaveQueueRef.current = {
+        ...(pendingSaveQueueRef.current || {}),
+        ...updatedFields
+      };
+      setResearch((prev) => ({ ...prev, ...updatedFields }));
+      return;
     }
+
+    const saveOperation = async () => {
+      try {
+        const res = await api.patch(`/researches/${targetId}`, updatedFields);
+        if (res.data?.success && res.data?.data?.research) {
+          const savedResearch = res.data.data.research;
+          latestAppliedServerTimeRef.current = Math.max(
+            latestAppliedServerTimeRef.current,
+            Date.parse(savedResearch.updatedAt || '') || 0
+          );
+          setResearch(savedResearch);
+        }
+      } catch (err) {
+        console.error('Auto save error:', err);
+      }
+    };
+
+    // Serialize partial saves from all wizard steps. This keeps a late
+    // response from replacing the in-memory canonical model with stale data.
+    saveChainRef.current = saveChainRef.current.then(saveOperation, saveOperation);
+    return saveChainRef.current;
   };
 
   const handleGoToStep = (stepNumber) => {
     const targetId = research?._id || id;
     setCurrentStep(stepNumber);
-    if (targetId && targetId !== 'new') {
+    if (targetId && targetId !== 'new' && targetId !== 'draft') {
       navigate(`/research/${targetId}/step/${stepNumber}`);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -141,7 +238,7 @@ const ResearchWizardPage = () => {
     handleGoToStep(8);
   };
 
-  // Error State View with Retry Option (Never infinite loading)
+  // Error State View with Retry Option
   if (error) {
     return (
       <div className="max-w-md mx-auto py-20 px-4">
@@ -181,108 +278,107 @@ const ResearchWizardPage = () => {
     );
   }
 
-  // Loading State View
-  if (loading) {
-    return (
-      <div className="py-32 text-center flex flex-col items-center justify-center gap-4">
-        <div className="animate-spin w-10 h-10 border-4 border-teal-700 border-t-transparent rounded-full mx-auto"></div>
-        <div className="font-bold text-slate-700 font-cairo text-sm">
-          جاري تجهيز مشروع البحث...
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-8 pb-16 w-full">
-      {/* 9-Step Visual Stepper */}
+      {/* 9-Step Visual Stepper — Always Renders Immediately */}
       <Stepper
         currentStep={currentStep}
         onStepClick={handleGoToStep}
         maxUnlockedStep={9}
       />
 
-      {/* Step Container View — Centered Max-Width */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 w-full">
-        {currentStep === 1 && (
-          <Step1Cover
-            key={research?._id || 'new'}
-            research={research}
-            onSave={handleSaveData}
-            onNext={handleNext}
-          />
-        )}
+      {/* Step Container View — Progressive Rendering */}
+      <div className="max-w-6xl mx-auto px-2.5 sm:px-6 w-full">
+        {loading && !research ? (
+          <div className="py-20 text-center flex flex-col items-center justify-center gap-3">
+            <Loader2 className="w-8 h-8 animate-spin text-teal-700" />
+            <span className="text-slate-600 font-cairo text-sm font-medium">
+              جاري تحميل بيانات البحث...
+            </span>
+          </div>
+        ) : (
+          <>
+            {currentStep === 1 && (
+              <Step1Cover
+                key={research?._id || 'new'}
+                research={research}
+                onSave={handleSaveData}
+                onNext={handleNext}
+              />
+            )}
 
-        {currentStep === 2 && (
-          <Step2Introduction
-            research={research}
-            onSave={handleSaveData}
-            onNext={handleNext}
-            onPrev={handlePrev}
-          />
-        )}
+            {currentStep === 2 && (
+              <Step2Introduction
+                research={research}
+                onSave={handleSaveData}
+                onNext={handleNext}
+                onPrev={handlePrev}
+              />
+            )}
 
-        {currentStep === 3 && (
-          <Step3StructureReview
-            research={research}
-            onSave={handleSaveData}
-            onNext={handleNext}
-            onPrev={handlePrev}
-          />
-        )}
+            {currentStep === 3 && (
+              <Step3StructureReview
+                research={research}
+                onSave={handleSaveData}
+                onNext={handleNext}
+                onPrev={handlePrev}
+              />
+            )}
 
-        {currentStep === 4 && (
-          <Step4TopicContent
-            research={research}
-            onSave={handleSaveData}
-            onNext={handleNext}
-            onPrev={handlePrev}
-          />
-        )}
+            {currentStep === 4 && (
+              <Step4TopicContent
+                research={research}
+                onSave={handleSaveData}
+                onNext={handleNext}
+                onPrev={handlePrev}
+              />
+            )}
 
-        {currentStep === 5 && (
-          <Step6Conclusion
-            research={research}
-            onSave={handleSaveData}
-            onNext={handleNext}
-            onPrev={handlePrev}
-          />
-        )}
+            {currentStep === 5 && (
+              <Step6Conclusion
+                research={research}
+                onSave={handleSaveData}
+                onNext={handleNext}
+                onPrev={handlePrev}
+              />
+            )}
 
-        {currentStep === 6 && (
-          <Step7References
-            research={research}
-            onSave={handleSaveData}
-            onNext={handleNext}
-            onPrev={handlePrev}
-          />
-        )}
+            {currentStep === 6 && (
+              <Step7References
+                research={research}
+                onSave={handleSaveData}
+                onNext={handleNext}
+                onPrev={handlePrev}
+              />
+            )}
 
-        {currentStep === 7 && (
-          <Step8TOC
-            research={research}
-            onSave={handleSaveData}
-            onNext={handleNext}
-            onPrev={handlePrev}
-            onNavigateToPage={handleNavigateToPage}
-          />
-        )}
+            {currentStep === 7 && (
+              <Step8TOC
+                research={research}
+                onSave={handleSaveData}
+                onNext={handleNext}
+                onPrev={handlePrev}
+                onNavigateToPage={handleNavigateToPage}
+              />
+            )}
 
-        {currentStep === 8 && (
-          <Step9Preview
-            research={research}
-            onSave={handleSaveData}
-            onNext={handleNext}
-            onPrev={handlePrev}
-            targetPageNumber={targetPageForPreview}
-          />
-        )}
+            {currentStep === 8 && (
+              <Step9Preview
+                research={research}
+                onSave={handleSaveData}
+                onNext={handleNext}
+                onPrev={handlePrev}
+                targetPageNumber={targetPageForPreview}
+              />
+            )}
 
-        {currentStep === 9 && (
-          <Step10Export
-            research={research}
-            onPrev={handlePrev}
-          />
+            {currentStep === 9 && (
+              <Step10Export
+                research={research}
+                onPrev={handlePrev}
+              />
+            )}
+          </>
         )}
       </div>
 

@@ -6,7 +6,7 @@ import {
   buildDefaultCoverLayout,
   mergeCoverDataWithLayout
 } from '../../utils/coverLayout';
-import { resolveLogoUrl, DEFAULT_LOGO_URL } from '../../utils/logoResolver';
+import { resolveLogoUrl, DEFAULT_LOGO_URL, DEFAULT_LOGO_BASE64 } from '../../utils/logoResolver';
 import { ArrowUp, ArrowDown, RotateCcw, Move, Maximize2 } from 'lucide-react';
 
 /**
@@ -332,7 +332,8 @@ const CoverCanvasEditor = ({
                   alt={el.label || 'شعار الجامعة'}
                   className="w-full h-full object-contain"
                   onError={(e) => {
-                    e.target.src = DEFAULT_LOGO_URL;
+                    e.target.onerror = null;
+                    e.target.src = DEFAULT_LOGO_BASE64;
                   }}
                   draggable={false}
                 />
@@ -352,7 +353,7 @@ const CoverCanvasEditor = ({
                     direction: 'rtl'
                   }}
                 >
-                  {displayText || 'بحث أكاديمي جديد'}
+                  {displayText || ''}
                 </span>
               </div>
             ) : (

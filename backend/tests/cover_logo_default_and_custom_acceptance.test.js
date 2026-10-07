@@ -24,7 +24,7 @@ describe('Cover Logo Default & Custom Acceptance Tests', () => {
     assert.ok(fs.existsSync(DEFAULT_LOGO_FILE_PATH), `Default logo file must exist at ${DEFAULT_LOGO_FILE_PATH}`);
     const stat = fs.statSync(DEFAULT_LOGO_FILE_PATH);
     assert.ok(stat.size > 0, 'Default logo file must not be empty');
-    assert.equal(DEFAULT_LOGO_URL, '/uploads/default_university_logo.png');
+    assert.equal(DEFAULT_LOGO_URL, '/default_university_logo.png');
   });
 
   it('2. Authoritative logo resolver correctly distinguishes custom vs default logos', () => {

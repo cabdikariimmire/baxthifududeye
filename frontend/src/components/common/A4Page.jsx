@@ -103,8 +103,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
               const textBefore = line.substring(lastIndex, match.index);
               segments.push({
                 textBefore,
-                marker: fullMarker,
-                hasBreakAfter: true
+                marker: fullMarker
               });
               lastIndex = re.lastIndex;
             }
@@ -113,8 +112,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
             if (trailingText) {
               segments.push({
                 textBefore: trailingText,
-                marker: null,
-                hasBreakAfter: false
+                marker: null
               });
             }
 
@@ -129,11 +127,13 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                         dir="rtl"
                         style={{
                           color: '#000000',
-                          fontWeight: 'bold',
+                          fontWeight: 'normal',
                           fontFamily: researchFontFamily,
-                          fontSize: '13pt',
-                          margin: '0 3px',
+                          fontSize: '16pt',
+                          margin: '0 2px',
                           display: 'inline-block',
+                          lineHeight: 'inherit',
+                          verticalAlign: 'baseline',
                           whiteSpace: 'nowrap',
                           direction: 'rtl',
                           unicodeBidi: 'isolate'
@@ -142,7 +142,6 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                         {seg.marker}
                       </span>
                     )}
-                    {seg.hasBreakAfter && (sIdx < segments.length - 1 || trailingText) && <br />}
                   </React.Fragment>
                 ))}
                 {lIdx < lines.length - 1 && <br />}
@@ -168,6 +167,11 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
 
           if ((level === ACADEMIC_LEVELS.MABHATH || level === ACADEMIC_LEVELS.MATALAB || level === ACADEMIC_LEVELS.BRANCH) && !textTrim.includes('\n')) {
             normalizedElements.push({ type: level, text: textTrim, structureNodeId: block.structureNodeId, blockId: block.blockId });
+            return;
+          }
+
+          if (block.type === 'intro_phrase' || ((block.type === 'subheading' || block.type === 'h2') && /^(وفيه|وفيهما)/i.test(textTrim))) {
+            normalizedElements.push({ type: 'intro_phrase', text: textTrim });
             return;
           }
 
@@ -210,8 +214,8 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
         });
 
         return (
-          <div className="flex flex-col justify-between h-full" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', fontFamily: researchFontFamily }}>
-            <div className="flex-1" dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>
+          <div className="flex flex-col h-full min-h-0" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', fontFamily: researchFontFamily }}>
+            <div className="flex-1 min-h-0" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', minHeight: 0 }}>
               {normalizedElements.map((el, idx) => {
                 const elLevel = detectAcademicLevel(el);
                 const displayTitle = el.text;
@@ -271,6 +275,31 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                   );
                 }
 
+                // Intro Phrase ("وفيه مطلبان" / "وفيه ثلاثة مطالب"): 16pt Normal Weight Right-Aligned
+                if (el.type === 'intro_phrase') {
+                  return (
+                    <div
+                      key={idx}
+                      className="mabhath-intro-phrase"
+                      dir="rtl"
+                      style={{
+                        fontSize: '16pt',
+                        fontWeight: 'normal',
+                        textAlign: 'right',
+                        fontFamily: researchFontFamily,
+                        color: '#0f172a',
+                        direction: 'rtl',
+                        display: 'block',
+                        width: '100%',
+                        marginTop: '4pt',
+                        marginBottom: '8pt'
+                      }}
+                    >
+                      {el.text}
+                    </div>
+                  );
+                }
+
                 if (el.type === 'quote') {
                   return (
                     <blockquote
@@ -315,9 +344,9 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
 
             {/* Page-Based Footnotes Section with Short Separator */}
             {page.footnotes && page.footnotes.length > 0 && (
-              <div className="page-footnotes-container mt-3 pt-1" dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>
-                <div className="page-footnotes-separator" style={{ marginRight: 0, marginLeft: 'auto' }}></div>
-                <div className="flex flex-col gap-1" dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>
+              <div className="page-footnotes-container mt-3 pt-1" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', width: '100%', alignSelf: 'flex-start', marginTop: 'auto', flexShrink: 0 }}>
+                <div className="page-footnotes-separator" style={{ marginRight: 0, marginLeft: 'auto', display: 'block' }}></div>
+                <div className="flex flex-col gap-1 w-full" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', width: '100%', alignSelf: 'flex-start' }}>
                   {page.footnotes.map((fn, idx) => (
                     <div
                       key={idx}
@@ -329,7 +358,9 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                         color: '#1e293b',
                         lineHeight: '1.35',
                         textAlign: 'right',
-                        direction: 'rtl'
+                        direction: 'rtl',
+                        width: '100%',
+                        alignSelf: 'flex-start'
                       }}
                     >
                       <span
@@ -416,7 +447,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
               </div>
             )}
             <div className="flex flex-col gap-2 mt-2" dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>
-              {(d.references || []).map((ref, idx) => (
+              {(d.references || page.references || []).map((ref, idx) => (
                 <div
                   key={idx}
                   className="page-body-p flex gap-2 items-baseline text-right"
@@ -424,9 +455,9 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                   style={{ direction: 'rtl', textAlign: 'right' }}
                 >
                   <span
-                    className="font-bold text-teal-800 flex-shrink-0"
+                    className="font-bold flex-shrink-0"
                     dir="rtl"
-                    style={{ direction: 'rtl', minWidth: '24px', textAlign: 'right' }}
+                    style={{ direction: 'rtl', minWidth: '24px', textAlign: 'right', color: '#000000' }}
                   >
                     {ref.orderAr || ref.order}.
                   </span>
@@ -506,9 +537,23 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
     <div className="a4-sheet" id={page.anchorId} dir="rtl" style={{ direction: 'rtl', ...(!isCover && { fontFamily: researchFontFamily, '--research-font': researchFontFamily }) }}>
       <BorderFrame borderSvg={borderSvg} borderId={borderId} />
       {isCover ? (
-        <div className="a4-cover-layer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 2 }}>
-          {renderContent()}
-        </div>
+        <>
+          <div className="a4-cover-layer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 2 }}>
+            {renderContent()}
+          </div>
+          <div
+            className="a4-footer-layer"
+            dir="rtl"
+            style={{
+              direction: 'rtl',
+              fontFamily: researchFontFamily,
+              '--research-font': researchFontFamily,
+              zIndex: 3
+            }}
+          >
+            <span>{page.pageNumberAr || page.pageNumber || '١'}</span>
+          </div>
+        </>
       ) : (
         <>
           <div className="a4-content-layer" dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>

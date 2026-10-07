@@ -1,42 +1,24 @@
-const mongoose = require('mongoose');
-const config = require('./env');
-
-let memServer = null;
+/**
+ * Database connection module (MySQL)
+ * Provides compatibility with initDatabase & connection pool
+ */
+const { initDatabase } = require('./initDatabase');
+const { pool } = require('./database');
 
 const connectDB = async () => {
-  try {
-    const opts = {
-      serverSelectionTimeoutMS: 2000
-    };
-
-    try {
-      await mongoose.connect(config.mongoUri, opts);
-      console.log(`[DB] Connected to MongoDB at: ${config.mongoUri}`);
-    } catch (primaryError) {
-      console.warn(`[DB] Primary MongoDB connection failed (${primaryError.message}). Initializing embedded memory database for zero-config operation...`);
-      const { MongoMemoryServer } = require('mongodb-memory-server');
-      memServer = await MongoMemoryServer.create();
-      const memUri = memServer.getUri();
-      await mongoose.connect(memUri);
-      console.log(`[DB] Connected to in-memory MongoDB at: ${memUri}`);
-    }
-
-    mongoose.connection.on('error', (err) => {
-      console.error('[DB] Connection error:', err.message);
-    });
-
-    return mongoose.connection;
-  } catch (err) {
-    console.error('[DB] Fatal database connection error:', err);
-    throw err;
-  }
+  await initDatabase();
+  return pool;
 };
 
 const disconnectDB = async () => {
-  await mongoose.disconnect();
-  if (memServer) {
-    await memServer.stop();
+  try {
+    await pool.end();
+  } catch (err) {
+    // Ignore if pool already closed
   }
 };
 
-module.exports = { connectDB, disconnectDB };
+module.exports = {
+  connectDB,
+  disconnectDB
+};
