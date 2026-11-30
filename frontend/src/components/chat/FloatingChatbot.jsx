@@ -29,7 +29,7 @@ const FloatingChatbot = () => {
   const whatsappUrl = `https://wa.me/${WHATSAPP_PHONE_CLEAN}?text=${encodeURIComponent(DEFAULT_MESSAGE)}`;
 
   return (
-    <div className="fixed bottom-20 left-3.5 sm:bottom-6 sm:left-6 z-40 flex items-center gap-2.5 font-cairo max-w-[calc(100vw-1.75rem)]" dir="ltr">
+    <div className="fixed bottom-3 left-3 sm:bottom-6 sm:left-6 z-40 flex items-center gap-2.5 font-cairo max-w-[calc(100vw-1.5rem)]" dir="ltr">
       {/* WhatsApp Floating Action Button */}
       <a
         href={whatsappUrl}
@@ -37,15 +37,15 @@ const FloatingChatbot = () => {
         rel="noopener noreferrer"
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
-        className="group relative flex items-center justify-center w-12 h-12 sm:w-15 sm:h-15 rounded-full bg-[#25D366] hover:bg-[#20bd5a] text-white shadow-[0_8px_25px_rgba(37,211,102,0.45)] hover:shadow-[0_12px_32px_rgba(37,211,102,0.6)] transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer shrink-0"
+        className="group relative flex items-center justify-center w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-[#25D366] hover:bg-[#20bd5a] text-white shadow-[0_6px_18px_rgba(37,211,102,0.38)] hover:shadow-[0_12px_32px_rgba(37,211,102,0.6)] transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer shrink-0"
         aria-label={`تواصل معنا عبر واتساب ${WHATSAPP_PHONE}`}
         title={`تواصل معنا عبر واتساب: ${WHATSAPP_PHONE}`}
       >
-        {/* Subtle Pulse Animation */}
-        <span className="absolute inset-0 rounded-full bg-[#25D366] opacity-35 animate-ping -z-10 duration-1000" />
+        {/* Subtle Pulse Animation on desktop */}
+        <span className="hidden sm:block absolute inset-0 rounded-full bg-[#25D366] opacity-35 animate-ping -z-10 duration-1000" />
 
         {/* WhatsApp Icon */}
-        <WhatsAppIcon className="w-6 h-6 sm:w-8 sm:h-8" />
+        <WhatsAppIcon className="w-5 h-5 sm:w-7 sm:h-7" />
 
         {/* Online Indicator Badge */}
         <span className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 w-3 h-3 sm:w-3.5 sm:h-3.5 bg-emerald-300 border-2 border-white rounded-full shadow-sm" />

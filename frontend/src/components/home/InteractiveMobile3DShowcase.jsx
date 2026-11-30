@@ -379,18 +379,18 @@ const InteractiveMobile3DShowcase = ({ lang = 'ar' }) => {
           ═══════════════════════════════════════════════════════════════════ */}
       <section className="ra-showcase-3d-section" id="features">
         <div className="ra-lp-container">
-          <div className="ra-3d-main-grid">
-            {/* Column 1: Heading Text + Interactive Feature Cards (Side-by-Side with 3D Phone on Mobile & Desktop) */}
-            <div className="ra-3d-cards-col">
-              <div className="ra-3d-header">
-                <span className="ra-3d-pill">
-                  <Sparkles size={13} />
-                  <span>{data.eyebrow}</span>
-                </span>
-                <h2>{data.title}</h2>
-                <p>{data.subtitle}</p>
-              </div>
+          <div className="ra-3d-header">
+            <span className="ra-3d-pill">
+              <Sparkles size={13} />
+              <span>{data.eyebrow}</span>
+            </span>
+            <h2>{data.title}</h2>
+            <p>{data.subtitle}</p>
+          </div>
 
+          <div className="ra-3d-main-grid">
+            {/* Column 1: Interactive Feature Cards (Side-by-Side with 3D Phone on Mobile & Desktop) */}
+            <div className="ra-3d-cards-col">
               <div className="ra-3d-selector-grid">
                 {data.screens.map((scr, idx) => {
                   const Icon = screenIcons[idx] || Layers;
