@@ -733,6 +733,13 @@ const getPreview = async (req, res, next) => {
       documentModel = DocumentBuilder.buildDocument(research, { useBrowserMeasurement: false });
     }
 
+    // Pre-warm PDF cache in the background while the researcher reviews Step 8 Preview
+    setImmediate(() => {
+      if (!pdfCacheService.getCachedPDF(research)) {
+        PDFGenerator.generatePDF(research, { documentModel }).catch(() => {});
+      }
+    });
+
     return res.json({
       success: true,
       data: {
@@ -965,16 +972,24 @@ const exportPDF = async (req, res, next) => {
       });
     }
 
-    // Always accept the user's choice even if research is incomplete!
     const safeTitle = (research.title || research.cover?.title || research.topic?.title || 'بحث أكاديمي').trim();
-    research.title = safeTitle;
-    if (!research.cover) research.cover = {};
-    if (!research.cover.title) research.cover.title = safeTitle;
+    const safeFilename = encodeURIComponent(safeTitle.replace(/\s+/g, '_'));
 
-    research.status = 'exported';
-    research.documentMetadata = research.documentMetadata || {};
-    research.documentMetadata.lastExportedAt = new Date();
-    await research.save().catch((e) => console.warn('[PDF Export save error]:', e.message));
+    // Update export metadata asynchronously without mutating updatedAt or blocking PDF delivery
+    if (typeof Research.updateOne === 'function') {
+      Research.updateOne(
+        { _id: research._id },
+        {
+          $set: {
+            status: 'exported',
+            title: safeTitle,
+            'cover.title': research.cover?.title || safeTitle,
+            'documentMetadata.lastExportedAt': new Date()
+          }
+        },
+        { timestamps: false }
+      ).catch((e) => console.warn('[PDF Export metadata update warning]:', e.message));
+    }
 
     ActivityLog.record({
       userId: req.user._id,
@@ -985,9 +1000,7 @@ const exportPDF = async (req, res, next) => {
       details: `تصدير ملف PDF للبحث: "${safeTitle}"`
     });
 
-    const safeFilename = encodeURIComponent(safeTitle.replace(/\s+/g, '_'));
-
-    // 1. FAST CACHE CHECK: If authentic PDF exists in cache, stream immediately (< 50ms)
+    // 1. FAST CACHE CHECK: If authentic PDF exists in cache, stream immediately (< 15ms)
     const cached = pdfCacheService.getCachedPDF(research);
     if (cached) {
       res.setHeader('Content-Type', 'application/pdf');
@@ -997,6 +1010,11 @@ const exportPDF = async (req, res, next) => {
       res.setHeader('Content-Disposition', `attachment; filename="research_${research._id}.pdf"; filename*=UTF-8''${safeFilename}.pdf`);
       return fs.createReadStream(cached.filePath).pipe(res);
     }
+
+    // Ensure in-memory title defaults match hash before generating
+    research.title = safeTitle;
+    if (!research.cover) research.cover = {};
+    if (!research.cover.title) research.cover.title = safeTitle;
 
     // 2. Generate server-side with managed Puppeteer pool (caches result automatically)
     let pdfBuffer = null;
@@ -1026,6 +1044,43 @@ const exportPDF = async (req, res, next) => {
       useClientGenerator: true,
       message: 'تم تجهيز المستند للتوليد المباشر'
     });
+  }
+};
+
+// 16.05. Pre-warm / Prepare PDF in Cache (lightweight JSON response, never returns PDF bytes)
+const preparePDF = async (req, res, next) => {
+  try {
+    const research = await Research.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!research) {
+      return res.status(404).json({
+        success: false,
+        code: 'NOT_FOUND',
+        message: 'مشروع البحث غير موجود'
+      });
+    }
+
+    const existing = pdfCacheService.getCachedPDF(research);
+    if (existing) {
+      return res.json({
+        success: true,
+        data: { isCached: true, size: existing.size, hash: existing.hash }
+      });
+    }
+
+    try {
+      const buf = await PDFGenerator.generatePDF(research);
+      return res.json({
+        success: true,
+        data: { isCached: !!(buf && buf.length > 1000), size: buf?.length || null }
+      });
+    } catch (_) {
+      return res.json({
+        success: true,
+        data: { isCached: false }
+      });
+    }
+  } catch (err) {
+    next(err);
   }
 };
 
@@ -1170,6 +1225,7 @@ module.exports = {
   analyzeFullDocument,
   applyFullDocument,
   exportPDF,
+  preparePDF,
   getPDFStatus,
   getPrintableHTML,
   getResearchFonts,

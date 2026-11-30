@@ -135,8 +135,8 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
         </div>
 
         {/* Center / Left: Font Selector & Export Action Button */}
-        <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
-          <div className="w-44 sm:w-52">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+          <div className="w-full sm:w-52 min-w-0">
             <FontSelector
               value={documentModel?.fontFamily || research?.fontFamily || 'default'}
               onChange={handleFontChange}
@@ -148,48 +148,50 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
 
           <button
             onClick={onNext}
-            className="btn btn-primary text-xs sm:text-sm px-4 py-2 rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="btn btn-primary text-xs sm:text-sm px-3 sm:px-4 py-2 rounded-xl shadow-sm flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
           >
-            <span>المتابعة للتصدير والتحميل</span>
-            <ArrowLeft className="w-4 h-4" />
+            <span>المتابعة للتصدير</span>
+            <ArrowLeft className="w-4 h-4 shrink-0" />
           </button>
         </div>
       </div>
 
       {/* Main Reader View with Sticky Sidebar Thumbnails and Full Vertically Stacked A4 Sheets */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Thumbnails Sidebar (lg: 3 cols) - Sticky */}
+        {/* Left Thumbnails Sidebar (lg: 3 cols) - Sticky on desktop, 2-3 col grid on mobile */}
         <div
-          className="lg:col-span-3 bg-white rounded-xl p-4 border border-slate-200 shadow-sm max-h-[800px] overflow-y-auto space-y-3 sticky top-[140px]"
+          className="lg:col-span-3 bg-white rounded-xl p-3 sm:p-4 border border-slate-200 shadow-sm max-h-[800px] overflow-y-auto space-y-2.5 sticky top-[140px]"
           style={{ top: 'calc(var(--navbar-height, 75px) + 64px)' }}
         >
-          <div className="font-bold text-xs text-slate-500 font-cairo uppercase mb-2 flex items-center justify-between">
+          <div className="font-bold text-xs text-slate-500 font-cairo uppercase mb-1 flex items-center justify-between">
             <span>فهرس صفحات البحث</span>
             <span className="badge badge-primary text-xs">{pages.length} صفحات</span>
           </div>
 
-          {pages.map((p, idx) => {
-            const pNum = p.pageNumber || idx + 1;
-            return (
-              <div
-                key={idx}
-                onClick={() => handleTOCJump(pNum)}
-                className={`p-3 rounded-lg border cursor-pointer transition-all flex items-center justify-between ${
-                  currentPageIndex === idx
-                    ? 'border-teal-700 bg-teal-50 shadow-sm font-bold text-teal-900'
-                    : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 text-xs'
-                }`}
-              >
-                <div className="flex items-center gap-2 truncate">
-                  <span className="w-5 h-5 rounded bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center flex-shrink-0">
-                    {p.pageNumberAr || pNum}
-                  </span>
-                  <span className="truncate">{p.title}</span>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2">
+            {pages.map((p, idx) => {
+              const pNum = p.pageNumber || idx + 1;
+              return (
+                <div
+                  key={idx}
+                  onClick={() => handleTOCJump(pNum)}
+                  className={`p-2.5 sm:p-3 rounded-lg border cursor-pointer transition-all flex items-center justify-between gap-1.5 min-w-0 ${
+                    currentPageIndex === idx
+                      ? 'border-teal-700 bg-teal-50 shadow-sm font-bold text-teal-900 text-xs'
+                      : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 text-xs'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 truncate min-w-0">
+                    <span className="w-5 h-5 rounded bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center flex-shrink-0">
+                      {p.pageNumberAr || pNum}
+                    </span>
+                    <span className="truncate">{p.title}</span>
+                  </div>
+                  <span className="hidden lg:inline text-xs text-slate-400 font-mono uppercase shrink-0">{p.pageType}</span>
                 </div>
-                <span className="text-xs text-slate-400 font-mono uppercase">{p.pageType}</span>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
 
         {/* Right Multi-Page Continuous A4 Document Preview (lg: 9 cols) */}
@@ -234,23 +236,23 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
       </div>
 
       {/* Bottom Actions */}
-      <div className="studio-panel bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="studio-panel step-nav-row bg-white rounded-xl p-3 sm:p-4 border border-slate-200 shadow-sm grid grid-cols-2 sm:flex items-center justify-between gap-2 sm:gap-3">
         <button
           type="button"
           onClick={onPrev}
-          className="btn btn-secondary text-xs sm:text-sm"
+          className="btn btn-secondary text-xs sm:text-sm px-3 sm:px-5"
         >
-          <ArrowRight className="w-4 h-4" />
+          <ArrowRight className="w-4 h-4 shrink-0" />
           <span>السابق (الفهرس)</span>
         </button>
 
         <button
           type="button"
           onClick={onNext}
-          className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20"
+          className="btn btn-primary px-3 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center justify-center gap-1.5"
         >
-          <span>تأكيد المستند والانتقال لتصدير PDF</span>
-          <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+          <span>الانتقال لتصدير PDF</span>
+          <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
         </button>
       </div>
     </div>

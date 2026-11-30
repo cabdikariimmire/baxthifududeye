@@ -241,25 +241,25 @@ const Step6Conclusion = ({
               <span>٥. خاتمة البحث وأهم النتائج</span>
             </h2>
 
-            <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
               {onOpenShamela && (
                 <button
                   type="button"
                   onClick={onOpenShamela}
-                  className="btn btn-secondary text-xs border border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 flex items-center gap-1.5 font-cairo shadow-xs transition-all cursor-pointer"
+                  className="btn btn-secondary text-xs px-2.5 sm:px-4 border border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 flex items-center justify-center gap-1.5 font-cairo shadow-xs transition-all cursor-pointer min-w-0"
                   title="استعن بالمكتبة الشاملة لصياغة نتائج وتوصيات البحث"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>جلب وتعبئة من الشاملة 📚</span>
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <span>من الشاملة 📚</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={handleAddPoint}
-                className="btn btn-secondary text-xs flex items-center gap-1 font-cairo"
+                className="btn btn-secondary text-xs px-2.5 sm:px-4 flex items-center justify-center gap-1 font-cairo min-w-0"
               >
-                <Plus className="w-3.5 h-3.5 text-teal-700" />
-                <span>إضافة نتيجة جديدة</span>
+                <Plus className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+                <span>إضافة نتيجة</span>
               </button>
             </div>
           </div>
@@ -332,22 +332,22 @@ const Step6Conclusion = ({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+          <div className="step-nav-row pt-4 border-t border-slate-200 grid grid-cols-2 sm:flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={onPrev}
-              className="btn btn-secondary text-xs sm:text-sm"
+              className="btn btn-secondary text-xs sm:text-sm px-3 sm:px-5"
             >
-              <ArrowRight className="w-4 h-4" />
-              <span>السابق (محتوى المطالب)</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+              <span>السابق (المطالب)</span>
             </button>
 
             <button
               type="submit"
-              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5 cursor-pointer"
+              className="btn btn-primary px-3 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <span>حفظ ومتابعة للمصادر والمراجع</span>
-              <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5" />
+              <span>حفظ ومتابعة للمراجع</span>
+              <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5 shrink-0" />
             </button>
           </div>
         </form>

@@ -1,0 +1,33 @@
+.pdf-pay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: end center; background: rgba(6, 21, 19, .7); font-family: var(--font-cairo); }
+.pdf-pay-box { width: 100%; max-width: 460px; max-height: 92dvh; overflow-y: auto; background: #fffdf8; color: #10231f; border-radius: 22px 22px 0 0; }
+.pdf-pay header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 20px; background: #061513; color: #f6f1e4; }
+.pdf-pay header h2 { font-size: 18px; color: #ecd29a; }
+.pdf-pay header p { font-size: 12px; color: #b9cbc4; }
+.pdf-pay header button { display: grid; place-items: center; min-width: 40px; min-height: 40px; cursor: pointer; }
+.pdf-pay form { padding: 20px; }
+.pdf-pay fieldset { border: 0; margin-bottom: 20px; min-width: 0; }
+.pdf-pay legend { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 800; font-size: 14px; }
+.pdf-pay legend span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #0f5c4f; color: #ecd29a; font-size: 12px; }
+.pdf-pay-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; }
+.pdf-pay-options button { min-height: 46px; border: 1px solid #ddd5c2; border-radius: 12px; background: #fff; font-weight: 800; font-size: 14px; cursor: pointer; }
+.pdf-pay-options button[aria-pressed="true"] { border-color: #0f5c4f; background: #0f5c4f; color: #fff; }
+.pdf-pay-number { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; padding: 12px 14px; border: 1px dashed #d9b56c; border-radius: 12px; }
+.pdf-pay-number small { display: block; color: #5d6c66; font-size: 11px; }
+.pdf-pay-number strong { font-size: 19px; letter-spacing: 1px; }
+.pdf-pay-number button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid #ddd5c2; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.pdf-pay-dial, .pdf-pay-submit { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; border-radius: 999px; font-weight: 800; font-size: 15px; cursor: pointer; }
+.pdf-pay-dial { margin-top: 10px; background: linear-gradient(135deg, #ecd29a, #d9b56c); color: #061513; }
+.pdf-pay-submit { background: #0f5c4f; color: #fff; }
+.pdf-pay-submit:disabled { opacity: .6; }
+.pdf-pay label { display: block; margin-bottom: 10px; font-size: 12px; font-weight: 700; color: #4d5f58; }
+.pdf-pay input { display: block; width: 100%; min-height: 46px; margin-top: 4px; padding: 8px 12px; border: 1px solid #ddd5c2; border-radius: 12px; background: #fff; font-size: 16px; }
+.pdf-pay-error { margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: #fef2f2; color: #991b1b; font-size: 13px; }
+.pdf-pay-state { display: grid; justify-items: center; gap: 10px; padding: 40px 24px; text-align: center; }
+.pdf-pay-state svg { color: #b8892f; }
+.pdf-pay-state p { color: #5d6c66; font-size: 13px; }
+.pdf-pay-state.is-paid svg { color: #15803d; }
+.pdf-pay-link { min-height: 40px; color: #0f5c4f; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.pdf-pay-free { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin-top: 10px; border: 2px solid #0f5c4f; border-radius: 999px; color: #0f5c4f; font-weight: 800; font-size: 14px; cursor: pointer; }
+.pdf-pay-state .pdf-pay-free svg { color: #0f5c4f; }
+.pdf-pay :is(button, a, input):focus-visible { outline: 2px solid #b8892f; outline-offset: 2px; }
+@media (min-width: 560px) { .pdf-pay { place-items: center; } .pdf-pay-box { border-radius: 22px; } }

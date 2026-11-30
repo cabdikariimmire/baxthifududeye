@@ -24,14 +24,14 @@ const FontSelector = ({
   const currentFontId = value || DEFAULT_FONT_ID;
 
   return (
-    <div className={`${compact ? 'space-y-1' : 'space-y-2.5'} ${className}`} dir="rtl">
+    <div className={`${compact ? 'space-y-1' : 'space-y-2'} min-w-0 ${className}`} dir="rtl">
       {showLabel && (
         <label
           htmlFor="research-font-select"
-          className={`form-label font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 ${compact ? 'text-xs mb-0.5' : 'text-base'}`}
+          className={`font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 min-w-0 flex-nowrap ${compact ? 'text-xs mb-0.5' : 'text-xs'}`}
         >
-          <Type className={`${compact ? 'w-3.5 h-3.5' : 'w-5 h-5'} text-teal-700 dark:text-teal-400`} />
-          <span>نوع خط البحث الأكاديمي</span>
+          <Type className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+          <span className="truncate">نوع خط البحث الأكاديمي</span>
         </label>
       )}
 
@@ -41,7 +41,7 @@ const FontSelector = ({
         value={currentFontId}
         disabled={disabled}
         onChange={(e) => onChange && onChange(e.target.value)}
-        className={`input-field font-bold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 cursor-pointer w-full transition-all ${compact ? 'py-1.5 px-2.5 text-xs rounded-xl' : 'py-2.5 px-3 text-base'}`}
+        className={`input-field font-bold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 cursor-pointer w-full transition-all ${compact ? 'py-1.5 px-2.5 text-xs rounded-xl' : 'py-3 px-3 text-sm sm:text-base rounded-2xl'}`}
         style={{ direction: 'rtl' }}
       >
         {RESEARCH_FONTS.map((font) => (

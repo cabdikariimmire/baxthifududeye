@@ -87,15 +87,15 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
       {/* ═══════ EDITOR / FORM CONTROLS (TOP) ═══════ */}
       <div className="max-w-4xl mx-auto w-full space-y-6">
         <div className="studio-panel bg-white rounded-xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-            <div>
-              <div className="flex items-center gap-2">
+          <div className="flex flex-row items-center justify-between gap-2 border-b border-slate-100 pb-3 flex-wrap">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="badge badge-success text-xs font-bold">
                   ترقيم دقيق محسوب آلياً
                 </span>
                 <span className="text-xs text-slate-400">إجمالي {totalPages} صفحات</span>
               </div>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-cairo mt-1 flex items-center gap-2">
+              <h2 className="text-base sm:text-xl font-bold text-slate-900 font-cairo mt-1 flex items-center gap-1.5 sm:gap-2">
                 <ListOrdered className="w-5 h-5 text-teal-700 shrink-0" />
                 <span>٧. فهرس الموضوعات المحسوب</span>
               </h2>
@@ -105,9 +105,9 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
               type="button"
               onClick={() => handleGenerateTOC(true)}
               disabled={generating}
-              className="btn btn-secondary text-xs self-start sm:self-auto"
+              className="btn btn-secondary text-xs px-3 py-2 shrink-0"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${generating ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${generating ? 'animate-spin' : ''}`} />
               <span>إعادة حساب الترقيم</span>
             </button>
           </div>
@@ -123,22 +123,22 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
           )}
 
 
-          <div className="space-y-2 mt-4 max-h-96 overflow-y-auto pr-1">
+          <div className="toc-entries-grid grid grid-cols-2 gap-2 mt-4 max-h-96 overflow-y-auto pr-1">
             {tocEntries.map((entry, idx) => (
               <div
                 key={idx}
                 onClick={() => onNavigateToPage && onNavigateToPage(entry.pageNumber, entry.targetId)}
-                className={`p-3 rounded-lg border border-slate-200 hover:border-teal-400 hover:bg-teal-50/40 cursor-pointer transition-all flex items-center justify-between ${
-                  entry.level === 2 ? 'pr-6 bg-slate-50 text-slate-700 text-xs' : 'bg-white font-semibold text-slate-900 text-sm'
+                className={`p-2.5 sm:p-3 rounded-lg border border-slate-200 hover:border-teal-400 hover:bg-teal-50/40 cursor-pointer transition-all flex items-center justify-between gap-1.5 min-w-0 ${
+                  entry.level === 2 ? 'bg-slate-50 text-slate-700 text-xs' : 'bg-white font-semibold text-slate-900 text-xs sm:text-sm'
                 }`}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <Navigation className="w-3.5 h-3.5 text-teal-700 flex-shrink-0" />
                   <span className="truncate">{entry.title}</span>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <span className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-bold font-amiri text-sm flex items-center justify-center">
+                <div className="flex items-center shrink-0">
+                  <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-100 text-slate-700 font-bold font-amiri text-xs sm:text-sm flex items-center justify-center">
                     {entry.pageNumberAr || entry.pageNumber}
                   </span>
                 </div>
@@ -146,23 +146,23 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
             ))}
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+          <div className="step-nav-row pt-4 border-t border-slate-200 grid grid-cols-2 sm:flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={onPrev}
-              className="btn btn-secondary"
+              className="btn btn-secondary text-xs sm:text-sm px-3 sm:px-5"
             >
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
               <span>السابق (المراجع)</span>
             </button>
 
             <button
               type="button"
               onClick={handleNext}
-              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5 cursor-pointer"
+              className="btn btn-primary px-3 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <span>متابعة لمعاينة البحث كاملاً</span>
-              <ArrowLeft className="w-5 h-5" />
+              <span>معاينة البحث كاملاً</span>
+              <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5 shrink-0" />
             </button>
           </div>
         </div>

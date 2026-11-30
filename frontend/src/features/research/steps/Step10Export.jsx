@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Download,
   Printer,
@@ -11,11 +11,7 @@ import {
   ArrowRight,
   Loader2,
   Zap,
-  Heart,
-  Sparkles,
-  Smartphone,
   X,
-  Check,
   SlidersHorizontal,
   ArrowDown
 } from 'lucide-react';
@@ -23,6 +19,7 @@ import { Link } from 'react-router-dom';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import api from '../../../services/api';
+import PdfPaymentModal from '../../../components/payment/PdfPaymentModal';
 
 const Step10Export = ({ research, onPrev }) => {
   const [downloadingPDF, setDownloadingPDF] = useState(false);
@@ -31,51 +28,22 @@ const Step10Export = ({ research, onPrev }) => {
   const [error, setError] = useState(null);
   const [showExportOptions, setShowExportOptions] = useState(false);
 
-  // SoomarPay Support State
-  const [supportConfig, setSupportConfig] = useState({
-    enabled: true,
-    amount: 2.00,
-    currency: 'USD',
-    allowCustomAmount: true,
-    title: 'ادعم استمرار وتطوير المنصة',
-    description: 'مساهمتك الرمزية تساعدنا في تغطية تكاليف الخوادم وتطوير أدوات البحث الأكاديمي لخدمة طلاب العلم.'
-  });
-  const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
-  const [selectedAmount, setSelectedAmount] = useState(2.00);
-  const [customAmount, setCustomAmount] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('EVC');
-  const [paying, setPaying] = useState(false);
-  const [paymentError, setPaymentError] = useState(null);
-  const [paymentSuccess, setPaymentSuccess] = useState(null);
+  const [paymentAccess, setPaymentAccess] = useState(null);
+  // Set once the student has chosen "free" or paid, so the window is not shown again.
+  const paymentChosenRef = useRef(false);
 
-  // Fetch support configuration
+  // Background Cache Check & Lightweight Server Warm-Up on mount (never downloads blob twice)
   useEffect(() => {
-    api.get('/payments/config')
-      .then((res) => {
-        if (res.data?.data) {
-          const cfg = res.data.data;
-          setSupportConfig(cfg);
-          if (cfg.amount) {
-            setSelectedAmount(Number(cfg.amount));
-          }
-        }
-      })
-      .catch(() => {
-        // Fallback default is already set
-      });
-  }, []);
-
-  // Background Cache Check & Warm-Up on mount
-  useEffect(() => {
-    if (research?._id && research._id !== 'new') {
+    if (research?._id && research._id !== 'new' && research._id !== 'draft') {
       api.get(`/researches/${research._id}/pdf/status`)
         .then((res) => {
           if (res.data?.data?.isCached) {
             setIsCached(true);
           } else {
-            api.post(`/researches/${research._id}/pdf`, {}, { timeout: 30000 })
-              .then(() => setIsCached(true))
+            api.post(`/researches/${research._id}/pdf/prepare`, {}, { timeout: 30000 })
+              .then((prepRes) => {
+                if (prepRes.data?.data?.isCached) setIsCached(true);
+              })
               .catch(() => {});
           }
         })
@@ -140,26 +108,36 @@ const Step10Export = ({ research, onPrev }) => {
         compress: true
       });
 
-      for (let i = 0; i < pageElements.length; i++) {
-        setDownloadProgress(`جاري معالجة وتصدير الصفحة (${i + 1} من ${pageElements.length})...`);
-        const pageEl = pageElements[i];
+      const BATCH_SIZE = 3;
+      const renderedImages = new Array(pageElements.length);
 
-        // Small yield so browser UI thread stays completely responsive and smooth
-        await new Promise((r) => setTimeout(r, 10));
+      for (let start = 0; start < pageElements.length; start += BATCH_SIZE) {
+        const end = Math.min(start + BATCH_SIZE, pageElements.length);
+        setDownloadProgress(`جاري معالجة وتصدير الصفحات (${end} من ${pageElements.length})...`);
+        await new Promise((r) => setTimeout(r, 0));
 
-        const canvas = await html2canvas(pageEl, {
-          scale: 1.5,
-          useCORS: true,
-          allowTaint: true,
-          logging: false,
-          backgroundColor: '#ffffff'
-        });
+        const batchPromises = [];
+        for (let idx = start; idx < end; idx++) {
+          batchPromises.push(
+            html2canvas(pageElements[idx], {
+              scale: 1.25,
+              useCORS: true,
+              allowTaint: true,
+              logging: false,
+              backgroundColor: '#ffffff'
+            }).then((canvas) => {
+              renderedImages[idx] = canvas.toDataURL('image/jpeg', 0.85);
+            })
+          );
+        }
+        await Promise.all(batchPromises);
+      }
 
-        const imgData = canvas.toDataURL('image/jpeg', 0.92);
+      for (let i = 0; i < renderedImages.length; i++) {
         if (i > 0) {
           pdf.addPage('a4', 'portrait');
         }
-        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+        pdf.addImage(renderedImages[i], 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
       }
 
       // 5. Clean up iframe
@@ -187,8 +165,23 @@ const Step10Export = ({ research, onPrev }) => {
     }
   };
 
+  // Opens the payment window so the student can pay or download free.
+  const ensurePdfAccess = async () => {
+    if (paymentChosenRef.current) return true;
+    try {
+      const res = await api.get(`/payments/pdf/${research._id}`);
+      if (!res.data.data.offer) return true;
+      setPaymentAccess(res.data.data);
+      return false;
+    } catch (_) {
+      // The server still refuses unpaid exports, so a failed check is not a bypass.
+      return true;
+    }
+  };
+
   // Direct PDF Download Handler — Downloads .pdf directly to disk without opening any page
   const handleDownloadPDF = async () => {
+    if (!(await ensurePdfAccess())) return;
     setDownloadingPDF(true);
     setDownloadProgress(isCached ? 'جاري تنزيل ملف الـ PDF المجهز...' : 'جاري تحضير وتنزيل ملف PDF عالي الجودة...');
     setError(null);
@@ -214,7 +207,7 @@ const Step10Export = ({ research, onPrev }) => {
     try {
       const response = await api.post(`/researches/${research._id}/pdf`, {}, {
         responseType: 'blob',
-        timeout: 8000
+        timeout: 30000
       });
 
       const contentType = response.headers?.['content-type'] || response.data?.type || '';
@@ -252,45 +245,9 @@ const Step10Export = ({ research, onPrev }) => {
     }
   };
 
-  // Handle SoomarPay support submission
-  const handleProcessPayment = async (e) => {
-    e.preventDefault();
-    setPaymentError(null);
-
-    const finalAmount = customAmount ? parseFloat(customAmount) : selectedAmount;
-    if (!finalAmount || finalAmount <= 0) {
-      setPaymentError('يرجى تحديد مبلغ دعم صحيح');
-      return;
-    }
-
-    if (!customerPhone || customerPhone.trim().length < 7) {
-      setPaymentError('يرجى إدخال رقم الهاتف للدفع عبر المحفظة');
-      return;
-    }
-
-    setPaying(true);
-    try {
-      const res = await api.post('/payments/support', {
-        researchId: research?._id,
-        amount: finalAmount,
-        customerPhone: customerPhone.trim(),
-        paymentMethod
-      });
-
-      if (res.data?.success) {
-        setPaymentSuccess(res.data.data?.payment || { amount: finalAmount, reference: 'PAY-SUCCESS' });
-      } else {
-        setPaymentError(res.data?.message || 'تعذر إتمام الدفع');
-      }
-    } catch (err) {
-      setPaymentError(err.response?.data?.message || err.message || 'فشلت معالجة الدفع، يرجى التحقق من الرقم');
-    } finally {
-      setPaying(false);
-    }
-  };
-
   // Open Direct Print View in a Separate Independent Tab
-  const handleOpenPrintView = () => {
+  const handleOpenPrintView = async () => {
+    if (!(await ensurePdfAccess())) return;
     try {
       const token = localStorage.getItem('token');
       const url = `/api/researches/${research._id}/pdf/html${token ? `?token=${token}` : ''}`;
@@ -460,20 +417,20 @@ const Step10Export = ({ research, onPrev }) => {
             </div>
           </div>
 
-          {/* Bottom Section: ONLY Download & Options Buttons Centered in Middle - Prominent & Enlarged */}
-          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 pt-2 sm:pt-3">
+          {/* Bottom Section: Side-by-side Download & Print on mobile, centered row on desktop */}
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2.5 sm:gap-4 pt-2 sm:pt-3">
             {/* Primary Download PDF - Enlarged & High-Contrast */}
             <button
               onClick={handleDownloadPDF}
               disabled={downloadingPDF}
-              className="inline-flex items-center gap-2.5 px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-[#0B756C] hover:bg-[#085E57] active:scale-[0.98] text-white font-black text-sm sm:text-base shadow-lg shadow-teal-900/20 transition-all cursor-pointer disabled:opacity-75 shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-3 sm:px-8 py-3 sm:py-4 rounded-2xl bg-[#0B756C] hover:bg-[#085E57] active:scale-[0.98] text-white font-black text-xs sm:text-base shadow-lg shadow-teal-900/20 transition-all cursor-pointer disabled:opacity-75 min-w-0"
             >
               {downloadingPDF ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin shrink-0" />
               ) : (
-                <Download className="w-5 h-5 stroke-[2.5]" />
+                <Download className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5] shrink-0" />
               )}
-              <span className="tracking-wide">
+              <span className="tracking-wide truncate">
                 {downloadingPDF ? (downloadProgress || 'جاري التنزيل...') : 'تحميل PDF مباشر'}
               </span>
             </button>
@@ -481,19 +438,19 @@ const Step10Export = ({ research, onPrev }) => {
             {/* Instant High-Speed Direct Print / Save as PDF */}
             <button
               onClick={handleOpenPrintView}
-              className="inline-flex items-center gap-2.5 px-5 sm:px-7 py-3.5 sm:py-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 active:scale-[0.98] text-emerald-800 dark:text-emerald-200 font-bold text-sm sm:text-base border border-emerald-300 dark:border-emerald-700 shadow-xs transition-all cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-3 sm:px-7 py-3 sm:py-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 active:scale-[0.98] text-emerald-800 dark:text-emerald-200 font-bold text-xs sm:text-base border border-emerald-300 dark:border-emerald-700 shadow-xs transition-all cursor-pointer min-w-0"
               title="حفظ فوري بدون انتظار عبر متصفحك بدقة عالية"
             >
-              <Printer className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
-              <span>طباعة وحفظ فوري ⚡</span>
+              <Printer className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 dark:text-emerald-400 stroke-[2.5] shrink-0" />
+              <span className="truncate">طباعة فورية ⚡</span>
             </button>
 
-            {/* Secondary Export Options - Enlarged */}
+            {/* Secondary Export Options */}
             <button
               onClick={() => setShowExportOptions(true)}
-              className="inline-flex items-center gap-2.5 px-5 sm:px-7 py-3.5 sm:py-4 rounded-2xl bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-bold text-sm sm:text-base border border-slate-300 dark:border-slate-600 shadow-xs hover:border-slate-400 transition-all cursor-pointer shrink-0"
+              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-2 px-4 sm:px-7 py-2.5 sm:py-4 rounded-2xl bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-base border border-slate-300 dark:border-slate-600 shadow-xs hover:border-slate-400 transition-all cursor-pointer min-w-0"
             >
-              <SlidersHorizontal className="w-4 h-4 sm:w-5 sm:h-5 text-slate-600 dark:text-slate-400 stroke-[2]" />
+              <SlidersHorizontal className="w-4 h-4 sm:w-5 sm:h-5 text-slate-600 dark:text-slate-400 stroke-[2] shrink-0" />
               <span>خيارات إضافية</span>
             </button>
           </div>
@@ -507,32 +464,32 @@ const Step10Export = ({ research, onPrev }) => {
         </div>
       )}
 
-      {/* Clean Navigation Links Bar */}
-      <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
+      {/* Clean Navigation Links Bar — All 3 side-by-side on mobile */}
+      <div className="pt-2 grid grid-cols-3 sm:flex sm:flex-wrap items-center justify-between gap-2 sm:gap-4">
         <button
           type="button"
           onClick={onPrev}
-          className="btn btn-secondary text-xs sm:text-sm px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2 cursor-pointer shadow-2xs"
+          className="btn btn-secondary text-[11px] sm:text-sm px-2 sm:px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs min-w-0"
         >
-          <ArrowRight className="w-4 h-4" />
-          <span>العودة للمعاينة والتعديل</span>
+          <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">المعاينة</span>
         </button>
 
-        <div className="flex items-center gap-3">
+        <div className="contents sm:flex sm:items-center sm:gap-3">
           <Link
             to="/dashboard"
-            className="btn btn-secondary text-xs sm:text-sm px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2 shadow-2xs"
+            className="btn btn-secondary text-[11px] sm:text-sm px-2 sm:px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center gap-1.5 shadow-2xs min-w-0"
           >
-            <LayoutDashboard className="w-4 h-4 text-slate-500" />
-            <span>لوحة بحوثي</span>
+            <LayoutDashboard className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 shrink-0" />
+            <span className="truncate">لوحة بحوثي</span>
           </Link>
 
           <Link
             to="/research/new"
-            className="btn btn-primary text-xs sm:text-sm px-4 py-2.5 rounded-xl flex items-center gap-2 shadow-sm"
+            className="btn btn-primary text-[11px] sm:text-sm px-2 sm:px-4 py-2.5 rounded-xl flex items-center justify-center gap-1.5 shadow-sm min-w-0"
           >
-            <PlusCircle className="w-4 h-4" />
-            <span>بدء بحث جديد</span>
+            <PlusCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="truncate">بحث جديد</span>
           </Link>
         </div>
       </div>
@@ -555,7 +512,7 @@ const Step10Export = ({ research, onPrev }) => {
                     خيارات التصدير والطباعة
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    خيارات إضافية لمعاينة وطباعة ودعم البحث
+                    خيارات إضافية لمعاينة وطباعة البحث
                   </p>
                 </div>
               </div>
@@ -593,30 +550,6 @@ const Step10Export = ({ research, onPrev }) => {
                 <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-teal-600 transform rotate-180" />
               </button>
 
-              {/* Option 2: Support Platform */}
-              <button
-                onClick={() => {
-                  setShowExportOptions(false);
-                  setIsSupportModalOpen(true);
-                }}
-                className="w-full p-4 rounded-2xl border border-amber-200 dark:border-amber-900/50 hover:border-amber-400 bg-gradient-to-r from-amber-50/60 to-orange-50/40 dark:from-amber-950/20 dark:to-orange-950/10 text-right transition-all flex items-center justify-between group cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <Heart className="w-5 h-5 fill-amber-500" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-300 flex items-center gap-1.5">
-                      <span>ادعم المنصة والمطور</span>
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                    </h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      مساهمة رمزية اختيارية عبر EVC Plus • ZAAD • Sahal
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-amber-400 group-hover:text-amber-600 transform rotate-180" />
-              </button>
             </div>
 
             {/* Research Metadata Card in Modal */}
@@ -658,244 +591,17 @@ const Step10Export = ({ research, onPrev }) => {
         </div>
       )}
 
-      {/* SoomarPay Support Modal */}
-      {isSupportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade">
-          <div
-            className="bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-lg w-full p-6 sm:p-8 space-y-5 text-right relative overflow-hidden"
-            dir="rtl"
-          >
-            {/* Close button */}
-            <button
-              onClick={() => {
-                if (!paying) {
-                  setIsSupportModalOpen(false);
-                  setPaymentError(null);
-                }
-              }}
-              className="absolute top-5 left-5 p-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            {paymentSuccess ? (
-              /* Success State */
-              <div className="py-6 text-center space-y-5 animate-scale">
-                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-inner">
-                  <Check className="w-8 h-8 stroke-[3]" />
-                </div>
-                
-                <div className="space-y-1">
-                  <h3 className="text-xl font-black text-slate-900">
-                    تمت معالجة الدعم بنجاح!
-                  </h3>
-                  <p className="text-xs text-slate-600 max-w-sm mx-auto">
-                    نشكرك من القلب على مساهمتك الكريمة لدعم المنصة والمطور.
-                  </p>
-                </div>
-
-                {/* Receipt Box */}
-                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-right space-y-2">
-                  <div className="flex justify-between items-center pb-2 border-b border-slate-200/60">
-                    <span className="text-slate-500 font-bold">المبلغ المدفوع:</span>
-                    <span className="font-mono font-black text-emerald-600 text-sm">
-                      ${Number(paymentSuccess.amount || selectedAmount).toFixed(2)} USD
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center pb-2 border-b border-slate-200/60">
-                    <span className="text-slate-500 font-bold">طريقة الدفع:</span>
-                    <span className="font-bold text-teal-800">{paymentMethod}</span>
-                  </div>
-                  <div className="flex justify-between items-center pb-2 border-b border-slate-200/60">
-                    <span className="text-slate-500 font-bold">رقم الهاتف:</span>
-                    <span className="font-mono text-slate-700" dir="ltr">{customerPhone}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-500 font-bold">رقم العملية (Reference):</span>
-                    <span className="font-mono font-bold text-slate-800">{paymentSuccess.reference || 'PAY-SUCCESS'}</span>
-                  </div>
-                </div>
-
-                {/* Sandbox Note */}
-                <div className="p-2.5 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl text-[11px] font-bold text-center">
-                  ℹ️ وضع الاختبار التجريبي (Sandbox): تم تسجيل ومحاكاة الدعم بنجاح في Soomar Pay بدون خصم رصيد حقيقي.
-                </div>
-
-                {/* Download PDF Button */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSupportModalOpen(false);
-                    setPaymentSuccess(null);
-                    handleDownloadPDF();
-                  }}
-                  className="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-98"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>تحميل ملف الـ PDF الآن</span>
-                </button>
-              </div>
-            ) : (
-              /* Payment Form */
-              <form onSubmit={handleProcessPayment} className="space-y-5">
-                {/* Header */}
-                <div className="space-y-1.5 pl-6">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
-                    <Heart className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                    <span>دعم رمزي للمنصة والمطور</span>
-                  </div>
-                  <h3 className="text-xl font-black text-slate-900 font-cairo">
-                    {supportConfig.title || 'ادعم استمرار وتطوير المنصة'}
-                  </h3>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    {supportConfig.description || 'مساهمتك الرمزية تساعدنا في تغطية تكاليف الخوادم وتطوير أدوات البحث الأكاديمي لخدمة طلاب العلم.'}
-                  </p>
-                </div>
-
-                {/* Amount Selection */}
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-700">
-                    حدد مبلغ الدعم (USD):
-                  </label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {[1, 2, 5, 10].map((amt) => {
-                      const isSelected = !customAmount && selectedAmount === amt;
-                      return (
-                        <button
-                          key={amt}
-                          type="button"
-                          onClick={() => {
-                            setSelectedAmount(amt);
-                            setCustomAmount('');
-                          }}
-                          className={`py-2 px-3 rounded-xl text-sm font-black border transition-all cursor-pointer ${
-                            isSelected
-                              ? 'bg-amber-500 text-white border-amber-500 shadow-sm shadow-amber-500/25'
-                              : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                          }`}
-                        >
-                          ${amt}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {supportConfig.allowCustomAmount && (
-                    <div className="pt-1">
-                      <input
-                        type="number"
-                        step="0.5"
-                        min="0.5"
-                        placeholder="أو اكتب مبلغاً آخر (مثال: 3)"
-                        value={customAmount}
-                        onChange={(e) => setCustomAmount(e.target.value)}
-                        className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* Payment Method Selector */}
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-700">
-                    طريقة الدفع (المحفظة الصومالية):
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {[
-                      { id: 'EVC', name: 'EVC Plus', network: 'Hormuud' },
-                      { id: 'ZAAD', name: 'ZAAD', network: 'Telesom' },
-                      { id: 'SAHAL', name: 'SAHAL', network: 'Golis' },
-                      { id: 'EDAHAB', name: 'eDahab', network: 'Somtel' }
-                    ].map((m) => {
-                      const isSelected = paymentMethod === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => setPaymentMethod(m.id)}
-                          className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
-                            isSelected
-                              ? 'bg-teal-50 border-teal-600 text-teal-900 ring-2 ring-teal-500/30'
-                              : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'
-                          }`}
-                        >
-                          <span className="block font-black text-xs">{m.name}</span>
-                          <span className="block text-[10px] text-slate-400">{m.network}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Phone Number Input */}
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-700">
-                    رقم الهاتف المسجل في {paymentMethod}:
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                      <Smartphone className="w-4 h-4 text-teal-700" />
-                    </div>
-                    <input
-                      type="tel"
-                      required
-                      placeholder="61XXXXXXX أو 63XXXXXXX"
-                      value={customerPhone}
-                      onChange={(e) => setCustomerPhone(e.target.value)}
-                      className="w-full pr-10 pl-16 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600 font-mono text-left"
-                      dir="ltr"
-                    />
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-xs text-slate-400 font-bold">
-                      +252
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-slate-400">
-                    ستصلك رسالة USSD عبر هاتفك لإدخال الرقم السري وتأكيد الدفع فوراً.
-                  </p>
-                </div>
-
-                {paymentError && (
-                  <div className="p-3 bg-red-50 text-red-800 rounded-xl border border-red-200 text-xs font-bold flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                    <span>{paymentError}</span>
-                  </div>
-                )}
-
-                {/* Action Buttons */}
-                <div className="space-y-2 pt-2">
-                  <button
-                    type="submit"
-                    disabled={paying}
-                    className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 text-white font-black text-sm shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-98 disabled:opacity-60"
-                  >
-                    {paying ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>جاري المعالجة عبر Soomar Pay...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Heart className="w-4 h-4 fill-white text-white" />
-                        <span>تأكيد الدعم (${customAmount || selectedAmount}) وتنزيل PDF</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsSupportModalOpen(false);
-                      handleDownloadPDF();
-                    }}
-                    className="w-full py-2.5 text-xs text-slate-500 hover:text-slate-800 font-bold transition-colors cursor-pointer"
-                  >
-                    أو تخطي والتحميل مجاناً 100% بدون أي دفع
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
+      {paymentAccess && (
+        <PdfPaymentModal
+          researchId={research._id}
+          access={paymentAccess}
+          onClose={() => setPaymentAccess(null)}
+          onDownload={() => {
+            paymentChosenRef.current = true;
+            setPaymentAccess(null);
+            handleDownloadPDF();
+          }}
+        />
       )}
     </div>
   );

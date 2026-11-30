@@ -143,32 +143,32 @@ const EditableFieldLabel = ({
   }
 
   return (
-    <div className={`flex items-center justify-between gap-2 mb-1 ${className}`}>
+    <div className={`flex items-center justify-between gap-1 mb-1.5 min-w-0 ${className}`}>
       <label
         onClick={() => setIsEditing(true)}
-        className="form-label mb-0 cursor-pointer flex items-center gap-1.5 group select-none"
+        className="mb-0 cursor-pointer flex items-center gap-1 group select-none min-w-0 text-[11px] sm:text-xs font-bold text-slate-600 flex-nowrap"
         title="انقر لتعديل هذه التسمية"
       >
-        <span className={isCustomized ? 'text-teal-900 font-bold' : ''}>
+        <span className={`truncate ${isCustomized ? 'text-teal-900 font-bold' : ''}`}>
           {label || defaultLabel}
         </span>
-        {required && <span className="text-red-500">*</span>}
+        {required && <span className="text-red-500 shrink-0">*</span>}
         {isCustomized && (
-          <span className="text-xs font-semibold px-2 py-0.5 bg-teal-100 text-teal-800 rounded-full">
+          <span className="hidden sm:inline text-xs font-semibold px-2 py-0.5 bg-teal-100 text-teal-800 rounded-full shrink-0">
             معدّل
           </span>
         )}
       </label>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1 shrink-0">
         <button
           type="button"
           onClick={() => setIsEditing(true)}
-          className="text-xs text-teal-600 hover:text-teal-800 flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-teal-50 font-bold transition-colors cursor-pointer"
+          className="text-xs text-teal-600 hover:text-teal-800 flex items-center gap-1 px-1 sm:px-1.5 py-0.5 rounded hover:bg-teal-50 font-bold transition-colors cursor-pointer"
           title="تعديل تسمية هذا الحقل"
         >
-          <Pencil className="w-3 h-3" />
-          <span>تعديل</span>
+          <Pencil className="w-3 h-3 shrink-0" />
+          <span className="hidden sm:inline">تعديل</span>
         </button>
 
         {isCustomized && (

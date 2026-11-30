@@ -1,22 +1,132 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Check, FileDown, Layers3, Library } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookMarked,
+  Check,
+  Compass,
+  Crown,
+  FileCheck2,
+  Play,
+  Sparkles
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Hero from '../components/home/Hero';
+import SamplePages from '../components/home/SamplePages';
+import InteractiveMobile3DShowcase from '../components/home/InteractiveMobile3DShowcase';
+import landingCopy from '../components/home/landingCopy';
 import HowItWorksModal from '../components/home/HowItWorksModal';
-import Footer from '../components/common/Footer';
+import { useAuth } from '../features/auth/AuthContext';
 import '../styles/landing.css';
-import '../styles/mobile-layout.css';
+
+const journeyIcons = [Crown, Compass, BookMarked, FileCheck2];
 
 const LandingPage = () => {
-  const { i18n } = useTranslation(); const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false); const isArabic = i18n.language === 'ar'; const isSomali = i18n.language === 'so';
-  const text = isArabic ? { kicker: 'لماذا مساعد البحث الأكاديمي؟', title: 'كل ما تحتاجه. في تدفق واحد.', body: 'بدلاً من التنقل بين عشرات الأدوات، ركّز على الفكرة واترك التفاصيل الثقيلة لمساحة عمل مصممة للإنجاز.', features: [['01', 'هيكل واضح', 'حوّل الفصول والمباحث والمطالب إلى خريطة بحث قابلة للتحرير.'], ['02', 'توثيق منظم', 'احتفظ بمراجعك وهوامشك مرتبة مع كل فقرة تكتبها.'], ['03', 'تصدير جاهز', 'احصل على ملف Word أو PDF منسق قبل التسليم مباشرة.']], workflow: 'من الفكرة إلى ملف جاهز', workflowBody: 'ثلاث حركات بسيطة تفصل بينك وبين بحث أكثر ترتيباً.', final: 'بحثك يستحق مساحة أفضل.', finalBody: 'ابدأ اليوم، واكتب بثقة أكبر.' } : isSomali ? { kicker: 'Maxaa ka dhigaya mid gaar ah?', title: 'Wax kasta oo aad u baahan tahay. Hal socod.', body: 'Ka fogow qalab badan; diiradda saar fikradda, madashuna ha qabato faahfaahinta culus.', features: [['01', 'Qaab cad', 'Cutubyada iyo mawduucyada u beddel khariidad la tafatiri karo.'], ['02', 'Tixraac nidaamsan', 'Ilaha iyo footnotes-kaaga ku hay meel habaysan.'], ['03', 'Dhoofin diyaar ah', 'Hel Word ama PDF si qurux badan loo habeeyey.']], workflow: 'Fikradda ilaa fayl diyaar ah', workflowBody: 'Saddex tallaabo oo fudud ayaa kuu dhoweynaya cilmi-baaris habaysan.', final: 'Cilmi-baaristaadu waxay u baahan tahay meel fiican.', finalBody: 'Bilow maanta, si kalsooni leh u qor.' } : { kicker: 'WHY RESEARCH STUDIO', title: 'Everything you need. In one flow.', body: 'Stop stitching together disconnected tools. Keep your thinking clear while the workspace handles the heavy details.', features: [['01', 'Clear structure', 'Turn chapters, sections, and topics into an editable research map.'], ['02', 'Organized citations', 'Keep sources and footnotes connected to the work as it grows.'], ['03', 'Ready-to-submit export', 'Download a polished Word or PDF file when your research is ready.']], workflow: 'From first idea to finished file', workflowBody: 'Three calm moves between a blank page and a research paper you can stand behind.', final: 'Your research deserves a better room.', finalBody: 'Start today and write with more confidence.' };
-  const featureIcons = [Layers3, Library, FileDown];
-  return <div className="ra-lp" dir={isArabic ? 'rtl' : 'ltr'}><Hero onOpenHowItWorks={() => setIsHowItWorksOpen(true)} /><main>
-    <section className="ra-lp-proof-strip"><div><strong>Designed for deep work</strong><span>Less formatting. More thinking.</span></div><div><strong>01</strong><span>Structured writing</span></div><div><strong>02</strong><span>Source control</span></div><div><strong>03</strong><span>Clean export</span></div></section>
-    <section className="ra-lp-section ra-lp-features" id="features"><div className="ra-lp-section-heading"><span className="ra-lp-section-kicker">{text.kicker}</span><h2>{text.title}</h2><p>{text.body}</p></div><div className="ra-lp-feature-grid">{text.features.map(([num, title, body], i) => { const Icon = featureIcons[i]; return <article className="ra-lp-feature-card" key={num}><div className="ra-lp-feature-top"><span>{num}</span><Icon size={22} /></div><h3>{title}</h3><p>{body}</p><span className="ra-lp-card-line" /></article>; })}</div></section>
-    <section className="ra-lp-section ra-lp-workflow" id="workflow"><div className="ra-lp-workflow-art"><div className="ra-lp-paper-card"><div className="ra-lp-paper-top"><span>RESEARCH / 2026</span><span>Draft 04</span></div><div className="ra-lp-paper-title" /><div className="ra-lp-paper-lines"><i /><i /><i /><i /><i /></div><div className="ra-lp-paper-stamp"><Check size={15} /> READY</div></div></div><div className="ra-lp-workflow-copy"><span className="ra-lp-section-kicker">{text.kicker}</span><h2>{text.workflow}</h2><p>{text.workflowBody}</p><ol><li><span>1</span><div><strong>Capture the idea</strong><small>Start with a title, topic, and direction.</small></div></li><li><span>2</span><div><strong>Build the argument</strong><small>Write inside a structure that stays organized.</small></div></li><li><span>3</span><div><strong>Export with confidence</strong><small>Turn your finished work into a polished document.</small></div></li></ol><Link to="/how-it-works" className="ra-lp-text-link">Explore the workflow <ArrowUpRight size={15} /></Link></div></section>
-    <section className="ra-lp-final-cta"><div><span className="ra-lp-section-kicker">{text.kicker}</span><h2>{text.final}</h2><p>{text.finalBody}</p></div><Link to="/register" className="ra-lp-btn-primary">{isArabic ? 'أنشئ حسابك' : isSomali ? 'Samee akoonkaaga' : 'Create your workspace'}<ArrowUpRight size={17} /></Link></section>
-  </main><HowItWorksModal isOpen={isHowItWorksOpen} onClose={() => setIsHowItWorksOpen(false)} /><Footer /></div>;
+  const { i18n } = useTranslation();
+  const { isAuthenticated } = useAuth();
+  const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
+  const isArabic = i18n.language === 'ar';
+  const copy = landingCopy[i18n.language] || landingCopy.en;
+  const Arrow = isArabic ? ArrowLeft : ArrowRight;
+  const startUrl = isAuthenticated ? '/research/new' : '/login?redirect=/research/new';
+
+  return (
+    <div className="ra-lp" dir={isArabic ? 'rtl' : 'ltr'}>
+      <Hero copy={copy} startUrl={startUrl} onOpenHowItWorks={() => setIsHowItWorksOpen(true)} />
+
+      <main>
+        <SamplePages copy={copy} />
+
+        {/* Interactive 3D Smartphone Live Website Showcase + Before/After Comparison */}
+        <InteractiveMobile3DShowcase lang={i18n.language} />
+
+        {/* Upgraded 4-Stage Scholarly Journey Cards */}
+        <section className="ra-lp-section ra-journey-section" id="steps">
+          <div className="ra-lp-container">
+            <div className="ra-lp-heading">
+              <h2>{copy.steps.title}</h2>
+              {copy.steps.subtitle && <p>{copy.steps.subtitle}</p>}
+            </div>
+
+            <ol className="ra-journey-grid">
+              {copy.steps.items.map(([title, body], i) => {
+                const Icon = journeyIcons[i] || Sparkles;
+                return (
+                  <li className="ra-journey-card" key={title}>
+                    <div className="ra-journey-card-head">
+                      <span className="ra-journey-icon">
+                        <Icon size={18} />
+                      </span>
+                      <span className="ra-journey-num">0{i + 1}</span>
+                    </div>
+                    <h3>{title}</h3>
+                    <p>{body}</p>
+                  </li>
+                );
+              })}
+            </ol>
+
+            <div className="ra-journey-footer">
+              <Link to="/how-it-works" className="ra-lp-more-pill">
+                <span>{copy.steps.more}</span>
+                <Arrow size={16} />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* Royal Emerald & Gold Finale CTA */}
+        <section className="ra-lp-section ra-final-section">
+          <div className="ra-lp-container">
+            <div className="ra-lp-final">
+              {copy.cta.eyebrow && (
+                <span className="ra-final-eyebrow">
+                  <Sparkles size={14} />
+                  <span>{copy.cta.eyebrow}</span>
+                </span>
+              )}
+              <h2>{copy.cta.title}</h2>
+              <p>{copy.cta.body}</p>
+
+              <div className="ra-final-cta-pair">
+                <Link
+                  to={isAuthenticated ? startUrl : '/register'}
+                  className="ra-lp-btn ra-lp-btn-inverse"
+                >
+                  <span>{isAuthenticated ? copy.cta.signedInButton : copy.cta.button}</span>
+                  <Arrow size={16} />
+                </Link>
+                {copy.cta.demoButton && (
+                  <button
+                    type="button"
+                    onClick={() => setIsHowItWorksOpen(true)}
+                    className="ra-lp-btn ra-lp-btn-secondary"
+                  >
+                    <Play size={15} />
+                    <span>{copy.cta.demoButton}</span>
+                  </button>
+                )}
+              </div>
+
+              {Array.isArray(copy.cta.perks) && copy.cta.perks.length > 0 && (
+                <ul className="ra-final-perks">
+                  {copy.cta.perks.map((perk) => (
+                    <li key={perk}>
+                      <Check size={14} />
+                      <span>{perk}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <HowItWorksModal isOpen={isHowItWorksOpen} onClose={() => setIsHowItWorksOpen(false)} />
+    </div>
+  );
 };
+
 export default LandingPage;

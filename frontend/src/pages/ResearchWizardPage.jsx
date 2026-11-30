@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
-import Stepper, { STEPS } from '../components/common/Stepper';
+import Stepper from '../components/common/Stepper';
 import '../styles/research-studio.css';
 import '../styles/mobile-layout.css';
 import Step1Cover from '../features/research/steps/Step1Cover';
@@ -528,17 +528,6 @@ const ResearchWizardPage = () => {
 
       {/* Step Container View — Progressive Rendering */}
       <div className="studio-content max-w-6xl mx-auto px-2.5 sm:px-6 w-full">
-        <header className="studio-heading no-print" dir="rtl">
-          <div className="studio-heading-copy">
-            <span className="studio-eyebrow">مساحة الباحث / رحلة الإنجاز</span>
-            <h1>{STEPS.find((step) => step.number === currentStep)?.title}</h1>
-            <p>من الفكرة الأولى إلى بحث جاهز للتسليم</p>
-          </div>
-          <div className="studio-chapter" aria-label={`المرحلة ${currentStep} من ${STEPS.length}`}>
-            <strong>{String(currentStep).padStart(2, '0')}</strong>
-            <span> / {String(STEPS.length).padStart(2, '0')}</span>
-          </div>
-        </header>
         {loading && !research ? (
           <div className="py-20 text-center flex flex-col items-center justify-center gap-3">
             <Loader2 className="w-8 h-8 animate-spin text-teal-700" />

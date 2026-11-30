@@ -59,6 +59,15 @@ async function initDatabase() {
       await pool.query("ALTER TABLE users MODIFY COLUMN role ENUM('user', 'admin', 'super_admin', 'editor') NOT NULL DEFAULT 'user'");
     } catch (_) {}
 
+    // 2.2 Add payment settings columns to existing installations
+    for (const column of ['support_settings', 'pdf_payment']) {
+      try {
+        await pool.query(`ALTER TABLE site_settings ADD COLUMN ${column} LONGTEXT`);
+      } catch (err) {
+        if (err.code !== 'ER_DUP_FIELDNAME') console.warn(`[MySQL] Could not add ${column}: ${err.message}`);
+      }
+    }
+
     console.log(`[MySQL] Successfully initialized and verified connection to ${database}`);
     return pool;
   } catch (err) {

@@ -58,18 +58,8 @@ export const ResearchActivitySplineChart = ({
   const { isDark } = useAdminTheme();
   const [activeRange, setActiveRange] = useState('7d');
 
-  // Sample fallback data if database is fresh
-  const samplePoints = [
-    { label: 'Mon', labelAr: 'الإثنين', value: 12 },
-    { label: 'Tue', labelAr: 'الثلاثاء', value: 24 },
-    { label: 'Wed', labelAr: 'الأربعاء', value: 18 },
-    { label: 'Thu', labelAr: 'الخميس', value: 38 },
-    { label: 'Fri', labelAr: 'الجمعة', value: 45 },
-    { label: 'Sat', labelAr: 'السبت', value: 30 },
-    { label: 'Sun', labelAr: 'الأحد', value: 52 }
-  ];
-
-  const chartData = points && points.length >= 2 ? points : samplePoints;
+  // Only real data is charted; an empty database shows an empty chart.
+  const chartData = points || [];
 
   const formattedData = chartData.map((pt) => ({
     ...pt,

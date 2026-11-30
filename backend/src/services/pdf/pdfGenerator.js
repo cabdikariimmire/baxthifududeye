@@ -14,6 +14,7 @@ const {
 const { getFontConfig } = require('../../config/researchFonts');
 const { toArabicIndicDigits } = require('../document/arabic');
 const { formatHijriYearDisplay } = require('../../utils/academicYear');
+const { getEmbeddedAmiriFontCSS, resolveBrowserExecutable } = require('./localFontEmbedder');
 
 /**
  * Server-Side A4 RTL PDF Generator
@@ -437,15 +438,21 @@ class PDFGenerator {
       `;
     }).join('\n');
 
+    const embeddedFontCss = !isDirectPrint ? getEmbeddedAmiriFontCSS() : '';
+    const fontHeadLinks = embeddedFontCss
+      ? ''
+      : `<link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400;1,700&family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">`;
+
     return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
   <title>${title}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400;1,700&family=Cairo:wght@400;500;600;700;800&family=Scheherazade+New:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+  ${fontHeadLinks}
   <style>
+    ${embeddedFontCss}
     @page {
       size: A4 portrait;
       margin: 0;
@@ -768,9 +775,10 @@ class PDFGenerator {
 
   // ─── Shared Browser Instance Lifecycle Management ─────────────────────────
   static sharedBrowser = null;
+  static browserLaunchPromise = null;
   static browserIdleTimer = null;
   static activePdfJobs = new Map(); // researchId -> Promise<Buffer>
-  static BROWSER_IDLE_TIMEOUT_MS = 60000; // 60 seconds idle timeout to release RAM
+  static BROWSER_IDLE_TIMEOUT_MS = 300000; // 5 minutes warm pool for instant exports
 
   static async getSharedBrowser() {
     // Reset idle shutdown timer
@@ -783,13 +791,16 @@ class PDFGenerator {
       return this.sharedBrowser;
     }
 
-    // Launch optimized singleton browser
+    if (this.browserLaunchPromise) {
+      return this.browserLaunchPromise;
+    }
+
+    const isLinux = process.platform === 'linux';
     const launchArgs = [
       '--no-sandbox',
       '--disable-setuid-sandbox',
       '--disable-dev-shm-usage',
       '--disable-gpu',
-      '--disable-software-rasterizer',
       '--disable-extensions',
       '--disable-background-networking',
       '--disable-default-apps',
@@ -800,21 +811,37 @@ class PDFGenerator {
       '--no-first-run',
       '--safebrowsing-disable-auto-update',
       '--font-render-hinting=none',
-      '--single-process',
-      '--no-zygote'
+      ...(isLinux ? ['--single-process', '--no-zygote'] : [])
     ];
 
-    this.sharedBrowser = await puppeteer.launch({
-      headless: 'new',
-      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || process.env.CHROME_BIN || undefined,
-      args: launchArgs
-    });
+    const executablePath = resolveBrowserExecutable(puppeteer);
 
-    this.sharedBrowser.on('disconnected', () => {
-      this.sharedBrowser = null;
-    });
+    this.browserLaunchPromise = puppeteer
+      .launch({
+        headless: 'new',
+        executablePath,
+        args: launchArgs
+      })
+      .then((browser) => {
+        this.sharedBrowser = browser;
+        this.browserLaunchPromise = null;
+        browser.on('disconnected', () => {
+          this.sharedBrowser = null;
+        });
+        return browser;
+      })
+      .catch((err) => {
+        this.browserLaunchPromise = null;
+        throw err;
+      });
 
-    return this.sharedBrowser;
+    return this.browserLaunchPromise;
+  }
+
+  static warmUpBrowser() {
+    this.getSharedBrowser()
+      .then(() => this.scheduleBrowserIdleShutdown())
+      .catch(() => {});
   }
 
   static scheduleBrowserIdleShutdown() {
@@ -827,6 +854,9 @@ class PDFGenerator {
         this.sharedBrowser = null;
       }
     }, this.BROWSER_IDLE_TIMEOUT_MS);
+    if (typeof this.browserIdleTimer?.unref === 'function') {
+      this.browserIdleTimer.unref();
+    }
   }
 
   /**
@@ -856,7 +886,7 @@ class PDFGenerator {
 
     // 3. Initiate Generation Promise
     const generationPromise = (async () => {
-      const documentModel = DocumentBuilder.buildDocument(research, options);
+      const documentModel = options.documentModel || DocumentBuilder.buildDocument(research, options);
       const html = this.buildDocumentHTML(documentModel, { isDirectPrint: false });
 
       let browser = null;
@@ -869,13 +899,12 @@ class PDFGenerator {
         // Optimized viewport & CSS emulation
         await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 1 });
 
-        // Load DOM fast without waiting for slow third-party CDNs
+        // Load DOM fast with in-memory local fonts (zero external network wait)
         await page.setContent(html, { waitUntil: 'domcontentloaded', timeout: 7000 });
 
-        // Wait for fonts to finish rendering so the PDF has identical typography
         await Promise.race([
-          page.evaluateHandle('document.fonts.ready').catch(() => null),
-          new Promise((resolve) => setTimeout(resolve, 800))
+          page.evaluate(() => (document.fonts ? document.fonts.ready : Promise.resolve())).catch(() => null),
+          new Promise((resolve) => setTimeout(resolve, 250))
         ]);
 
         const pdfResult = await page.pdf({

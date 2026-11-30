@@ -258,33 +258,6 @@ const AdminSidebar = ({
             ))}
           </nav>
 
-          {/* AI Engine Status Widget Anchored at Bottom */}
-          {!isCollapsed && (
-            <div className="p-3 shrink-0">
-              <div className="p-3.5 rounded-2xl bg-gradient-to-br from-slate-900 to-[#0F1E36] border border-teal-500/20 text-xs shadow-inner">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-500" />
-                    </span>
-                    <span className="font-extrabold text-white text-[11px]">
-                      {t('AI Engine Active', 'محرك الذكاء متصل')}
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-teal-300 font-bold bg-teal-500/20 px-2 py-0.5 rounded-full">
-                    99.8%
-                  </span>
-                </div>
-                <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden mb-1.5">
-                  <div className="bg-gradient-to-r from-teal-500 to-amber-400 h-1.5 rounded-full w-[72%]" />
-                </div>
-                <p className="text-[10px] text-slate-400 leading-tight">
-                  {t('NVIDIA Llama 3.1 70B • Fast response', 'نموذج نيفيديا لاما 3.1 • استجابة فورية')}
-                </p>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* 3. Footer: Desktop Collapse Toggle */}

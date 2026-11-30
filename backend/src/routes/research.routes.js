@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const researchController = require('../controllers/researchController');
 const { authenticate } = require('../middleware/auth');
+const { requirePdfPayment } = require('../controllers/pdfPaymentController');
 const { validate } = require('../middleware/validator');
 const {
   createResearchSchema,
@@ -146,6 +147,7 @@ router.post(
 // ─── Preview & PDF ─────────────────────────────────────────────────────────────
 router.get('/:id/preview', rateLimitNormal, researchController.getPreview);
 router.get('/:id/pdf/status', rateLimitNormal, researchController.getPDFStatus);
+router.post('/:id/pdf/prepare', rateLimitNormal, researchController.preparePDF);
 
 // ─── PDF Generation ────────────────────────────────────────────────────────────
 // rateLimitPDF: 5 per 15 min per user
@@ -154,11 +156,12 @@ router.get('/:id/pdf/status', rateLimitNormal, researchController.getPDFStatus);
 router.post(
   '/:id/pdf',
   rateLimitPDF,
+  requirePdfPayment,
   concurrencyGuard('pdf'),
   researchController.exportPDF
 );
 
-router.get('/:id/pdf/html', rateLimitNormal, researchController.getPrintableHTML);
-router.get('/:id/printable', rateLimitNormal, researchController.getPrintableHTML);
+router.get('/:id/pdf/html', rateLimitNormal, requirePdfPayment, researchController.getPrintableHTML);
+router.get('/:id/printable', rateLimitNormal, requirePdfPayment, researchController.getPrintableHTML);
 
 module.exports = router;

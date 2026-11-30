@@ -63,6 +63,7 @@ router.patch('/borders/:id/toggle', adminController.toggleBorder);
 
 // 9. Payments & Donations Management
 router.get('/payments', paymentController.adminListPayments);
+router.patch('/payments/:id', requireFullAdmin, require('../controllers/pdfPaymentController').reviewPdfPayment);
 
 router.get('/templates', adminController.listTemplates);
 router.patch('/templates/:id/activate', adminController.activateTemplate);

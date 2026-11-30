@@ -1,31 +1,36 @@
 import React, { useState, useEffect } from 'react';
 import { Download, Smartphone, X, Share, PlusSquare } from 'lucide-react';
 import {
-  canPWAInstall,
   promptPWAInstall,
-  isPWAStandalone,
+  isPWAInstalled,
   isIOSBrowser,
-  subscribeToPWAInstall
+  subscribeToPWAInstall,
+  subscribeToPWAInstalled
 } from '../../utils/pwaManager';
 
 const PWAInstallButton = ({ className = '', mobile = false, isDark = false }) => {
   const [canInstall, setCanInstall] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(true);
+  const [isInstalled, setIsInstalled] = useState(() => isPWAInstalled());
   const [showIOSModal, setShowIOSModal] = useState(false);
   const isIOS = isIOSBrowser();
 
   useEffect(() => {
-    setIsStandalone(isPWAStandalone());
+    const unsubInstalled = subscribeToPWAInstalled((installed) => {
+      setIsInstalled(installed);
+    });
 
-    const unsubscribe = subscribeToPWAInstall((available) => {
+    const unsubPrompt = subscribeToPWAInstall((available) => {
       setCanInstall(available || isIOS);
     });
 
-    return unsubscribe;
+    return () => {
+      unsubInstalled();
+      unsubPrompt();
+    };
   }, [isIOS]);
 
-  // If already installed as an app, hide the install button
-  if (isStandalone) {
+  // If already installed as an app, hide the install button permanently
+  if (isInstalled) {
     return null;
   }
 

@@ -276,15 +276,15 @@ const Step2Introduction = ({
       {/* ═══════ EDITOR / FORM CONTROLS (TOP) ═══════ */}
       <div className="max-w-4xl mx-auto w-full space-y-6">
         <div className="studio-panel bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-            <div>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-cairo flex items-center gap-2">
+          <div className="flex flex-row items-center justify-between gap-2 border-b border-slate-100 pb-3 flex-wrap">
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-xl font-bold text-slate-900 font-cairo flex items-center gap-1.5 sm:gap-2">
                 <BookOpen className="w-5 h-5 text-teal-700 shrink-0" />
                 <span>٢. المقدمة وخطة البحث</span>
               </h2>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 font-cairo self-start sm:self-auto">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 font-cairo shrink-0">
               <span>الكلمات: <b className="text-teal-800">{wordCount}</b></span>
               <span>|</span>
               <span>الحروف: <b className="text-teal-800">{charCount}</b></span>
@@ -356,27 +356,27 @@ const Step2Introduction = ({
               </div>
             )}
 
-            <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+            <div className="step-nav-row pt-4 border-t border-slate-200 grid grid-cols-2 sm:flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={async () => {
                   await saveIntroductionNow();
                   onPrev?.();
                 }}
-                className="btn btn-secondary text-sm font-semibold"
+                className="btn btn-secondary text-xs sm:text-sm font-semibold px-3 sm:px-5"
               >
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
                 <span>السابق (الغلاف)</span>
               </button>
 
               <button
                 type="submit"
                 disabled={analyzing}
-                className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-sm sm:text-base font-bold shadow-md shadow-teal-700/20 flex items-center gap-1.5 sm:gap-2"
+                className="btn btn-primary px-3 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base font-bold shadow-md shadow-teal-700/20 flex items-center justify-center gap-1.5 sm:gap-2"
               >
-                <Sparkles className="w-4 sm:w-5 h-4 sm:h-5 text-amber-300" />
+                <Sparkles className="w-4 sm:w-5 h-4 sm:h-5 text-amber-300 shrink-0" />
                 <span>{analyzing ? 'جاري التحليل...' : 'تحليل المقدمة والهيكلية'}</span>
-                <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5" />
+                <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5 shrink-0" />
               </button>
             </div>
           </form>

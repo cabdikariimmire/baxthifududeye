@@ -1232,6 +1232,19 @@ const Step4TopicContent = ({
     startPageNumber: safeMabhathIndex + 3
   });
 
+  if (!mabhathGroups.some((group) => group.matlabs?.length)) {
+    return (
+      <div className="studio-panel max-w-2xl mx-auto p-8 text-center space-y-4 font-cairo" dir="rtl">
+        <BookOpen className="w-10 h-10 mx-auto text-teal-800" />
+        <h3 className="text-lg font-extrabold">لا توجد مطالب بعد</h3>
+        <p className="text-sm text-slate-500">أضف المباحث والمطالب في خطوة «هيكلية البحث» أولاً، ثم اكتب محتواها هنا.</p>
+        <button type="button" onClick={onPrev} className="px-6 py-3 rounded-full bg-teal-800 text-white text-sm font-bold cursor-pointer">
+          العودة إلى هيكلية البحث
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="topic-mobile-layout w-full max-w-4xl mx-auto space-y-6">
       {/* ══════════════════════════════════════════════════════════════
@@ -1561,23 +1574,23 @@ const Step4TopicContent = ({
       {/* ══════════════════════════════════════════════════════════════
           3. BOTTOM NAVIGATION ACTIONS (MATCHING REFERENCE IMAGE)
           ══════════════════════════════════════════════════════════════ */}
-      <div className="flex items-center justify-between px-2 pt-2">
+      <div className="step-nav-row grid grid-cols-2 sm:flex items-center justify-between gap-2 px-1 sm:px-2 pt-2">
         <button
           type="button"
           onClick={handlePrevSectionClick}
-          className="btn btn-secondary text-xs sm:text-sm py-2.5 px-5 flex items-center gap-2 cursor-pointer"
+          className="btn btn-secondary text-xs sm:text-sm py-2.5 px-3 sm:px-5 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
         >
-          <ArrowRight className="w-4 h-4" />
+          <ArrowRight className="w-4 h-4 shrink-0" />
           <span>القسم السابق</span>
         </button>
 
         <button
           type="button"
           onClick={handleNextSectionClick}
-          className="btn btn-primary px-6 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-sm flex items-center gap-2 shadow-xs hover:shadow-sm cursor-pointer"
+          className="btn btn-primary px-3 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 shadow-xs hover:shadow-sm cursor-pointer"
         >
           <span>{nextButtonLabel}</span>
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 shrink-0" />
         </button>
       </div>
 

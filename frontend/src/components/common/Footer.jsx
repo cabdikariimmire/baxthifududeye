@@ -39,7 +39,7 @@ const Footer = () => {
           </div>
 
           {/* Trust & Legal Navigation Links (High SEO & Trust Rank Crawlability) */}
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm font-medium text-slate-300">
+          <div className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:flex sm:flex-wrap items-center justify-center gap-x-4 sm:gap-x-6 gap-y-2.5 text-xs sm:text-sm font-medium text-slate-300 w-full md:w-auto text-center">
             <Link to="/about" className="hover:text-emerald-400 transition-colors">
               من نحن
             </Link>

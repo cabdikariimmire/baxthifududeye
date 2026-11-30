@@ -73,4 +73,12 @@ const config = {
   }
 };
 
+// Ensure @clerk/express clerkMiddleware and clerkClient always see resolved keys in process.env
+if (config.clerkPublishableKey && !process.env.CLERK_PUBLISHABLE_KEY) {
+  process.env.CLERK_PUBLISHABLE_KEY = config.clerkPublishableKey;
+}
+if (config.clerkSecretKey && !process.env.CLERK_SECRET_KEY) {
+  process.env.CLERK_SECRET_KEY = config.clerkSecretKey;
+}
+
 module.exports = config;

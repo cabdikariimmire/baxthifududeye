@@ -57,6 +57,8 @@ const siteSettingsSchema = new mongoose.Schema(
       maintenanceLastUpdatedByName: { type: String, default: '' },
       maintenanceLastUpdatedAt: { type: Date, default: null }
     },
+    supportSettings: { type: mongoose.Schema.Types.Mixed },
+    pdfPayment: { type: mongoose.Schema.Types.Mixed },
     tutorialVideos: {
       type: mongoose.Schema.Types.Mixed,
       default: () => ({ enabled: true, items: [] })

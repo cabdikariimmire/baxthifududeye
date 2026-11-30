@@ -45,7 +45,9 @@ import PWAFloatingBanner from './components/common/PWAFloatingBanner';
 import api from './services/api';
 import { useAuth } from './features/auth/AuthContext';
 
-const CLERK_PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || '';
+const CLERK_PUBLISHABLE_KEY =
+  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ||
+  'pk_test_YWxlcnQtbW9sbHVzay0xODI2LmNsZXJrLmFjY291bnRzLmRldiQ';
 
 const arabicLocalization = {
   ...arSA,

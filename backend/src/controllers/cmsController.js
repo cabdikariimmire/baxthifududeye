@@ -1,3 +1,4 @@
+const { normalizeConfig } = require('../services/payment/pdfAccess');
 const CMSContent = require('../models/CMSContent');
 const SiteSettings = require('../models/SiteSettings');
 const Media = require('../models/Media');
@@ -364,6 +365,15 @@ const updateAdminSettings = async (req, res, next) => {
     const updates = req.body;
     let settings = await SiteSettings.findOne();
     if (!settings) settings = new SiteSettings();
+
+    // Wallet numbers decide where money goes, so editors may not change them.
+    if (updates.pdfPayment) {
+      if (!['admin', 'super_admin'].includes(req.user.role)) {
+        return res.status(403).json({ success: false, message: 'تعديل إعدادات الدفع متاح للمدير فقط' });
+      }
+      const { tiers, ...pdfPayment } = normalizeConfig(updates.pdfPayment);
+      settings.pdfPayment = pdfPayment;
+    }
 
     if (updates.websiteName) settings.websiteName = updates.websiteName.trim();
     if (updates.websiteSubtitle) settings.websiteSubtitle = updates.websiteSubtitle.trim();

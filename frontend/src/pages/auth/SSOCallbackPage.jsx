@@ -1,9 +1,12 @@
 import React from 'react';
-import { AuthenticateWithRedirectCallback } from '@clerk/react';
+import { useNavigate } from 'react-router-dom';
+import { HandleSSOCallback } from '@clerk/react';
 import { GraduationCap, Loader2, ShieldCheck } from 'lucide-react';
 import '../../styles/auth.css';
 
 const SSOCallbackPage = () => {
+  const navigate = useNavigate();
+
   return (
     <div className="bax-auth" dir="rtl">
       <div className="bax-auth-canvas">
@@ -34,14 +37,21 @@ const SSOCallbackPage = () => {
               <ShieldCheck className="w-4 h-4" />
               <span>اتصال موثق وآمن</span>
             </div>
-          </div>
 
-          <AuthenticateWithRedirectCallback
-            signInUrl="/login"
-            signUpUrl="/register"
-            signInFallbackRedirectUrl="/dashboard"
-            signUpFallbackRedirectUrl="/dashboard"
-          />
+            <HandleSSOCallback
+              navigateToApp={({ session, decorateUrl }) => {
+                const target = session?.currentTask ? '/dashboard' : '/dashboard';
+                const destination = decorateUrl ? decorateUrl(target) : target;
+                if (destination.startsWith('http')) {
+                  window.location.href = destination;
+                  return;
+                }
+                navigate(destination, { replace: true });
+              }}
+              navigateToSignIn={() => navigate('/login', { replace: true })}
+              navigateToSignUp={() => navigate('/register', { replace: true })}
+            />
+          </div>
         </main>
       </div>
     </div>

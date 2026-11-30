@@ -16,13 +16,15 @@ import {
   Search,
   ChevronLeft,
   Flame,
-  FileCheck
+  FileCheck,
+  ShieldCheck
 } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../features/auth/AuthContext';
 
 const DashboardPage = () => {
-  const { user } = useAuth();
+  const { user, isAdmin, isSuperAdmin } = useAuth();
+  const canAccessAdmin = isAdmin || isSuperAdmin || user?.role === 'editor';
   const navigate = useNavigate();
   const [researches, setResearches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -120,13 +122,24 @@ const DashboardPage = () => {
               </p>
             </div>
 
-            <Link
-              to="/research/new"
-              className="inline-flex items-center gap-2 px-6 py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-900/40 hover:shadow-emerald-700/50 hover:-translate-y-0.5 transition-all self-start md:self-auto shrink-0"
-            >
-              <PlusCircle className="w-5 h-5" />
-              <span>بدء بحث أكاديمي جديد</span>
-            </Link>
+            <div className="flex flex-wrap items-center gap-3 self-start md:self-auto shrink-0">
+              {canAccessAdmin && (
+                <Link
+                  to="/admin"
+                  className="inline-flex items-center gap-2 px-5 py-4 rounded-2xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-200 font-extrabold text-sm sm:text-base transition-all"
+                >
+                  <ShieldCheck className="w-5 h-5 text-amber-300" />
+                  <span>لوحة الإدارة</span>
+                </Link>
+              )}
+              <Link
+                to="/research/new"
+                className="inline-flex items-center gap-2 px-6 py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-900/40 hover:shadow-emerald-700/50 hover:-translate-y-0.5 transition-all"
+              >
+                <PlusCircle className="w-5 h-5" />
+                <span>بدء بحث أكاديمي جديد</span>
+              </Link>
+            </div>
           </div>
 
           {/* 3 Quick Metric Pills */}

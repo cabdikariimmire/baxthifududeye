@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { useSignIn } from '@clerk/react';
+import { useSignIn, useClerk } from '@clerk/react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -9,6 +9,8 @@ import {
   Check,
   Mail,
   Lock,
+  KeyRound,
+  RefreshCw,
   AlertCircle,
   Loader2,
   ArrowLeft,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { useCMSContent } from '../../hooks/useCMSContent';
+import { formatClerkError } from '../../utils/clerkErrorTranslator';
 import '../../styles/auth.css';
 
 const GoogleLogo = () => (
@@ -48,6 +51,7 @@ const LoginPage = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { isAuthenticated } = useAuth();
+  const clerk = useClerk();
   const { signIn, errors: clerkErrors, fetchStatus } = useSignIn();
   const { content: navContent, tField } = useCMSContent('navigation');
 
@@ -65,9 +69,11 @@ const LoginPage = () => {
   const [password, setPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [step, setStep] = useState('credentials'); // 'credentials' | 'otp'
+  const [otpMode, setOtpMode] = useState('email_code'); // 'email_code' | 'mfa'
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [codeSending, setCodeSending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -84,38 +90,39 @@ const LoginPage = () => {
     document.documentElement.lang = nextLang;
   };
 
-  const extractClerkError = (err) => {
-    if (!err) return '';
-    return (
-      err.longMessage ||
-      err.message ||
-      err.errors?.[0]?.longMessage ||
-      err.errors?.[0]?.message ||
-      ''
-    );
+  const navigateAfterAuth = ({ session, decorateUrl }) => {
+    if (session?.currentTask) {
+      navigate('/dashboard', { replace: true });
+      return;
+    }
+    const url = decorateUrl ? decorateUrl(redirectTo) : redirectTo;
+    if (url.startsWith('http')) {
+      window.location.href = url;
+    } else {
+      navigate(url, { replace: true });
+    }
   };
 
   const finalizeSession = async () => {
-    await signIn.finalize({
-      navigate: ({ session, decorateUrl }) => {
-        if (session?.currentTask) {
-          navigate('/dashboard', { replace: true });
-          return;
-        }
-        const url = decorateUrl(redirectTo);
-        if (url.startsWith('http')) {
-          window.location.href = url;
-        } else {
-          navigate(url, { replace: true });
-        }
-      }
+    if (signIn?.existingSession?.sessionId && clerk?.setActive) {
+      await clerk.setActive({
+        session: signIn.existingSession.sessionId,
+        navigate: navigateAfterAuth
+      });
+      return;
+    }
+    const { error } = await signIn.finalize({
+      navigate: navigateAfterAuth
     });
+    if (error) {
+      setErrorMsg(formatClerkError(error, isRtl));
+    }
   };
 
   const handleGoogleLogin = async () => {
     setErrorMsg('');
     if (!signIn) {
-      setErrorMsg('جاري تهيئة بوابة الدخول، يرجى المحاولة بعد لحظة.');
+      setErrorMsg(isRtl ? 'جاري تهيئة بوابة الدخول، يرجى المحاولة بعد لحظة.' : 'Initializing sign-in, please try again in a moment.');
       return;
     }
 
@@ -128,12 +135,47 @@ const LoginPage = () => {
       });
 
       if (error) {
-        setErrorMsg(extractClerkError(error) || 'تعذر الاتصال بحساب Google.');
+        setErrorMsg(formatClerkError(error, isRtl));
         setGoogleLoading(false);
       }
     } catch (err) {
-      setErrorMsg(extractClerkError(err) || 'تعذر تسجيل الدخول عبر Google.');
+      setErrorMsg(formatClerkError(err, isRtl));
       setGoogleLoading(false);
+    }
+  };
+
+  // Direct passwordless Email OTP sign-in (works even for Google accounts or forgotten passwords)
+  const handleSendEmailCodeLogin = async () => {
+    setErrorMsg('');
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setErrorMsg(isRtl ? 'يرجى إدخال البريد الإلكتروني أولاً لإرسال رمز الدخول.' : 'Please enter your email address first.');
+      return;
+    }
+    if (!signIn) {
+      setErrorMsg(isRtl ? 'خدمة المصادقة قيد التحميل، يرجى الانتظار لحظة.' : 'Auth service is loading, please wait.');
+      return;
+    }
+
+    setCodeSending(true);
+    try {
+      await signIn.reset();
+      const { error } = await signIn.emailCode.sendCode({ emailAddress: cleanEmail });
+      if (error) {
+        if (signIn.existingSession?.sessionId) {
+          await finalizeSession();
+          return;
+        }
+        setErrorMsg(formatClerkError(error, isRtl));
+        return;
+      }
+      setOtpMode('email_code');
+      setOtpCode('');
+      setStep('otp');
+    } catch (err) {
+      setErrorMsg(formatClerkError(err, isRtl));
+    } finally {
+      setCodeSending(false);
     }
   };
 
@@ -141,25 +183,32 @@ const LoginPage = () => {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!email.trim() || !password) {
-      setErrorMsg('يرجى إدخال البريد الإلكتروني وكلمة المرور.');
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password) {
+      setErrorMsg(isRtl ? 'يرجى إدخال البريد الإلكتروني وكلمة المرور.' : 'Please enter your email and password.');
       return;
     }
 
     if (!signIn) {
-      setErrorMsg('خدمة المصادقة قيد التحميل، يرجى الانتظار لحظة.');
+      setErrorMsg(isRtl ? 'خدمة المصادقة قيد التحميل، يرجى الانتظار لحظة.' : 'Auth service is loading, please wait.');
       return;
     }
 
     setSubmitting(true);
     try {
+      await signIn.reset();
       const { error } = await signIn.password({
-        emailAddress: email.trim(),
+        identifier: cleanEmail,
         password
       });
 
+      if (signIn.existingSession?.sessionId) {
+        await finalizeSession();
+        return;
+      }
+
       if (error) {
-        setErrorMsg(extractClerkError(error) || 'بيانات الدخول غير صحيحة.');
+        setErrorMsg(formatClerkError(error, isRtl));
         return;
       }
 
@@ -169,14 +218,32 @@ const LoginPage = () => {
       }
 
       if (signIn.status === 'needs_second_factor' || signIn.status === 'needs_client_trust') {
-        await signIn.mfa.sendEmailCode();
+        const { error: mfaErr } = await signIn.mfa.sendEmailCode();
+        if (mfaErr) {
+          setErrorMsg(formatClerkError(mfaErr, isRtl));
+          return;
+        }
+        setOtpMode('mfa');
+        setOtpCode('');
         setStep('otp');
         return;
       }
 
-      setErrorMsg('يرجى إكمال التحقق الأمني للمتابعة.');
+      if (signIn.status === 'needs_first_factor') {
+        const { error: codeErr } = await signIn.emailCode.sendCode({ emailAddress: cleanEmail });
+        if (codeErr) {
+          setErrorMsg(formatClerkError(codeErr, isRtl));
+          return;
+        }
+        setOtpMode('email_code');
+        setOtpCode('');
+        setStep('otp');
+        return;
+      }
+
+      setErrorMsg(isRtl ? 'يرجى إكمال التحقق الأمني للمتابعة.' : 'Please complete security verification to continue.');
     } catch (err) {
-      setErrorMsg(extractClerkError(err) || 'حدث خطأ أثناء تسجيل الدخول.');
+      setErrorMsg(formatClerkError(err, isRtl));
     } finally {
       setSubmitting(false);
     }
@@ -185,36 +252,72 @@ const LoginPage = () => {
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!otpCode.trim()) {
-      setErrorMsg('يرجى إدخال رمز التحقق المرسل إلى بريدك.');
+    const cleanCode = otpCode.trim();
+    if (!cleanCode) {
+      setErrorMsg(isRtl ? 'يرجى إدخال رمز التحقق المرسل إلى بريدك.' : 'Please enter the verification code sent to your email.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const { error } = await signIn.mfa.verifyEmailCode({ code: otpCode.trim() });
+      const verifyFn =
+        otpMode === 'mfa'
+          ? signIn.mfa.verifyEmailCode({ code: cleanCode })
+          : signIn.emailCode.verifyCode({ code: cleanCode });
+
+      const { error } = await verifyFn;
       if (error) {
-        setErrorMsg(extractClerkError(error) || 'رمز التحقق غير صحيح.');
+        setErrorMsg(formatClerkError(error, isRtl));
         return;
       }
+
       if (signIn.status === 'complete') {
         await finalizeSession();
+        return;
+      }
+
+      if (signIn.status === 'needs_second_factor' || signIn.status === 'needs_client_trust') {
+        const { error: mfaErr } = await signIn.mfa.sendEmailCode();
+        if (!mfaErr) {
+          setOtpMode('mfa');
+          setOtpCode('');
+        } else {
+          setErrorMsg(formatClerkError(mfaErr, isRtl));
+        }
       }
     } catch (err) {
-      setErrorMsg(extractClerkError(err) || 'تعذر التحقق من الرمز.');
+      setErrorMsg(formatClerkError(err, isRtl));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const isBusy = submitting || fetchStatus === 'fetching';
-  const activeError =
-    errorMsg ||
-    clerkErrors?.fields?.identifier?.message ||
-    clerkErrors?.fields?.password?.message ||
-    clerkErrors?.fields?.code?.message ||
-    clerkErrors?.global?.[0]?.message ||
-    '';
+  const handleResendCode = async () => {
+    setErrorMsg('');
+    setCodeSending(true);
+    try {
+      const { error } =
+        otpMode === 'mfa'
+          ? await signIn.mfa.sendEmailCode()
+          : await signIn.emailCode.sendCode({ emailAddress: email.trim() });
+      if (error) {
+        setErrorMsg(formatClerkError(error, isRtl));
+      }
+    } catch (err) {
+      setErrorMsg(formatClerkError(err, isRtl));
+    } finally {
+      setCodeSending(false);
+    }
+  };
+
+  const isBusy = submitting || codeSending || fetchStatus === 'fetching';
+  const rawHookError =
+    clerkErrors?.fields?.identifier ||
+    clerkErrors?.fields?.password ||
+    clerkErrors?.fields?.code ||
+    clerkErrors?.global?.[0] ||
+    null;
+  const activeError = errorMsg || (rawHookError ? formatClerkError(rawHookError, isRtl) : '');
 
   return (
     <div className="bax-auth" dir={isRtl ? 'rtl' : 'ltr'}>
@@ -334,7 +437,10 @@ const LoginPage = () => {
                           autoComplete="email"
                           required
                           value={email}
-                          onChange={(e) => setEmail(e.target.value)}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (errorMsg) setErrorMsg('');
+                          }}
                           placeholder="researcher@university.edu"
                           className="bax-input"
                         />
@@ -355,7 +461,10 @@ const LoginPage = () => {
                           autoComplete="current-password"
                           required
                           value={password}
-                          onChange={(e) => setPassword(e.target.value)}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            if (errorMsg) setErrorMsg('');
+                          }}
                           placeholder="••••••••••••"
                           className="bax-input"
                         />
@@ -388,7 +497,7 @@ const LoginPage = () => {
                     </div>
 
                     <button type="submit" disabled={isBusy} className="bax-submit-btn">
-                      {isBusy ? (
+                      {submitting ? (
                         <Loader2 className="w-5 h-5 animate-spin" />
                       ) : (
                         <>
@@ -396,6 +505,24 @@ const LoginPage = () => {
                           <ArrowIcon className="w-4 h-4" />
                         </>
                       )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleSendEmailCodeLogin}
+                      disabled={isBusy}
+                      className="bax-back-btn flex items-center justify-center gap-2"
+                    >
+                      {codeSending ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <KeyRound className="w-4 h-4" />
+                      )}
+                      <span>
+                        {isRtl
+                          ? 'الدخول برمز تحقق عبر البريد (بدون كلمة مرور)'
+                          : 'Sign in with Email Code (Passwordless)'}
+                      </span>
                     </button>
                   </form>
                 </motion.div>
@@ -417,34 +544,50 @@ const LoginPage = () => {
                       id="login-otp"
                       type="text"
                       inputMode="numeric"
+                      autoComplete="one-time-code"
                       maxLength={6}
                       value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
+                      onChange={(e) => {
+                        setOtpCode(e.target.value.replace(/\D/g, ''));
+                        if (errorMsg) setErrorMsg('');
+                      }}
                       placeholder="123456"
                       className="bax-input bax-input-otp"
                     />
                   </div>
 
                   <button type="submit" disabled={isBusy} className="bax-submit-btn">
-                    {isBusy ? (
+                    {submitting ? (
                       <Loader2 className="w-5 h-5 animate-spin" />
                     ) : (
                       <span>{isRtl ? 'تأكيد والدخول' : 'Verify & Sign In'}</span>
                     )}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      signIn?.reset();
-                      setStep('credentials');
-                      setOtpCode('');
-                      setErrorMsg('');
-                    }}
-                    className="bax-back-btn"
-                  >
-                    {isRtl ? 'العودة لتغيير البريد' : 'Back to email'}
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleResendCode}
+                      disabled={isBusy}
+                      className="bax-back-btn flex items-center justify-center gap-1.5"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${codeSending ? 'animate-spin' : ''}`} />
+                      <span>{isRtl ? 'إعادة إرسال الرمز' : 'Resend code'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        signIn?.reset();
+                        setStep('credentials');
+                        setOtpCode('');
+                        setErrorMsg('');
+                      }}
+                      className="bax-back-btn"
+                    >
+                      {isRtl ? 'تغيير البريد' : 'Change email'}
+                    </button>
+                  </div>
                 </motion.form>
               )}
             </AnimatePresence>

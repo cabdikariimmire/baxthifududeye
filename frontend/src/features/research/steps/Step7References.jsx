@@ -313,25 +313,25 @@ const Step7References = ({
               </h2>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="grid grid-cols-2 min-[420px]:grid-cols-3 sm:flex items-center gap-2 w-full sm:w-auto">
               {onOpenShamela && (
                 <button
                   type="button"
                   onClick={onOpenShamela}
-                  className="btn btn-secondary text-xs border border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 flex items-center gap-1.5 font-cairo shadow-xs transition-all cursor-pointer"
+                  className="btn btn-secondary text-xs px-2 sm:px-3 border border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 flex items-center justify-center gap-1 font-cairo shadow-xs transition-all cursor-pointer min-w-0"
                   title="البحث في المكتبة الشاملة واستيراد توثيق المصادر والمراجع"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>جلب وتعبئة من الشاملة 📚</span>
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <span>من الشاملة 📚</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={handleAddReference}
-                className="btn btn-secondary text-xs"
+                className="btn btn-secondary text-xs px-2 sm:px-3 flex items-center justify-center gap-1 min-w-0"
               >
-                <Plus className="w-3.5 h-3.5 text-teal-700" />
+                <Plus className="w-3.5 h-3.5 text-teal-700 shrink-0" />
                 <span>إضافة مرجع</span>
               </button>
 
@@ -339,11 +339,11 @@ const Step7References = ({
                 type="button"
                 onClick={handleAutoGenerateReferences}
                 disabled={generating}
-                className="btn btn-secondary text-xs text-teal-800"
+                className="btn btn-secondary text-xs px-2 sm:px-3 text-teal-800 col-span-2 min-[420px]:col-span-1 flex items-center justify-center gap-1 min-w-0"
                 title="إعادة استخراج وترتيب المراجع من الهوامش"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${generating ? 'animate-spin' : ''}`} />
-                <span>{generating ? 'جاري الاستخراج...' : 'إعادة الاستخراج من الهوامش'}</span>
+                <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${generating ? 'animate-spin' : ''}`} />
+                <span>{generating ? 'جاري الاستخراج...' : 'استخراج الهوامش'}</span>
               </button>
             </div>
           </div>
@@ -406,22 +406,22 @@ const Step7References = ({
             )}
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+          <div className="step-nav-row pt-4 border-t border-slate-200 grid grid-cols-2 sm:flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={onPrev}
-              className="btn btn-secondary"
+              className="btn btn-secondary text-xs sm:text-sm px-3 sm:px-5"
             >
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
               <span>السابق (الخاتمة)</span>
             </button>
 
             <button
               type="submit"
-              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5 cursor-pointer"
+              className="btn btn-primary px-3 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <span>حفظ ومتابعة للفهرس</span>
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </form>

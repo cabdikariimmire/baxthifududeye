@@ -21,6 +21,15 @@ const startServer = async () => {
       console.log(`=================================================`);
     });
 
+    server.on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.error(`[Server] Port ${config.port} is already in use. Stop the other running server or change PORT in .env.`);
+      } else {
+        console.error('[Server] HTTP server error:', err.message);
+      }
+      process.exit(1);
+    });
+
     // 2. Connect to Database and seed initial settings
     try {
       await connectDB();

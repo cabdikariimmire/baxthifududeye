@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { useSignUp } from '@clerk/react';
+import { useSignUp, useClerk } from '@clerk/react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -9,6 +9,7 @@ import {
   User,
   Mail,
   Lock,
+  RefreshCw,
   AlertCircle,
   Loader2,
   ArrowLeft,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { useCMSContent } from '../../hooks/useCMSContent';
+import { formatClerkError } from '../../utils/clerkErrorTranslator';
 import '../../styles/auth.css';
 
 const GoogleLogo = () => (
@@ -48,6 +50,7 @@ const RegisterPage = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { isAuthenticated } = useAuth();
+  const clerk = useClerk();
   const { signUp, errors: clerkErrors, fetchStatus } = useSignUp();
   const { content: navContent, tField } = useCMSContent('navigation');
 
@@ -68,6 +71,7 @@ const RegisterPage = () => {
   const [step, setStep] = useState('details'); // 'details' | 'verify'
   const [showPassword, setShowPassword] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -84,38 +88,39 @@ const RegisterPage = () => {
     document.documentElement.lang = nextLang;
   };
 
-  const extractClerkError = (err) => {
-    if (!err) return '';
-    return (
-      err.longMessage ||
-      err.message ||
-      err.errors?.[0]?.longMessage ||
-      err.errors?.[0]?.message ||
-      ''
-    );
+  const navigateAfterAuth = ({ session, decorateUrl }) => {
+    if (session?.currentTask) {
+      navigate('/dashboard', { replace: true });
+      return;
+    }
+    const url = decorateUrl ? decorateUrl(redirectTo) : redirectTo;
+    if (url.startsWith('http')) {
+      window.location.href = url;
+    } else {
+      navigate(url, { replace: true });
+    }
   };
 
   const finalizeSession = async () => {
-    await signUp.finalize({
-      navigate: ({ session, decorateUrl }) => {
-        if (session?.currentTask) {
-          navigate('/dashboard', { replace: true });
-          return;
-        }
-        const url = decorateUrl(redirectTo);
-        if (url.startsWith('http')) {
-          window.location.href = url;
-        } else {
-          navigate(url, { replace: true });
-        }
-      }
+    if (signUp?.existingSession?.sessionId && clerk?.setActive) {
+      await clerk.setActive({
+        session: signUp.existingSession.sessionId,
+        navigate: navigateAfterAuth
+      });
+      return;
+    }
+    const { error } = await signUp.finalize({
+      navigate: navigateAfterAuth
     });
+    if (error) {
+      setErrorMsg(formatClerkError(error, isRtl));
+    }
   };
 
   const handleGoogleSignUp = async () => {
     setErrorMsg('');
     if (!signUp) {
-      setErrorMsg('جاري تهيئة التسجيل، يرجى المحاولة بعد لحظة.');
+      setErrorMsg(isRtl ? 'جاري تهيئة التسجيل، يرجى المحاولة بعد لحظة.' : 'Initializing sign-up, please try again in a moment.');
       return;
     }
 
@@ -128,11 +133,11 @@ const RegisterPage = () => {
       });
 
       if (error) {
-        setErrorMsg(extractClerkError(error) || 'تعذر التسجيل عبر Google.');
+        setErrorMsg(formatClerkError(error, isRtl));
         setGoogleLoading(false);
       }
     } catch (err) {
-      setErrorMsg(extractClerkError(err) || 'تعذر الاتصال بحساب Google.');
+      setErrorMsg(formatClerkError(err, isRtl));
       setGoogleLoading(false);
     }
   };
@@ -141,26 +146,49 @@ const RegisterPage = () => {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!name.trim() || !email.trim() || !password) {
-      setErrorMsg('يرجى إدخال الاسم والبريد الإلكتروني وكلمة المرور.');
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+
+    if (!cleanName || !cleanEmail || !password) {
+      setErrorMsg(isRtl ? 'يرجى إدخال الاسم والبريد الإلكتروني وكلمة المرور.' : 'Please enter your full name, email, and password.');
       return;
     }
 
     if (!signUp) {
-      setErrorMsg('خدمة التسجيل قيد التحميل، يرجى الانتظار لحظة.');
+      setErrorMsg(isRtl ? 'خدمة التسجيل قيد التحميل، يرجى الانتظار لحظة.' : 'Sign-up service is loading, please wait.');
       return;
     }
 
+    const nameParts = cleanName.split(/\s+/);
+    const firstName = nameParts[0] || cleanName;
+    const lastName = nameParts.slice(1).join(' ') || undefined;
+
     setSubmitting(true);
     try {
+      await signUp.reset();
       const { error } = await signUp.password({
-        emailAddress: email.trim(),
+        emailAddress: cleanEmail,
         password,
-        firstName: name.trim()
+        firstName,
+        ...(lastName ? { lastName } : {})
       });
 
+      if (signUp.existingSession?.sessionId) {
+        await finalizeSession();
+        return;
+      }
+
       if (error) {
-        setErrorMsg(extractClerkError(error) || 'تعذر إنشاء الحساب، تأكد من البيانات.');
+        setErrorMsg(formatClerkError(error, isRtl));
+        return;
+      }
+
+      if (signUp.isTransferable) {
+        setErrorMsg(
+          isRtl
+            ? 'هذا البريد الإلكتروني مسجل بالفعل. يرجى الانتقال إلى تسجيل الدخول.'
+            : 'This email is already registered. Please sign in instead.'
+        );
         return;
       }
 
@@ -172,16 +200,17 @@ const RegisterPage = () => {
       if (signUp.status === 'missing_requirements') {
         const { error: sendErr } = await signUp.verifications.sendEmailCode();
         if (sendErr) {
-          setErrorMsg(extractClerkError(sendErr) || 'تعذر إرسال رمز التحقق.');
+          setErrorMsg(formatClerkError(sendErr, isRtl));
           return;
         }
+        setOtpCode('');
         setStep('verify');
         return;
       }
 
-      setErrorMsg('يرجى إكمال التحقق للمتابعة.');
+      setErrorMsg(isRtl ? 'يرجى إكمال التحقق للمتابعة.' : 'Please complete verification to continue.');
     } catch (err) {
-      setErrorMsg(extractClerkError(err) || 'حدث خطأ أثناء إنشاء الحساب.');
+      setErrorMsg(formatClerkError(err, isRtl));
     } finally {
       setSubmitting(false);
     }
@@ -190,16 +219,17 @@ const RegisterPage = () => {
   const handleVerifyEmail = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!otpCode.trim()) {
-      setErrorMsg('يرجى إدخال رمز التفعيل المرسل إلى بريدك.');
+    const cleanCode = otpCode.trim();
+    if (!cleanCode) {
+      setErrorMsg(isRtl ? 'يرجى إدخال رمز التفعيل المرسل إلى بريدك.' : 'Please enter the activation code sent to your email.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const { error } = await signUp.verifications.verifyEmailCode({ code: otpCode.trim() });
+      const { error } = await signUp.verifications.verifyEmailCode({ code: cleanCode });
       if (error) {
-        setErrorMsg(extractClerkError(error) || 'رمز التفعيل غير صحيح.');
+        setErrorMsg(formatClerkError(error, isRtl));
         return;
       }
 
@@ -207,21 +237,37 @@ const RegisterPage = () => {
         await finalizeSession();
       }
     } catch (err) {
-      setErrorMsg(extractClerkError(err) || 'تعذر تفعيل البريد الإلكتروني.');
+      setErrorMsg(formatClerkError(err, isRtl));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const isBusy = submitting || fetchStatus === 'fetching';
-  const activeError =
-    errorMsg ||
-    clerkErrors?.fields?.firstName?.message ||
-    clerkErrors?.fields?.emailAddress?.message ||
-    clerkErrors?.fields?.password?.message ||
-    clerkErrors?.fields?.code?.message ||
-    clerkErrors?.global?.[0]?.message ||
-    '';
+  const handleResendCode = async () => {
+    setErrorMsg('');
+    setResending(true);
+    try {
+      const { error } = await signUp.verifications.sendEmailCode();
+      if (error) {
+        setErrorMsg(formatClerkError(error, isRtl));
+      }
+    } catch (err) {
+      setErrorMsg(formatClerkError(err, isRtl));
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const isBusy = submitting || resending || fetchStatus === 'fetching';
+  const rawHookError =
+    clerkErrors?.fields?.firstName ||
+    clerkErrors?.fields?.lastName ||
+    clerkErrors?.fields?.emailAddress ||
+    clerkErrors?.fields?.password ||
+    clerkErrors?.fields?.code ||
+    clerkErrors?.global?.[0] ||
+    null;
+  const activeError = errorMsg || (rawHookError ? formatClerkError(rawHookError, isRtl) : '');
 
   return (
     <div className="bax-auth" dir={isRtl ? 'rtl' : 'ltr'}>
@@ -341,7 +387,10 @@ const RegisterPage = () => {
                           autoComplete="name"
                           required
                           value={name}
-                          onChange={(e) => setName(e.target.value)}
+                          onChange={(e) => {
+                            setName(e.target.value);
+                            if (errorMsg) setErrorMsg('');
+                          }}
                           placeholder={isRtl ? 'يوسف أحمد' : 'Yusuf Ahmad'}
                           className="bax-input"
                         />
@@ -362,7 +411,10 @@ const RegisterPage = () => {
                           autoComplete="email"
                           required
                           value={email}
-                          onChange={(e) => setEmail(e.target.value)}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (errorMsg) setErrorMsg('');
+                          }}
                           placeholder="researcher@university.edu"
                           className="bax-input"
                         />
@@ -383,8 +435,11 @@ const RegisterPage = () => {
                           autoComplete="new-password"
                           required
                           value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder={isRtl ? '٨ أحرف على الأقل' : 'At least 8 characters'}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            if (errorMsg) setErrorMsg('');
+                          }}
+                          placeholder={isRtl ? '١٥ حرفاً على الأقل' : 'At least 15 characters'}
                           className="bax-input"
                         />
                         <button
@@ -399,7 +454,7 @@ const RegisterPage = () => {
                     </div>
 
                     <button type="submit" disabled={isBusy} className="bax-submit-btn">
-                      {isBusy ? (
+                      {submitting ? (
                         <Loader2 className="w-5 h-5 animate-spin" />
                       ) : (
                         <>
@@ -428,34 +483,50 @@ const RegisterPage = () => {
                       id="reg-otp"
                       type="text"
                       inputMode="numeric"
+                      autoComplete="one-time-code"
                       maxLength={6}
                       value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
+                      onChange={(e) => {
+                        setOtpCode(e.target.value.replace(/\D/g, ''));
+                        if (errorMsg) setErrorMsg('');
+                      }}
                       placeholder="123456"
                       className="bax-input bax-input-otp"
                     />
                   </div>
 
                   <button type="submit" disabled={isBusy} className="bax-submit-btn">
-                    {isBusy ? (
+                    {submitting ? (
                       <Loader2 className="w-5 h-5 animate-spin" />
                     ) : (
                       <span>{isRtl ? 'تفعيل الحساب والدخول' : 'Verify & Continue'}</span>
                     )}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      signUp?.reset();
-                      setStep('details');
-                      setOtpCode('');
-                      setErrorMsg('');
-                    }}
-                    className="bax-back-btn"
-                  >
-                    {isRtl ? 'العودة لتعديل البيانات' : 'Back to details'}
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleResendCode}
+                      disabled={isBusy}
+                      className="bax-back-btn flex items-center justify-center gap-1.5"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`} />
+                      <span>{isRtl ? 'إعادة إرسال الرمز' : 'Resend code'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        signUp?.reset();
+                        setStep('details');
+                        setOtpCode('');
+                        setErrorMsg('');
+                      }}
+                      className="bax-back-btn"
+                    >
+                      {isRtl ? 'تعديل البيانات' : 'Edit details'}
+                    </button>
+                  </div>
                 </motion.form>
               )}
             </AnimatePresence>

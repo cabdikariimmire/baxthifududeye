@@ -147,6 +147,7 @@ app.use(cookieParser(config.cookieSecret));
 
 // Logging & Parsing
 if (config.nodeEnv !== 'test') {
+  morgan.token('url', (req) => (req.originalUrl || req.url).replace(/([?&]secret=)[^&]*/i, '$1***'));
   app.use(morgan('dev'));
 }
 app.use(express.json({
@@ -160,8 +161,14 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // =============================================================================
 // FIX 3: Clerk Authentication Middleware (server-side only, secret key never exposed)
 // Executed early so user identity is available to downstream rate-limiters.
+// Guarded so local dev without CLERK_SECRET_KEY does not fail public/JWT routes.
 // =============================================================================
-app.use(clerkMiddleware());
+if (config.clerkSecretKey && !config.clerkSecretKey.includes('your_clerk_secret_key_here')) {
+  app.use(clerkMiddleware({
+    publishableKey: config.clerkPublishableKey,
+    secretKey: config.clerkSecretKey
+  }));
+}
 
 // Global baseline API rate limiter (generous 5,000 req/15min for authenticated users; exempts autosaves)
 app.use('/api', rateLimitNormal);

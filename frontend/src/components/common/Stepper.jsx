@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Check, ChevronLeft, Sparkles } from 'lucide-react';
 
 export const STEPS = [
@@ -15,9 +15,22 @@ export const STEPS = [
 
 const Stepper = ({ currentStep, onStepClick, maxUnlockedStep = 10 }) => {
   const progressPercent = Math.min(100, Math.round(((currentStep - 1) / (STEPS.length - 1)) * 100));
+  const rootRef = useRef(null);
+
+  // Keep the current step in view when the row is wider than the screen (phones).
+  useEffect(() => {
+    const active = rootRef.current?.querySelector('[aria-current="step"]');
+    if (!active) return;
+    const row = active.parentElement;
+    const a = active.getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    // Scroll only the row, never the page.
+    row.scrollLeft += (a.left + a.width / 2) - (r.left + r.width / 2);
+  }, [currentStep]);
 
   return (
     <div
+      ref={rootRef}
       id="research-workflow-stepper"
       className="no-print bg-white/95 dark:bg-[#070D1A]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 shadow-xs sticky top-[75px] sm:top-[77px] z-40 w-full transition-all"
       style={{ top: 'var(--navbar-height, 75px)' }}

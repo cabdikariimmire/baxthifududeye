@@ -282,9 +282,9 @@ const HowItWorksModal = ({ isOpen, onClose }) => {
               </div>
             ) : (
               <div
-                className={`grid gap-4 sm:gap-6 ${
+                className={`grid gap-2.5 sm:gap-6 ${
                   totalAvailableVideos === 2
-                    ? 'grid-cols-1 md:grid-cols-2'
+                    ? 'grid-cols-2'
                     : 'grid-cols-1'
                 }`}
               >
@@ -292,7 +292,7 @@ const HowItWorksModal = ({ isOpen, onClose }) => {
                 {hasVideo1 && (
                   <div
                     onClick={() => setSelectedTutorial('video1')}
-                    className="group flex flex-col justify-between rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-teal-300 transition-all duration-200 overflow-hidden cursor-pointer p-4 sm:p-5 space-y-4"
+                    className="group flex flex-col justify-between rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-teal-300 transition-all duration-200 overflow-hidden cursor-pointer p-2.5 sm:p-5 space-y-2.5 sm:space-y-4 min-w-0"
                   >
                     {/* Visual Player Banner */}
                     <div className="relative w-full aspect-video bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center border border-slate-200/80">
@@ -350,7 +350,7 @@ const HowItWorksModal = ({ isOpen, onClose }) => {
                 {hasVideo2 && (
                   <div
                     onClick={() => setSelectedTutorial('video2')}
-                    className="group flex flex-col justify-between rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-teal-300 transition-all duration-200 overflow-hidden cursor-pointer p-4 sm:p-5 space-y-4"
+                    className="group flex flex-col justify-between rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-teal-300 transition-all duration-200 overflow-hidden cursor-pointer p-2.5 sm:p-5 space-y-2.5 sm:space-y-4 min-w-0"
                   >
                     {/* Visual Player Banner */}
                     <div className="relative w-full aspect-video bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center border border-slate-200/80">

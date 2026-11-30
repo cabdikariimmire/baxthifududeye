@@ -378,60 +378,114 @@ const Step1Cover = ({ research, onSave, onNext }) => {
       {/* ═══════ EDITOR / FORM CONTROLS (TOP) ═══════ */}
       <div className="cover-controls space-y-6 max-w-4xl mx-auto w-full">
         
-        {/* CARD 1: Academic Document Formatting & Settings (Border Art & Font Selection) */}
-        <div className="cover-section bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 space-y-6">
-          <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-              <Palette className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-extrabold text-slate-900 text-lg">
-                تنسيقات الوثيقة الأكاديمية (الإطار ونوع الخط)
-              </h3>
-              <p className="text-xs text-slate-500 font-medium">حدد نوع الخط والإطار المعتمد لصفحات بحثك</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <label htmlFor="borderId-select" className="text-xs font-bold text-slate-700 flex items-center gap-2">
-                <Palette className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>اختيار إطار الصفحة الأكاديمي</span>
-              </label>
-
-              <select
-                id="borderId-select"
-                name="borderId"
-                value={formData.borderId || 'none'}
-                onChange={(e) => handleBorderSelect(e.target.value)}
-                className="w-full py-3 px-4 rounded-2xl bg-slate-50/80 border border-slate-200 text-slate-800 font-amiri font-bold text-base focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15 cursor-pointer outline-none transition-all"
-              >
-                {BORDERS_LIST.map((b) => (
-                  <option key={b.borderId} value={b.borderId}>
-                    {b.nameAr}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <FontSelector
-                value={formData.fontFamily || 'default'}
-                onChange={handleFontSelect}
-              />
-            </div>
-          </div>
-        </div>
-
         {/* Cover Data Form */}
         <form onSubmit={handleSubmit} className="space-y-6">
           
-          {/* CARD 2: Institutional & University Info */}
+          {/* CARD 1: Academic Document Formatting & Settings (Border Art & Font Selection) — FIRST */}
+          <div className="cover-section bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 space-y-6">
+            <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
+                <span>1</span>
+              </div>
+              <div>
+                <h3 className="font-extrabold text-slate-900 text-lg">
+                  مظهر الغلاف
+                </h3>
+                <p className="text-xs text-slate-500 font-medium">الإطار ونوع الخط ولون شريط العنوان</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6">
+              <div className="space-y-2 min-w-0">
+                <label htmlFor="borderId-select" className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <Palette className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="truncate">إطار الصفحة الأكاديمي</span>
+                </label>
+
+                <select
+                  id="borderId-select"
+                  name="borderId"
+                  value={formData.borderId || 'none'}
+                  onChange={(e) => handleBorderSelect(e.target.value)}
+                  className="w-full py-3 px-3 sm:px-4 rounded-2xl bg-slate-50/80 border border-slate-200 text-slate-800 font-amiri font-bold text-sm sm:text-base focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15 cursor-pointer outline-none transition-all"
+                >
+                  {BORDERS_LIST.map((b) => (
+                    <option key={b.borderId} value={b.borderId}>
+                      {b.nameAr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="min-w-0">
+                <FontSelector
+                  value={formData.fontFamily || 'default'}
+                  onChange={handleFontSelect}
+                />
+              </div>
+
+              <div className="space-y-2 col-span-2 md:col-span-1 min-w-0">
+                <label className="text-xs font-bold text-slate-700 block mr-1">لون شريط العنوان</label>
+                <div className="flex items-center gap-2 flex-nowrap">
+                  <div className="w-12 h-12 rounded-2xl border border-slate-200 p-1 bg-white shrink-0 flex items-center justify-center shadow-xs">
+                    <input
+                      type="color"
+                      name="badgeColor"
+                      value={formData.badgeColor}
+                      onChange={handleChange}
+                      className="w-full h-full rounded-xl cursor-pointer border-0 p-0 bg-transparent"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    name="badgeColor"
+                    value={formData.badgeColor}
+                    onChange={handleChange}
+                    className="w-full py-3 px-3 uppercase font-mono text-xs font-bold bg-slate-50 border border-slate-200 rounded-2xl focus:bg-white focus:border-emerald-600 outline-none text-center"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* CARD 2: Research Title & Academic Ribbon */}
+          <div className="cover-section bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 space-y-5">
+            <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
+              <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
+                <span>2</span>
+              </div>
+              <div>
+                <h3 className="font-extrabold text-slate-900 text-lg">
+                  عنوان البحث
+                </h3>
+                <p className="text-xs text-slate-500 font-medium">العنوان كما سيظهر على صفحة الغلاف</p>
+              </div>
+            </div>
+
+            <div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 block mr-1">
+                  عنوان البحث الأكاديمي (الخط القياسي: 20pt)
+                </label>
+                <input
+                  type="text"
+                  name="title"
+                  value={formData.title}
+                  onChange={handleChange}
+                  className="w-full py-3.5 px-4 font-amiri font-bold text-lg bg-slate-50/80 border-2 border-slate-200 focus:border-emerald-600 focus:bg-white text-slate-900 rounded-2xl focus:ring-2 focus:ring-emerald-500/15 outline-none transition-all placeholder:text-slate-400"
+                  placeholder="اكتب عنوان البحث الأكاديمي هنا..."
+                  required
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* CARD 3: Institutional & University Info */}
           <div className="cover-section bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 space-y-6">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 flex-wrap gap-2">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
-                  <Building2 className="w-5 h-5" />
+                  <span>3</span>
                 </div>
                 <div>
                   <h3 className="font-extrabold text-slate-900 text-lg">
@@ -446,8 +500,8 @@ const Step1Cover = ({ research, onSave, onNext }) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-3 sm:gap-5">
+              <div className="space-y-1.5 min-w-0">
                 <label className="text-xs font-bold text-slate-600 block mr-1">الدولة</label>
                 <input
                   type="text"
@@ -525,8 +579,8 @@ const Step1Cover = ({ research, onSave, onNext }) => {
                 )}
               </div>
 
-              <div className="flex items-center gap-4 flex-wrap sm:flex-nowrap">
-                <div className="w-20 h-20 bg-white border border-slate-200 rounded-2xl p-2 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+              <div className="flex items-center gap-3 sm:gap-4 flex-nowrap">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 bg-white border border-slate-200 rounded-2xl p-2 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
                   <img
                     src={resolveLogoUrl(formData.logoUrl)}
                     alt="شعار الجامعة"
@@ -563,65 +617,11 @@ const Step1Cover = ({ research, onSave, onNext }) => {
             </div>
           </div>
 
-          {/* CARD 3: Research Title & Academic Ribbon */}
-          <div className="cover-section bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 space-y-5">
-            <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
-              <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
-                <BookOpen className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-slate-900 text-lg">
-                  عنوان البحث وشريط التمييز
-                </h3>
-                <p className="text-xs text-slate-500 font-medium">عنوان البحث الرئيسي ولون شريط التوثيق</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-5">
-              <div className="sm:col-span-8 space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 block mr-1">
-                  عنوان البحث الأكاديمي (الخط القياسي: 20pt)
-                </label>
-                <input
-                  type="text"
-                  name="title"
-                  value={formData.title}
-                  onChange={handleChange}
-                  className="w-full py-3.5 px-4 font-amiri font-bold text-lg bg-slate-50/80 border-2 border-slate-200 focus:border-emerald-600 focus:bg-white text-slate-900 rounded-2xl focus:ring-2 focus:ring-emerald-500/15 outline-none transition-all placeholder:text-slate-400"
-                  placeholder="اكتب عنوان البحث الأكاديمي هنا..."
-                  required
-                />
-              </div>
-
-              <div className="sm:col-span-4 space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 block mr-1">لون شريط العنوان</label>
-                <div className="flex items-center gap-2">
-                  <div className="w-12 h-12 rounded-2xl border border-slate-200 p-1 bg-white shrink-0 flex items-center justify-center shadow-xs">
-                    <input
-                      type="color"
-                      name="badgeColor"
-                      value={formData.badgeColor}
-                      onChange={handleChange}
-                      className="w-full h-full rounded-xl cursor-pointer border-0 p-0 bg-transparent"
-                    />
-                  </div>
-                  <input
-                    type="text"
-                    name="badgeColor"
-                    value={formData.badgeColor}
-                    onChange={handleChange}
-                    className="w-full py-3 px-3 uppercase font-mono text-xs font-bold bg-slate-50 border border-slate-200 rounded-2xl focus:bg-white focus:border-emerald-600 outline-none text-center"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
           {/* CARD 4: Authorship and Academic Metadata */}
           <div className="cover-section bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 space-y-6">
             <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
               <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center font-bold">
-                <UserCheck className="w-5 h-5" />
+                <span>4</span>
               </div>
               <div>
                 <h3 className="font-extrabold text-slate-900 text-lg">
@@ -631,8 +631,8 @@ const Step1Cover = ({ research, onSave, onNext }) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-3 sm:gap-5">
+              <div className="space-y-1.5 min-w-0">
                 <EditableFieldLabel
                   label={formData.studentLabel}
                   defaultLabel="إعداد الطالب / الباحث"
@@ -737,7 +737,7 @@ const Step1Cover = ({ research, onSave, onNext }) => {
 
       {/* ═══════ A4 DOCUMENT PREVIEW (BOTTOM) ═══════ */}
       <div className="w-full space-y-3">
-        <div className="max-w-4xl mx-auto flex items-center justify-between px-3 py-2 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-xl shadow-2xs gap-2 flex-wrap sm:flex-nowrap">
+        <div className="max-w-4xl mx-auto flex items-center justify-between px-3 py-2 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-xl shadow-2xs gap-2 flex-nowrap">
           <div className="flex items-center gap-2">
             <span className="font-bold text-xs sm:text-sm text-slate-800 font-cairo flex items-center gap-1.5">
               <Move className="w-4 h-4 text-teal-700 shrink-0" />

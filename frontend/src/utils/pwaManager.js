@@ -1,90 +1,144 @@
 /**
  * Client-Side PWA Lifecycle Manager
- * Handles Service Worker registration, updates, installation prompt, and offline status.
+ * Handles Service Worker registration, updates, installation prompt,
+ * persistent installed detection, and recurring reminder state.
  */
+
+const INSTALLED_STORAGE_KEY = 'baxthi_pwa_installed_v1';
 
 let deferredPrompt = null;
 let updateWaitingWorker = null;
+let installedFlag = false;
+
 const updateListeners = new Set();
 const installListeners = new Set();
+const installedStateListeners = new Set();
+
+function readPersistedInstalled() {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (isPWAStandalone()) {
+      localStorage.setItem(INSTALLED_STORAGE_KEY, '1');
+      return true;
+    }
+    return localStorage.getItem(INSTALLED_STORAGE_KEY) === '1';
+  } catch (_) {
+    return isPWAStandalone();
+  }
+}
+
+export function isPWAInstalled() {
+  if (installedFlag) return true;
+  installedFlag = readPersistedInstalled();
+  return installedFlag;
+}
+
+export function markPWAInstalled() {
+  installedFlag = true;
+  deferredPrompt = null;
+  try {
+    localStorage.setItem(INSTALLED_STORAGE_KEY, '1');
+  } catch (_) {}
+  notifyInstallListeners(false);
+  notifyInstalledStateListeners(true);
+}
 
 /**
- * Register Service Worker
+ * Register Service Worker & Install Lifecycle Listeners
  */
 export function registerServiceWorker() {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+  if (typeof window === 'undefined') {
     return;
   }
 
-  // Register when page loads
-  window.addEventListener('load', async () => {
-    try {
-      const registration = await navigator.serviceWorker.register('/sw.js', {
-        scope: '/'
+  installedFlag = readPersistedInstalled();
+
+  // Check Chromium getInstalledRelatedApps API when available
+  if ('getInstalledRelatedApps' in navigator && typeof navigator.getInstalledRelatedApps === 'function') {
+    navigator.getInstalledRelatedApps()
+      .then((apps) => {
+        if (Array.isArray(apps) && apps.length > 0) {
+          markPWAInstalled();
+        }
+      })
+      .catch(() => {});
+  }
+
+  // Watch standalone display-mode media query changes live
+  try {
+    const mq = window.matchMedia('(display-mode: standalone)');
+    if (mq?.addEventListener) {
+      mq.addEventListener('change', (e) => {
+        if (e.matches) markPWAInstalled();
       });
+    }
+  } catch (_) {}
 
-      console.log('[PWA] Service Worker registered with scope:', registration.scope);
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', async () => {
+      try {
+        const registration = await navigator.serviceWorker.register('/sw.js', {
+          scope: '/'
+        });
 
-      // Check if there is an existing waiting worker (ready to activate)
-      if (registration.waiting) {
-        updateWaitingWorker = registration.waiting;
-        notifyUpdateListeners();
-      }
+        if (registration.waiting) {
+          updateWaitingWorker = registration.waiting;
+          notifyUpdateListeners();
+        }
 
-      // Detect newly installed service workers
-      registration.addEventListener('updatefound', () => {
-        const installingWorker = registration.installing;
-        if (!installingWorker) return;
+        registration.addEventListener('updatefound', () => {
+          const installingWorker = registration.installing;
+          if (!installingWorker) return;
 
-        installingWorker.addEventListener('statechange', () => {
-          if (installingWorker.state === 'installed') {
-            if (navigator.serviceWorker.controller) {
-              // A new update is installed and waiting
+          installingWorker.addEventListener('statechange', () => {
+            if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
               updateWaitingWorker = installingWorker;
               notifyUpdateListeners();
-            } else {
-              console.log('[PWA] App is ready for offline usage.');
             }
+          });
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            registration.update().catch(() => {});
           }
         });
-      });
 
-      // Periodically check for updates (every 60 minutes) or when tab becomes visible
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
+        setInterval(() => {
           registration.update().catch(() => {});
-        }
-      });
+        }, 60 * 60 * 1000);
+      } catch (err) {
+        console.warn('[PWA] Service Worker registration failed:', err);
+      }
+    });
 
-      setInterval(() => {
-        registration.update().catch(() => {});
-      }, 60 * 60 * 1000);
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
+    });
+  }
 
-    } catch (err) {
-      console.warn('[PWA] Service Worker registration failed:', err);
-    }
-  });
-
-  // Reload window when new service worker takes control after skipWaiting
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!refreshing) {
-      refreshing = true;
-      window.location.reload();
-    }
-  });
-
-  // Capture 'beforeinstallprompt' event
+  // Capture 'beforeinstallprompt' event (fires in Chromium when PWA is NOT installed)
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
+    // If browser explicitly offers installation, ensure listeners know it can be installed
+    if (!isPWAStandalone()) {
+      try {
+        localStorage.removeItem(INSTALLED_STORAGE_KEY);
+      } catch (_) {}
+      installedFlag = false;
+      notifyInstalledStateListeners(false);
+    }
     notifyInstallListeners(true);
   });
 
   // Detect when app was successfully installed
   window.addEventListener('appinstalled', () => {
-    deferredPrompt = null;
-    notifyInstallListeners(false);
+    markPWAInstalled();
     console.log('[PWA] Application was successfully installed.');
   });
 }
@@ -116,11 +170,22 @@ export async function promptPWAInstall() {
     return { outcome: 'unavailable' };
   }
 
-  deferredPrompt.prompt();
-  const choiceResult = await deferredPrompt.userChoice;
-  deferredPrompt = null;
-  notifyInstallListeners(false);
-  return choiceResult;
+  try {
+    deferredPrompt.prompt();
+    const choiceResult = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+
+    if (choiceResult?.outcome === 'accepted') {
+      markPWAInstalled();
+    } else {
+      notifyInstallListeners(false);
+    }
+    return choiceResult;
+  } catch (_) {
+    deferredPrompt = null;
+    notifyInstallListeners(false);
+    return { outcome: 'unavailable' };
+  }
 }
 
 /**
@@ -147,7 +212,7 @@ export function isIOSBrowser() {
 }
 
 /**
- * Check if installation prompt is currently ready
+ * Check if native installation prompt is currently ready
  */
 export function canPWAInstall() {
   return !!deferredPrompt;
@@ -171,7 +236,7 @@ function notifyUpdateListeners() {
 }
 
 /**
- * Subscribe to install availability
+ * Subscribe to install prompt availability
  */
 export function subscribeToPWAInstall(callback) {
   installListeners.add(callback);
@@ -182,5 +247,20 @@ export function subscribeToPWAInstall(callback) {
 function notifyInstallListeners(canInstall) {
   installListeners.forEach((fn) => {
     try { fn(canInstall); } catch (_) {}
+  });
+}
+
+/**
+ * Subscribe to permanent installed state changes
+ */
+export function subscribeToPWAInstalled(callback) {
+  installedStateListeners.add(callback);
+  callback(isPWAInstalled());
+  return () => installedStateListeners.delete(callback);
+}
+
+function notifyInstalledStateListeners(isInstalled) {
+  installedStateListeners.forEach((fn) => {
+    try { fn(isInstalled); } catch (_) {}
   });
 }

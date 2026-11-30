@@ -97,6 +97,14 @@ class SiteSettingsModel {
       };
     }
 
+    // payment settings (stored as JSON text)
+    const json = (v) => {
+      if (typeof v !== 'string') return v || undefined;
+      try { return JSON.parse(v) || undefined; } catch (_) { return undefined; }
+    };
+    this.supportSettings = json(data.support_settings !== undefined ? data.support_settings : data.supportSettings);
+    this.pdfPayment = json(data.pdf_payment !== undefined ? data.pdf_payment : data.pdfPayment);
+
     this.createdAt = data.created_at ? new Date(data.created_at) : (data.createdAt || new Date());
     this.updatedAt = data.updated_at ? new Date(data.updated_at) : (data.updatedAt || new Date());
   }
@@ -160,8 +168,8 @@ class SiteSettingsModel {
     await pool.query(
       `INSERT INTO site_settings (
         id, website_name, website_subtitle, logo, favicon, default_language, timezone,
-        brand, contact, system, tutorial_videos, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        brand, contact, system, tutorial_videos, support_settings, pdf_payment, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         website_name = VALUES(website_name),
         website_subtitle = VALUES(website_subtitle),
@@ -173,6 +181,8 @@ class SiteSettingsModel {
         contact = VALUES(contact),
         system = VALUES(system),
         tutorial_videos = VALUES(tutorial_videos),
+        support_settings = VALUES(support_settings),
+        pdf_payment = VALUES(pdf_payment),
         updated_at = VALUES(updated_at)`,
       [
         this.id,
@@ -186,6 +196,8 @@ class SiteSettingsModel {
         JSON.stringify(this.contact || {}),
         JSON.stringify(this.system || {}),
         JSON.stringify(this.tutorialVideos || {}),
+        this.supportSettings ? JSON.stringify(this.supportSettings) : null,
+        this.pdfPayment ? JSON.stringify(this.pdfPayment) : null,
         this.createdAt,
         this.updatedAt
       ]
@@ -207,6 +219,8 @@ class SiteSettingsModel {
       contact: this.contact,
       system: this.system,
       tutorialVideos: this.tutorialVideos,
+      supportSettings: this.supportSettings,
+      pdfPayment: this.pdfPayment,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt
     };

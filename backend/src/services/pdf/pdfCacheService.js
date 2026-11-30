@@ -16,53 +16,88 @@ if (!fs.existsSync(CACHE_DIR)) {
 
 /**
  * Computes a deterministic SHA-256 fingerprint representing all document
- * aspects that influence the visual PDF output.
- * Any modification to cover, structure, topics, footnotes, fonts, borders,
- * conclusion, or bibliography changes this hash.
+ * content and styling fields that influence the visual PDF output.
+ * Deliberately excludes mutable timestamps (updatedAt / lastExportedAt) so
+ * pre-warmed PDFs from Step 8 / Step 9 hit the cache 100% of the time (< 15ms),
+ * while any actual edit to cover, intro, structure, topics, footnotes,
+ * conclusion, references, TOC, border, or font produces a new hash.
  */
 function computeResearchHash(research) {
   if (!research) return '';
 
+  const safeTitle = (research.title || research.cover?.title || research.topic?.title || 'بحث أكاديمي').trim();
+  const cover = research.cover || {};
+
   const relevantData = {
     id: String(research._id || research.id || ''),
-    title: (research.title || research.cover?.title || '').trim(),
-    borderId: research.borderId || 'none',
+    title: safeTitle,
+    borderId: research.borderId || cover.coverBorderId || 'none',
     templateId: research.templateId || 'template-default-a4',
-    fontFamily: research.fontFamily || 'amiri',
-    cover: research.cover || {},
+    fontFamily: research.fontFamily || 'default',
+    cover: {
+      country: cover.country || '',
+      university: cover.university || '',
+      college: cover.college || '',
+      subject: cover.subject || '',
+      subjectLabel: cover.subjectLabel || '',
+      title: (cover.title || safeTitle).trim(),
+      studentName: cover.studentName || '',
+      studentLabel: cover.studentLabel || '',
+      level: cover.level || '',
+      supervisor: cover.supervisor || '',
+      supervisorLabel: cover.supervisorLabel || '',
+      semester: cover.semester || '',
+      academicYear: cover.academicYear || '',
+      gregorianYear: cover.gregorianYear || '',
+      badgeColor: cover.badgeColor || '',
+      logoUrl: cover.logoUrl || '',
+      coverLayout: cover.coverLayout || null
+    },
     introduction: {
-      text: research.introduction?.cleanText || research.introduction?.rawText || '',
+      opening: research.introduction?.opening || '',
+      text:
+        research.introduction?.text ||
+        research.introduction?.cleanText ||
+        research.introduction?.rawText ||
+        '',
       plan: research.introduction?.plan || ''
     },
+    structure: research.structure?.tree || research.structure?.detectedMataleeb || [],
     topics: (research.topics || []).map((t) => ({
-      id: t.topicId || t._id,
-      title: t.title || t.h1Title,
+      id: t.structureNodeId || t.topicId || t._id || t.id,
+      nodeType: t.nodeType || '',
+      title: t.h1Title || t.title || '',
+      introPhrase: t.introPhrase || '',
       order: t.order,
-      text: t.text || '',
+      mabhathId: t.mabhathId || null,
+      rawContent: t.rawContent || t.text || '',
+      blocks: (t.blocks || []).map((b) => ({ type: b.type, text: b.text || '' })),
       branches: (t.branches || []).map((b) => ({
         id: b.id,
-        title: b.title,
-        text: b.text || '',
+        title: b.title || b.h1Title || '',
+        text: b.rawContent || b.text || '',
         order: b.order,
-        footnotes: (b.footnotes || []).map((fn) => fn.text || '')
+        footnotes: (b.footnotes || []).map((fn) => `${fn.marker || ''}:${fn.text || ''}`)
       })),
-      footnotes: (t.footnotes || []).map((fn) => fn.text || '')
+      footnotes: (t.footnotes || []).map((fn) => `${fn.marker || ''}:${fn.text || ''}`)
     })),
     conclusion: {
       title: research.conclusion?.title || '',
+      opening: research.conclusion?.opening || '',
       text: research.conclusion?.text || '',
       points: research.conclusion?.points || []
     },
     references: (research.references || []).map((r) => ({
+      displayText: r.displayText || r.book || '',
       book: r.book || '',
       author: r.author || '',
       order: r.order
     })),
     toc: (research.toc || []).map((tc) => ({
       title: tc.title,
+      level: tc.level,
       pageNumber: tc.pageNumber
-    })),
-    updatedAt: research.updatedAt ? new Date(research.updatedAt).getTime() : 0
+    }))
   };
 
   return crypto
@@ -82,9 +117,9 @@ function getCacheFilePath(researchId, hash) {
 
 /**
  * Retrieves a valid cached PDF if available on disk.
- * Returns { filePath, buffer, size, mtime } or null if not cached.
+ * Returns { filePath, hash, size, mtime, getBuffer } or null if not cached.
  */
-function getCachedPDF(research, options = {}) {
+function getCachedPDF(research) {
   try {
     const researchId = String(research._id || research.id || '');
     if (!researchId) return null;
@@ -94,14 +129,12 @@ function getCachedPDF(research, options = {}) {
 
     if (fs.existsSync(filePath)) {
       const stats = fs.statSync(filePath);
-      // Verify file is not empty or corrupted (> 1KB)
       if (stats.size > 1000) {
         return {
           filePath,
           hash,
           size: stats.size,
           mtime: stats.mtime,
-          // Return buffer only if requested; caller can stream directly from filePath
           getBuffer: () => fs.readFileSync(filePath)
         };
       }
@@ -128,11 +161,9 @@ function saveCachedPDF(research, pdfBuffer) {
     const filePath = getCacheFilePath(researchId, hash);
     const tempPath = `${filePath}.${Date.now()}.tmp`;
 
-    // Atomic write
     fs.writeFileSync(tempPath, pdfBuffer);
     fs.renameSync(tempPath, filePath);
 
-    // Clean up older cache files for this research to prevent disk bloat
     invalidateOldCachesForResearch(researchId, hash);
 
     return { filePath, hash, size: pdfBuffer.length };

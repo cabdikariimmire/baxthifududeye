@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Layers,
   Plus,
@@ -45,6 +45,43 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
       setTree(initialTree);
     }
   }, [initialTree, tree.length]);
+
+  // Save edits as they happen, so step 4 shows them however the researcher gets there.
+  const lastSavedRef = useRef(JSON.stringify(initialTree));
+  const latestRef = useRef(null);
+  latestRef.current = { tree, research, onSave };
+
+  const persistStructure = useRef(() => {
+    const { tree: current, research: doc, onSave: save } = latestRef.current;
+    const snapshot = JSON.stringify(current);
+    if (snapshot === lastSavedRef.current) return;
+    lastSavedRef.current = snapshot;
+    const structure = {
+      tree: current,
+      detectedMataleeb: current,
+      confirmed: Boolean(doc?.structure?.confirmed)
+    };
+    save?.({ structure });
+    const id = doc?._id || doc?.id;
+    if (id && id !== 'new' && id !== 'draft') {
+      // This endpoint also rebuilds the topic list and keeps content already written.
+      api.patch(`/researches/${id}/structure`, { tree: current, confirmed: structure.confirmed })
+        .catch((err) => console.warn('Structure auto save failed:', err.message));
+    }
+  }).current;
+
+  // A tree that has just arrived from the server is not an edit.
+  useEffect(() => {
+    if (JSON.stringify(tree) === JSON.stringify(initialTree)) lastSavedRef.current = JSON.stringify(initialTree);
+  }, [initialTree]);
+
+  useEffect(() => {
+    const timer = setTimeout(persistStructure, 800);
+    return () => clearTimeout(timer);
+  }, [tree, persistStructure]);
+
+  // Leaving the step saves at once.
+  useEffect(() => () => persistStructure(), [persistStructure]);
 
   const hasMabhath = tree.some((n) => n.type === ACADEMIC_LEVELS.MABHATH);
 
@@ -303,6 +340,8 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
     let targetId = research?._id || research?.id;
     setSaving(true);
     setError(null);
+    // Confirming saves the same tree, so the leave-step save is not needed.
+    lastSavedRef.current = JSON.stringify(tree);
 
     try {
       const flattenedTopics = flattenSemanticTreeToTopics(tree);
@@ -378,24 +417,24 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={handleAddMabhath}
-              className="btn btn-secondary text-xs py-2 px-3 flex items-center gap-1.5 font-bold border-teal-600 text-teal-900 bg-teal-50/50 hover:bg-teal-100/70 shadow-sm"
+              className="btn btn-secondary text-xs py-2 px-2.5 sm:px-3 flex items-center justify-center gap-1.5 font-bold border-teal-600 text-teal-900 bg-teal-50/50 hover:bg-teal-100/70 shadow-sm min-w-0"
               title="إضافة مبحث رئيسي جديد لتنظيم المطالب تحته"
             >
-              <Plus className="w-4 h-4 text-teal-700" />
-              <span>{hasMabhath ? 'إضافة مبحث آخر' : '＋ إضافة مبحث رئيسي'}</span>
+              <Plus className="w-4 h-4 text-teal-700 shrink-0" />
+              <span>{hasMabhath ? 'إضافة مبحث آخر' : 'إضافة مبحث رئيسي'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleAddMatlab(0)}
-              className="btn btn-secondary text-xs py-2 px-3 flex items-center gap-1.5 font-bold border-slate-300 text-slate-800 hover:bg-slate-100 shadow-sm"
+              className="btn btn-secondary text-xs py-2 px-2.5 sm:px-3 flex items-center justify-center gap-1.5 font-bold border-slate-300 text-slate-800 hover:bg-slate-100 shadow-sm min-w-0"
               title="إضافة مطلب جديد"
             >
-              <Plus className="w-4 h-4 text-slate-600" />
+              <Plus className="w-4 h-4 text-slate-600 shrink-0" />
               <span>إضافة مطلب</span>
             </button>
           </div>
@@ -670,9 +709,9 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
         )}
 
         {/* Navigation & Confirm Action */}
-        <div className="pt-6 border-t border-slate-200 mt-6 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
-          <button type="button" onClick={onPrev} className="btn btn-secondary text-xs sm:text-sm">
-            <ArrowRight className="w-4 h-4" />
+        <div className="step-nav-row pt-6 border-t border-slate-200 mt-6 grid grid-cols-2 sm:flex items-center justify-between gap-2">
+          <button type="button" onClick={onPrev} className="btn btn-secondary text-xs sm:text-sm px-3 sm:px-5">
+            <ArrowRight className="w-4 h-4 shrink-0" />
             <span>السابق (المقدمة)</span>
           </button>
 
@@ -680,11 +719,11 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
             type="button"
             onClick={handleConfirmStructure}
             disabled={saving}
-            className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-2 font-bold font-cairo"
+            className="btn btn-primary px-3 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center justify-center gap-1.5 sm:gap-2 font-bold font-cairo"
           >
-            <CheckCircle className="w-4 sm:w-5 h-4 sm:h-5" />
+            <CheckCircle className="w-4 sm:w-5 h-4 sm:h-5 shrink-0" />
             <span>{saving ? 'جاري التأكيد...' : 'تأكيد الهيكلية'}</span>
-            <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5" />
+            <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5 shrink-0" />
           </button>
         </div>
       </div>
