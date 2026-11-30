@@ -78,6 +78,14 @@ router.delete('/knowledge/:id', adminSupportController.deleteKnowledge);
 // 10. Human Support Conversations & Escalations
 router.get('/support', adminSupportController.listSupportConversations);
 router.get('/support/conversations', adminSupportController.listSupportConversations);
+
+// 11. WhatsApp QR Connection, Onboarded Users & Broadcast
+const whatsappController = require('../controllers/whatsappController');
+router.get('/whatsapp/status', whatsappController.adminGetWhatsAppStatus);
+router.post('/whatsapp/connect', requireFullAdmin, whatsappController.adminConnectWhatsApp);
+router.post('/whatsapp/disconnect', requireFullAdmin, whatsappController.adminDisconnectWhatsApp);
+router.post('/whatsapp/broadcast', requireFullAdmin, whatsappController.adminBroadcastWhatsApp);
+router.get('/onboarded-users', whatsappController.adminListOnboardedUsers);
 router.get('/support/:id', adminSupportController.getSupportConversation);
 router.get('/support/conversations/:id', adminSupportController.getSupportConversation);
 router.post('/support/:id/reply', adminSupportController.replySupportConversation);

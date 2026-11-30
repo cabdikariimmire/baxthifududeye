@@ -74,4 +74,9 @@ router.post(
 // 9. Change Password (Authenticated)
 router.post('/change-password', authenticate, authController.changePassword);
 
+// 10. WhatsApp Onboarding OTP (Authenticated)
+const whatsappController = require('../controllers/whatsappController');
+router.post('/onboarding/send-otp', authenticate, whatsappController.sendOnboardingOtp);
+router.post('/onboarding/verify-otp', authenticate, whatsappController.verifyOnboardingOtp);
+
 module.exports = router;

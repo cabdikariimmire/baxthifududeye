@@ -4,6 +4,7 @@ const { connectDB } = require('./config/db');
 const { seedDefaultsIfEmpty } = require('./controllers/adminController');
 const { seedDefaultCMSIfEmpty } = require('./controllers/cmsController');
 const ChatbotService = require('./services/ai/chatbotService');
+const whatsappService = require('./services/whatsapp/whatsappService');
 
 const startServer = async () => {
   const host = config.host || '0.0.0.0';
@@ -36,6 +37,7 @@ const startServer = async () => {
       await seedDefaultsIfEmpty();
       await seedDefaultCMSIfEmpty();
       await ChatbotService.seedKnowledgeIfEmpty();
+      whatsappService.initIfSavedSession();
     } catch (dbErr) {
       console.error('[Server DB Warning]:', dbErr.message);
       // Background retry loop without crashing the HTTP server

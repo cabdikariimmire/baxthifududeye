@@ -57,6 +57,29 @@ const userSchema = new mongoose.Schema(
     },
     passwordResetExpires: {
       type: Date
+    },
+    phone: {
+      type: String,
+      trim: true,
+      default: '',
+      index: true
+    },
+    whatsappVerified: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
+    onboardedAt: {
+      type: Date,
+      default: null
+    },
+    whatsappOtpHash: {
+      type: String,
+      select: false
+    },
+    whatsappOtpExpires: {
+      type: Date,
+      select: false
     }
   },
   {

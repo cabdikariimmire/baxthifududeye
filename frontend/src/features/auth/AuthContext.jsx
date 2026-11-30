@@ -70,6 +70,9 @@ export const AuthProvider = ({ children }) => {
         name: mongoUser?.name || clerkUser?.fullName || clerkUser?.firstName || 'باحث أكاديمي',
         email: mongoUser?.email || clerkUser?.primaryEmailAddress?.emailAddress || '',
         role: mongoUser?.role || clerkUser?.publicMetadata?.role || (isDesignatedSuperAdmin ? 'super_admin' : 'user'),
+        phone: mongoUser?.phone || '',
+        whatsappVerified: !!mongoUser?.whatsappVerified,
+        onboardedAt: mongoUser?.onboardedAt || null,
         imageUrl: clerkUser?.imageUrl,
         createdAt: mongoUser?.createdAt || clerkUser?.createdAt
       }

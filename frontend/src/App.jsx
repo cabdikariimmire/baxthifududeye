@@ -37,7 +37,9 @@ import AdminLayout from './features/admin/layouts/AdminLayout';
 import AdminDashboardPage from './features/admin/pages/DashboardPage';
 import AdminReportsPage from './features/admin/pages/ReportsPage';
 import AdminUsersPage from './features/admin/pages/UsersPage';
+import AdminUsersOnboardPage from './features/admin/pages/UsersOnboardPage';
 import AdminSettingsPage from './features/admin/pages/SettingsPage';
+import WhatsAppOnboardingModal from './components/auth/WhatsAppOnboardingModal';
 import MaintenancePage from './pages/public/MaintenancePage';
 import FloatingChatbot from './components/chat/FloatingChatbot';
 import { PWAOfflineIndicator, PWAUpdateNotification } from './components/common/PWAStatusIndicators';
@@ -274,6 +276,16 @@ const AppContent = () => {
             }
           />
           <Route
+            path="/admin/onboard"
+            element={
+              <AdminRoute>
+                <AdminLayout maintenanceActive={isMaintenanceOn}>
+                  <AdminUsersOnboardPage />
+                </AdminLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
             path="/admin/settings"
             element={
               <AdminRoute>
@@ -310,6 +322,9 @@ const AppContent = () => {
 
       {/* Floating PWA Install Banner (MadalHub Style) */}
       <PWAFloatingBanner />
+
+      {/* WhatsApp OTP Onboarding Modal */}
+      <WhatsAppOnboardingModal />
     </div>
   );
 };

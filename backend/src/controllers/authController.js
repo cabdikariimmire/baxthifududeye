@@ -285,6 +285,9 @@ const getMe = async (req, res) => {
         email: req.user.email,
         role: req.user.role,
         emailVerified: req.user.emailVerified,
+        phone: req.user.phone || '',
+        whatsappVerified: !!req.user.whatsappVerified,
+        onboardedAt: req.user.onboardedAt || null,
         createdAt: req.user.createdAt
       }
     }

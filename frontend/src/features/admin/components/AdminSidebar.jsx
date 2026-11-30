@@ -14,7 +14,8 @@ import {
   X,
   ShieldCheck,
   Activity,
-  Layers
+  Layers,
+  MessageCircle
 } from 'lucide-react';
 import { useAdminLang } from '../context/AdminLanguageContext';
 
@@ -40,6 +41,15 @@ const NAV_SECTIONS = [
         exact: false,
         icon: Users,
         color: 'text-purple-400'
+      },
+      {
+        id: 'onboard',
+        labelEn: 'Users Onboard',
+        labelAr: 'المستخدمون الموثقون',
+        href: '/admin/onboard',
+        exact: false,
+        icon: MessageCircle,
+        color: 'text-[#4ade80]'
       },
       {
         id: 'reports',

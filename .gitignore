@@ -76,3 +76,5 @@ Thumbs.db
 scratch/
 deploy_packages/
 *.sql
+backend/whatsapp_auth/
+whatsapp_auth/
