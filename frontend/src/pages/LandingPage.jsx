@@ -1,51 +1,22 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, Check, FileDown, Layers3, Library } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Hero from '../components/home/Hero';
-import StorySections from '../components/home/StorySections';
-import TutorialVideosSection from '../components/home/TutorialVideosSection';
-import SimpleCTA from '../components/home/SimpleCTA';
 import HowItWorksModal from '../components/home/HowItWorksModal';
 import Footer from '../components/common/Footer';
+import '../styles/landing.css';
+import '../styles/mobile-layout.css';
 
 const LandingPage = () => {
-  const { i18n } = useTranslation();
-  const isRtl = i18n.language === 'ar';
-  const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
-
-  const handleOpenHowItWorks = () => {
-    setIsHowItWorksOpen(true);
-  };
-
-  const handleCloseHowItWorks = () => {
-    setIsHowItWorksOpen(false);
-  };
-
-  return (
-    <div className="w-full font-cairo text-slate-900 bg-white selection:bg-teal-100 selection:text-teal-900 flex flex-col min-h-[calc(100vh-72px)] justify-between" dir={isRtl ? 'rtl' : 'ltr'}>
-      
-      {/* 1. Main Hero Section with simple academic illustration */}
-      <Hero onOpenHowItWorks={handleOpenHowItWorks} />
-
-      {/* 2. Visual Storytelling Sections (Alternating RTL Layout) */}
-      <StorySections />
-
-      {/* 3. Dynamic Homepage Tutorial Videos Section (شاهد كيف يعمل) */}
-      <TutorialVideosSection />
-
-      {/* 4. Small Final CTA Section */}
-      <SimpleCTA />
-
-      {/* 5. Interactive "How It Works" Dialog Modal (Triggers on "شاهد كيف يعمل") */}
-      <HowItWorksModal
-        isOpen={isHowItWorksOpen}
-        onClose={handleCloseHowItWorks}
-      />
-
-      {/* 6. Minimal Clean Footer */}
-      <Footer />
-
-    </div>
-  );
+  const { i18n } = useTranslation(); const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false); const isArabic = i18n.language === 'ar'; const isSomali = i18n.language === 'so';
+  const text = isArabic ? { kicker: 'لماذا مساعد البحث الأكاديمي؟', title: 'كل ما تحتاجه. في تدفق واحد.', body: 'بدلاً من التنقل بين عشرات الأدوات، ركّز على الفكرة واترك التفاصيل الثقيلة لمساحة عمل مصممة للإنجاز.', features: [['01', 'هيكل واضح', 'حوّل الفصول والمباحث والمطالب إلى خريطة بحث قابلة للتحرير.'], ['02', 'توثيق منظم', 'احتفظ بمراجعك وهوامشك مرتبة مع كل فقرة تكتبها.'], ['03', 'تصدير جاهز', 'احصل على ملف Word أو PDF منسق قبل التسليم مباشرة.']], workflow: 'من الفكرة إلى ملف جاهز', workflowBody: 'ثلاث حركات بسيطة تفصل بينك وبين بحث أكثر ترتيباً.', final: 'بحثك يستحق مساحة أفضل.', finalBody: 'ابدأ اليوم، واكتب بثقة أكبر.' } : isSomali ? { kicker: 'Maxaa ka dhigaya mid gaar ah?', title: 'Wax kasta oo aad u baahan tahay. Hal socod.', body: 'Ka fogow qalab badan; diiradda saar fikradda, madashuna ha qabato faahfaahinta culus.', features: [['01', 'Qaab cad', 'Cutubyada iyo mawduucyada u beddel khariidad la tafatiri karo.'], ['02', 'Tixraac nidaamsan', 'Ilaha iyo footnotes-kaaga ku hay meel habaysan.'], ['03', 'Dhoofin diyaar ah', 'Hel Word ama PDF si qurux badan loo habeeyey.']], workflow: 'Fikradda ilaa fayl diyaar ah', workflowBody: 'Saddex tallaabo oo fudud ayaa kuu dhoweynaya cilmi-baaris habaysan.', final: 'Cilmi-baaristaadu waxay u baahan tahay meel fiican.', finalBody: 'Bilow maanta, si kalsooni leh u qor.' } : { kicker: 'WHY RESEARCH STUDIO', title: 'Everything you need. In one flow.', body: 'Stop stitching together disconnected tools. Keep your thinking clear while the workspace handles the heavy details.', features: [['01', 'Clear structure', 'Turn chapters, sections, and topics into an editable research map.'], ['02', 'Organized citations', 'Keep sources and footnotes connected to the work as it grows.'], ['03', 'Ready-to-submit export', 'Download a polished Word or PDF file when your research is ready.']], workflow: 'From first idea to finished file', workflowBody: 'Three calm moves between a blank page and a research paper you can stand behind.', final: 'Your research deserves a better room.', finalBody: 'Start today and write with more confidence.' };
+  const featureIcons = [Layers3, Library, FileDown];
+  return <div className="ra-lp" dir={isArabic ? 'rtl' : 'ltr'}><Hero onOpenHowItWorks={() => setIsHowItWorksOpen(true)} /><main>
+    <section className="ra-lp-proof-strip"><div><strong>Designed for deep work</strong><span>Less formatting. More thinking.</span></div><div><strong>01</strong><span>Structured writing</span></div><div><strong>02</strong><span>Source control</span></div><div><strong>03</strong><span>Clean export</span></div></section>
+    <section className="ra-lp-section ra-lp-features" id="features"><div className="ra-lp-section-heading"><span className="ra-lp-section-kicker">{text.kicker}</span><h2>{text.title}</h2><p>{text.body}</p></div><div className="ra-lp-feature-grid">{text.features.map(([num, title, body], i) => { const Icon = featureIcons[i]; return <article className="ra-lp-feature-card" key={num}><div className="ra-lp-feature-top"><span>{num}</span><Icon size={22} /></div><h3>{title}</h3><p>{body}</p><span className="ra-lp-card-line" /></article>; })}</div></section>
+    <section className="ra-lp-section ra-lp-workflow" id="workflow"><div className="ra-lp-workflow-art"><div className="ra-lp-paper-card"><div className="ra-lp-paper-top"><span>RESEARCH / 2026</span><span>Draft 04</span></div><div className="ra-lp-paper-title" /><div className="ra-lp-paper-lines"><i /><i /><i /><i /><i /></div><div className="ra-lp-paper-stamp"><Check size={15} /> READY</div></div></div><div className="ra-lp-workflow-copy"><span className="ra-lp-section-kicker">{text.kicker}</span><h2>{text.workflow}</h2><p>{text.workflowBody}</p><ol><li><span>1</span><div><strong>Capture the idea</strong><small>Start with a title, topic, and direction.</small></div></li><li><span>2</span><div><strong>Build the argument</strong><small>Write inside a structure that stays organized.</small></div></li><li><span>3</span><div><strong>Export with confidence</strong><small>Turn your finished work into a polished document.</small></div></li></ol><Link to="/how-it-works" className="ra-lp-text-link">Explore the workflow <ArrowUpRight size={15} /></Link></div></section>
+    <section className="ra-lp-final-cta"><div><span className="ra-lp-section-kicker">{text.kicker}</span><h2>{text.final}</h2><p>{text.finalBody}</p></div><Link to="/register" className="ra-lp-btn-primary">{isArabic ? 'أنشئ حسابك' : isSomali ? 'Samee akoonkaaga' : 'Create your workspace'}<ArrowUpRight size={17} /></Link></section>
+  </main><HowItWorksModal isOpen={isHowItWorksOpen} onClose={() => setIsHowItWorksOpen(false)} /><Footer /></div>;
 };
-
 export default LandingPage;

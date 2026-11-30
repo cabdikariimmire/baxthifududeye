@@ -1,4 +1,5 @@
 const OpenRouterAdapter = require('./OpenRouterAdapter');
+const ShamelaService = require('./shamelaService');
 const AISettings = require('../../models/AISettings');
 const AILog = require('../../models/AILog');
 const env = require('../../config/env');
@@ -209,6 +210,13 @@ class AIService {
         console.warn('[AIService] Failed to write AILog:', logErr.message);
       }
     }
+  }
+
+  /**
+   * Query Al-Maktaba Al-Shamela AI Assistant
+   */
+  static async queryShamela({ query, context, model, userId, researchId }) {
+    return ShamelaService.queryShamela({ query, context, model, userId, researchId });
   }
 }
 

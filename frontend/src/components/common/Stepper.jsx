@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, ChevronLeft } from 'lucide-react';
+import { Check, ChevronLeft, Sparkles } from 'lucide-react';
 
 export const STEPS = [
   { number: 1, title: 'الغلاف', short: 'الغلاف' },
@@ -14,9 +14,15 @@ export const STEPS = [
 ];
 
 const Stepper = ({ currentStep, onStepClick, maxUnlockedStep = 10 }) => {
+  const progressPercent = Math.min(100, Math.round(((currentStep - 1) / (STEPS.length - 1)) * 100));
+
   return (
-    <div className="no-print bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs py-2 sm:py-3 px-2 sm:px-4 sticky top-16 z-40 w-full overflow-hidden">
-      <div className="max-w-7xl mx-auto flex items-center justify-start sm:justify-between overflow-x-auto gap-1.5 sm:gap-2 pb-1 scrollbar-thin w-full">
+    <div
+      id="research-workflow-stepper"
+      className="no-print bg-white/95 dark:bg-[#070D1A]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 shadow-xs sticky top-[75px] sm:top-[77px] z-40 w-full transition-all"
+      style={{ top: 'var(--navbar-height, 75px)' }}
+    >
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-start lg:justify-between overflow-x-auto gap-1.5 sm:gap-2 scrollbar-none w-full">
         {STEPS.map((step, idx) => {
           const isCompleted = step.number < currentStep;
           const isActive = step.number === currentStep;
@@ -26,33 +32,47 @@ const Stepper = ({ currentStep, onStepClick, maxUnlockedStep = 10 }) => {
             <React.Fragment key={step.number}>
               <button
                 type="button"
+                aria-current={isActive ? 'step' : undefined}
+                data-completed={isCompleted}
                 disabled={!isAccessible}
                 onClick={() => isAccessible && onStepClick && onStepClick(step.number)}
-                className={`step-node ${isActive ? 'active' : isCompleted ? 'completed' : 'pending'} ${
-                  !isAccessible ? 'opacity-40 cursor-not-allowed' : ''
-                }`}
+                className={`inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold font-cairo whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                  isActive
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-600/30 ring-2 ring-emerald-500/30 scale-102'
+                    : isCompleted
+                    ? 'bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/50 hover:bg-emerald-100/70'
+                    : 'bg-slate-50 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200'
+                } ${!isAccessible ? 'opacity-40 cursor-not-allowed hover:bg-slate-50' : ''}`}
               >
                 <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${
-                    isCompleted
+                  className={`w-5 h-5 rounded-lg flex items-center justify-center text-xs font-black transition-colors ${
+                    isActive
+                      ? 'bg-white text-emerald-700'
+                      : isCompleted
                       ? 'bg-emerald-600 text-white'
-                      : isActive
-                      ? 'bg-teal-700 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-500 border border-slate-200'
+                      : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  {isCompleted ? <Check className="w-3 h-3" /> : step.number}
+                  {isCompleted ? <Check className="w-3.5 h-3.5" /> : step.number}
                 </span>
-                <span className="hidden sm:inline font-cairo">{step.title}</span>
-                <span className="inline sm:hidden font-cairo">{step.short}</span>
+                <span className="hidden sm:inline">{step.title}</span>
+                <span className="inline sm:hidden">{step.short}</span>
               </button>
 
               {idx < STEPS.length - 1 && (
-                <ChevronLeft className="w-3.5 h-3.5 text-slate-300 flex-shrink-0 hidden md:block" />
+                <ChevronLeft className="w-3.5 h-3.5 text-slate-300 dark:text-slate-700 flex-shrink-0 hidden xl:block" />
               )}
             </React.Fragment>
           );
         })}
+      </div>
+
+      {/* Sleek Hairline Progress Indicator */}
+      <div className="w-full h-0.5 bg-slate-100 dark:bg-slate-800 overflow-hidden">
+        <div
+          className="h-full bg-gradient-to-r from-teal-500 via-emerald-400 to-teal-300 transition-all duration-500 ease-out"
+          style={{ width: `${Math.max(5, progressPercent)}%` }}
+        />
       </div>
     </div>
   );

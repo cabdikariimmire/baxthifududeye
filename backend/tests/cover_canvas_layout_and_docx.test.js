@@ -20,7 +20,7 @@ describe('Cover Drag & Drop Canvas Layout and DOCX Export Acceptance', () => {
       title: 'بحث الكفالة في الفقه الإسلامي'
     });
 
-    assert.equal(defaultElements.length, 14);
+    assert.equal(defaultElements.length, 15);
 
     const ids = defaultElements.map((e) => e.id);
     assert.ok(ids.includes('country'));
@@ -28,6 +28,7 @@ describe('Cover Drag & Drop Canvas Layout and DOCX Export Acceptance', () => {
     assert.ok(ids.includes('logo'));
     assert.ok(ids.includes('college'));
     assert.ok(ids.includes('subject'));
+    assert.ok(ids.includes('title_badge'));
     assert.ok(ids.includes('title'));
     assert.ok(ids.includes('studentName'));
     assert.ok(ids.includes('level'));

@@ -8,9 +8,10 @@ const { upload } = require('../services/media/mediaService');
 // Protect all admin routes: Authentication + Explicit Admin/Editor Role Check
 router.use(authenticate, requireAdmin);
 
-// 1. Dashboard Statistics
+// 1. Dashboard Statistics & Reports
 router.get('/dashboard', adminController.getStats);
 router.get('/stats', adminController.getStats);
+router.get('/reports/analytics', adminController.getReportsAnalytics);
 
 // 2. CMS Content Management
 router.get('/content/:slug', cmsController.getAdminContent);
@@ -49,6 +50,8 @@ router.post('/settings/maintenance', requireFullAdmin, cmsController.toggleMaint
 router.get('/seo', cmsController.getAdminSEO);
 router.put('/seo', cmsController.updateAdminSEO);
 
+const paymentController = require('../controllers/paymentController');
+
 // 8. AI, Border & Template endpoints (Preserved)
 router.get('/ai-settings', adminController.getAISettings);
 router.patch('/ai-settings', requireFullAdmin, adminController.updateAISettings);
@@ -57,6 +60,9 @@ router.post('/ai-settings/test', adminController.testAIConnection);
 router.get('/borders', adminController.listBorders);
 router.post('/borders', adminController.createBorder);
 router.patch('/borders/:id/toggle', adminController.toggleBorder);
+
+// 9. Payments & Donations Management
+router.get('/payments', paymentController.adminListPayments);
 
 router.get('/templates', adminController.listTemplates);
 router.patch('/templates/:id/activate', adminController.activateTemplate);

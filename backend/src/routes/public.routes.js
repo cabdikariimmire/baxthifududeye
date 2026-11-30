@@ -113,4 +113,16 @@ router.post('/contact', contactLimiter, async (req, res, next) => {
   }
 });
 
+/**
+ * GET /api/public/trial
+ * Returns current 3-month trial metadata.
+ */
+const { getTrialInfo } = require('../config/trialConfig');
+router.get('/trial', (req, res) => {
+  return res.json({
+    success: true,
+    data: getTrialInfo()
+  });
+});
+
 module.exports = router;

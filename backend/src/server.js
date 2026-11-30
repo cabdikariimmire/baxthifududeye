@@ -1,19 +1,17 @@
 const app = require('./app');
 const config = require('./config/env');
-const { initDatabase } = require('./config/initDatabase');
+const { connectDB } = require('./config/db');
 const { seedDefaultsIfEmpty } = require('./controllers/adminController');
 const { seedDefaultCMSIfEmpty } = require('./controllers/cmsController');
 const ChatbotService = require('./services/ai/chatbotService');
 
 const startServer = async () => {
-  try {
-    await initDatabase();
-    await seedDefaultsIfEmpty();
-    await seedDefaultCMSIfEmpty();
-    await ChatbotService.seedKnowledgeIfEmpty();
+  const host = config.host || '0.0.0.0';
+  let server = null;
 
-    const host = config.host || '0.0.0.0';
-    const server = app.listen(config.port, host, () => {
+  try {
+    // 1. Start HTTP Server immediately so Phusion Passenger / cPanel health checks succeed (prevents 503)
+    server = app.listen(config.port, host, () => {
       console.log(`=================================================`);
       console.log(`  AI Research Assistant Backend API Running!`);
       console.log(`  Host: ${host}`);
@@ -23,25 +21,46 @@ const startServer = async () => {
       console.log(`=================================================`);
     });
 
+    // 2. Connect to Database and seed initial settings
+    try {
+      await connectDB();
+      await seedDefaultsIfEmpty();
+      await seedDefaultCMSIfEmpty();
+      await ChatbotService.seedKnowledgeIfEmpty();
+    } catch (dbErr) {
+      console.error('[Server DB Warning]:', dbErr.message);
+      // Background retry loop without crashing the HTTP server
+      const retryInterval = setInterval(async () => {
+        try {
+          console.log('[Server] Retrying background DB connection...');
+          await connectDB();
+          await seedDefaultsIfEmpty();
+          await seedDefaultCMSIfEmpty();
+          await ChatbotService.seedKnowledgeIfEmpty();
+          clearInterval(retryInterval);
+          console.log('[Server] Background DB connection and seeding completed successfully!');
+        } catch (retryErr) {
+          console.warn('[Server] Background DB retry failed:', retryErr.message);
+        }
+      }, 5000);
+    }
 
     // Graceful Shutdown
     process.on('SIGTERM', () => {
       console.log('[Server] SIGTERM received. Shutting down gracefully...');
-      server.close(() => {
-        console.log('[Server] Process terminated.');
-      });
+      if (server) {
+        server.close(() => {
+          console.log('[Server] Process terminated.');
+        });
+      }
     });
   } catch (err) {
-    // Distinguish DB connection errors from other startup errors
-    const isDBError = err.message && (err.message.includes('MYSQL') || err.message.includes('ER_') || err.message.includes('ECONNREFUSED'));
-    if (isDBError) {
-      console.error('[Server] FATAL: Cannot start server — MySQL database connection failed.');
-      console.error('[Server]', err.message);
-    } else {
-      console.error('[Server] Fatal startup error:', err.message || err);
+    console.error('[Server] Fatal startup error:', err.message || err);
+    if (!server) {
+      process.exit(1);
     }
-    process.exit(1);
   }
 };
 
+// Server entry point - auto reloaded
 startServer();

@@ -1,0 +1,449 @@
+/* ==========================================================================
+   Features Page Editorial Architecture — Strictly Scoped under .bax-features
+   Unlayered rules ensure padding, margin, and layout beat index.css resets.
+   ========================================================================== */
+
+.bax-features {
+  --ft-bg: #F6F7F9;
+  --ft-surface: #FFFFFF;
+  --ft-surface-soft: #EEF1F4;
+  --ft-ink: #0F172A;
+  --ft-ink-soft: #475569;
+  --ft-ink-muted: #64748B;
+  --ft-border: #E2E8F0;
+  --ft-teal: #0F766E;
+  --ft-blue: #2B6CB0;
+
+  font-family: var(--font-cairo), 'Cairo', sans-serif;
+  background-color: var(--ft-bg);
+  color: var(--ft-ink);
+  width: 100%;
+  min-height: calc(100vh - var(--navbar-height, 76px));
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+html.dark .bax-features {
+  --ft-bg: #070D1A;
+  --ft-surface: #0F172A;
+  --ft-surface-soft: #162238;
+  --ft-ink: #F8FAFC;
+  --ft-ink-soft: #CBD5E1;
+  --ft-ink-muted: #94A3B8;
+  --ft-border: rgba(255, 255, 255, 0.12);
+}
+
+/* ==========================================================================
+   1. Atmospheric Panoramic Campus Hero Banner
+   ========================================================================== */
+.bax-features .bax-features-hero {
+  position: relative;
+  width: 100%;
+  padding: 4rem 1.5rem 5rem;
+  overflow: hidden;
+  background-color: #0B192A;
+  color: #FFFFFF;
+}
+
+.bax-features .bax-features-hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.bax-features .bax-features-hero-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(11, 25, 42, 0.85) 0%,
+    rgba(13, 42, 54, 0.82) 55%,
+    rgba(7, 59, 53, 0.88) 100%
+  );
+}
+
+.bax-features .bax-features-hero-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.bax-features .bax-features-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 1rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #E2E8F0;
+  backdrop-filter: blur(8px);
+  margin-bottom: 1.4rem;
+}
+
+.bax-features .bax-features-breadcrumb a {
+  color: #5EEAD4;
+  text-decoration: none;
+}
+
+.bax-features .bax-features-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.bax-features .bax-features-emblem {
+  width: 58px;
+  height: 58px;
+  border-radius: 1.15rem;
+  background: linear-gradient(135deg, #0F766E 0%, #0D5C52 55%, #073B35 100%);
+  color: #CCFBF1;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  box-shadow: 0 16px 34px -8px rgba(7, 59, 53, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.2rem;
+}
+
+.bax-features .bax-features-title {
+  font-size: clamp(2rem, 4vw, 3.1rem);
+  font-weight: 900;
+  color: #FFFFFF;
+  line-height: 1.28 !important;
+  margin-bottom: 0.85rem;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.bax-features .bax-features-subtitle {
+  font-family: var(--font-amiri), 'Amiri', serif;
+  font-size: clamp(1.02rem, 1.75vw, 1.25rem);
+  line-height: 1.8;
+  color: rgba(241, 245, 249, 0.92);
+  max-width: 720px;
+}
+
+/* ==========================================================================
+   2. Main Container & 3-Column Feature Grid
+   ========================================================================== */
+.bax-features .bax-features-container {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 3.5rem 1.5rem 4.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4rem;
+}
+
+.bax-features .bax-features-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+}
+
+@media (min-width: 640px) {
+  .bax-features .bax-features-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .bax-features .bax-features-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.75rem;
+  }
+}
+
+.bax-features .bax-features-card {
+  position: relative;
+  background-color: var(--ft-surface);
+  border: 1px solid var(--ft-border);
+  border-radius: 1.5rem;
+  padding: 2rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  text-align: start;
+  box-shadow: 0 10px 28px -14px rgba(15, 23, 42, 0.08);
+  transition: transform 0.24s ease, box-shadow 0.24s ease, border-color 0.24s ease;
+}
+
+.bax-features .bax-features-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--ft-teal);
+  box-shadow: 0 22px 42px -16px rgba(15, 118, 110, 0.18);
+}
+
+.bax-features .bax-features-card-rail {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 3.5px;
+  opacity: 0.9;
+}
+
+.bax-features .bax-features-card-rail.teal { background: linear-gradient(90deg, #0F766E, #14B8A6); }
+.bax-features .bax-features-card-rail.emerald { background: linear-gradient(90deg, #059669, #34D399); }
+.bax-features .bax-features-card-rail.blue { background: linear-gradient(90deg, #2B6CB0, #38BDF8); }
+.bax-features .bax-features-card-rail.amber { background: linear-gradient(90deg, #D97706, #FBBF24); }
+.bax-features .bax-features-card-rail.indigo { background: linear-gradient(90deg, #4F46E5, #818CF8); }
+.bax-features .bax-features-card-rail.cyan { background: linear-gradient(90deg, #0891B2, #22D3EE); }
+
+.bax-features .bax-features-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+}
+
+.bax-features .bax-features-icon-box {
+  width: 52px;
+  height: 52px;
+  border-radius: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.22s ease;
+}
+
+.bax-features .bax-features-card:hover .bax-features-icon-box {
+  transform: scale(1.06);
+}
+
+.bax-features .bax-features-icon-box.teal { background: rgba(15, 118, 110, 0.1); color: #0F766E; }
+.bax-features .bax-features-icon-box.emerald { background: rgba(5, 150, 105, 0.1); color: #059669; }
+.bax-features .bax-features-icon-box.blue { background: rgba(43, 108, 176, 0.1); color: #2B6CB0; }
+.bax-features .bax-features-icon-box.amber { background: rgba(217, 119, 6, 0.1); color: #D97706; }
+.bax-features .bax-features-icon-box.indigo { background: rgba(79, 70, 229, 0.1); color: #4F46E5; }
+.bax-features .bax-features-icon-box.cyan { background: rgba(8, 145, 178, 0.1); color: #0891B2; }
+
+html.dark .bax-features .bax-features-icon-box.teal { color: #5EEAD4; }
+html.dark .bax-features .bax-features-icon-box.emerald { color: #6EE7B7; }
+html.dark .bax-features .bax-features-icon-box.blue { color: #60A5FA; }
+html.dark .bax-features .bax-features-icon-box.amber { color: #FCD34D; }
+html.dark .bax-features .bax-features-icon-box.indigo { color: #A5B4FC; }
+html.dark .bax-features .bax-features-icon-box.cyan { color: #67E8F9; }
+
+.bax-features .bax-features-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--ft-ink-muted);
+}
+
+.bax-features .bax-features-card-title {
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: var(--ft-ink);
+  margin-bottom: 0.65rem;
+  line-height: 1.4;
+}
+
+.bax-features .bax-features-card-desc {
+  font-family: var(--font-amiri), 'Amiri', serif;
+  font-size: 1.02rem;
+  line-height: 1.8;
+  color: var(--ft-ink-soft);
+}
+
+.bax-features .bax-features-card-foot {
+  padding-top: 1rem;
+  border-top: 1px solid var(--ft-border);
+}
+
+.bax-features .bax-features-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ft-teal);
+  text-decoration: none;
+  transition: gap 0.2s ease, color 0.2s ease;
+}
+
+html.dark .bax-features .bax-features-card-link {
+  color: #5EEAD4;
+}
+
+.bax-features .bax-features-card:hover .bax-features-card-link {
+  gap: 0.7rem;
+}
+
+/* ==========================================================================
+   3. Deep Navy-Emerald CTA Banner
+   ========================================================================== */
+.bax-features .bax-features-cta {
+  position: relative;
+  background: linear-gradient(135deg, #0B192A 0%, #0D3A3E 55%, #073B35 100%);
+  border-radius: 1.75rem;
+  padding: 3.25rem 1.75rem;
+  text-align: center;
+  color: #FFFFFF;
+  overflow: hidden;
+  box-shadow: 0 24px 54px -18px rgba(7, 59, 53, 0.55);
+}
+
+.bax-features .bax-features-cta-glow {
+  position: absolute;
+  top: -80px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 520px;
+  height: 240px;
+  background: radial-gradient(circle, rgba(94, 234, 212, 0.22) 0%, transparent 65%);
+  filter: blur(50px);
+  pointer-events: none;
+}
+
+.bax-features .bax-features-cta-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 680px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.bax-features .bax-features-cta-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 1.1rem;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #5EEAD4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.25rem;
+}
+
+.bax-features .bax-features-cta-title {
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+  font-weight: 900;
+  color: #FFFFFF;
+}
+
+.bax-features .bax-features-cta-sub {
+  font-family: var(--font-amiri), 'Amiri', serif;
+  font-size: 1.06rem;
+  line-height: 1.8;
+  color: rgba(204, 251, 241, 0.9);
+  margin-bottom: 0.5rem;
+}
+
+.bax-features .bax-features-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+}
+
+.bax-features .bax-features-btn-white {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.9rem 2.1rem;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+  color: #0F2747;
+  font-size: 0.94rem;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.bax-features .bax-features-btn-white:hover {
+  background-color: #F1F5F9;
+  transform: translateY(-2px);
+}
+
+.bax-features .bax-features-btn-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.9rem 1.8rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+  font-size: 0.92rem;
+  font-weight: 800;
+  text-decoration: none;
+  backdrop-filter: blur(8px);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.bax-features .bax-features-btn-glass:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
+}
+
+/* ==========================================================================
+   4. Mobile Responsiveness Refinements
+   ========================================================================== */
+.bax-features .bax-features-card {
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .bax-features .bax-features-hero {
+    padding: 2.75rem 1rem 3.25rem;
+  }
+
+  .bax-features .bax-features-title {
+    font-size: 1.75rem;
+  }
+
+  .bax-features .bax-features-container {
+    padding: 2rem 1rem 3rem;
+    gap: 2.5rem;
+  }
+
+  .bax-features .bax-features-card {
+    padding: 1.45rem 1.2rem;
+    border-radius: 1.25rem;
+  }
+
+  .bax-features .bax-features-cta {
+    padding: 2.25rem 1.2rem;
+    border-radius: 1.35rem;
+  }
+
+  .bax-features .bax-features-cta-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .bax-features .bax-features-btn-white,
+  .bax-features .bax-features-btn-glass {
+    width: 100%;
+  }
+}

@@ -70,3 +70,8 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# Local agent customizations, scratch scripts, and deployment archives
+.agents/
+scratch/
+deploy_packages/

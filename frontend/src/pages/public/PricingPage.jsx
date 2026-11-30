@@ -93,7 +93,7 @@ const PricingPage = () => {
             }`}
           >
             {plan.isCurrent && (
-              <span className="absolute -top-3.5 right-6 bg-teal-700 text-white text-[11px] font-bold py-1 px-3 rounded-full shadow-xs">
+              <span className="absolute -top-3.5 right-6 bg-teal-700 text-white text-xs font-bold py-1 px-3 rounded-full shadow-xs">
                 {plan.badgeText}
               </span>
             )}
@@ -101,16 +101,16 @@ const PricingPage = () => {
             <div className="space-y-6">
               <div>
                 <h3 className="text-xl font-bold text-slate-950">{plan.name}</h3>
-                <p className="text-xs text-slate-500 font-amiri mt-1">{plan.subtitle}</p>
+                <p className="text-sm text-slate-500 font-cairo mt-1">{plan.subtitle}</p>
               </div>
 
               <div className="space-y-3 pt-2 border-t border-slate-100">
-                <span className="text-xs font-bold text-slate-800 block">المزايا المضمنة:</span>
-                <ul className="space-y-2.5 text-xs text-slate-600">
+                <span className="text-sm font-bold text-slate-800 block">المزايا المضمنة:</span>
+                <ul className="space-y-2.5 text-sm text-slate-600">
                   {plan.features.map((feat, fIdx) => (
                     <li key={fIdx} className="flex items-start gap-2">
                       <CheckCircle2 className={`w-4 h-4 mt-0.5 flex-shrink-0 ${plan.isCurrent ? 'text-teal-700' : 'text-slate-500'}`} />
-                      <span className="font-amiri leading-relaxed">{feat}</span>
+                      <span className="font-cairo leading-relaxed">{feat}</span>
                     </li>
                   ))}
                 </ul>

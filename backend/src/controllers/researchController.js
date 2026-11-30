@@ -1,11 +1,13 @@
+const fs = require('fs');
+const path = require('path');
 const Research = require('../models/Research');
-const TopicModel = require('../models/mysql/TopicModel');
 const ActivityLog = require('../models/ActivityLog');
 const AIService = require('../services/ai/aiService');
 const DocumentBuilder = require('../services/document/documentBuilder');
 const { extractReferencesFromResearch } = require('../services/references/extractor');
 const TOCBuilder = require('../services/toc/tocBuilder');
 const PDFGenerator = require('../services/pdf/pdfGenerator');
+const pdfCacheService = require('../services/pdf/pdfCacheService');
 const config = require('../config/env');
 const {
   normalizeToSemanticTree,
@@ -20,9 +22,45 @@ const {
 } = require('../config/researchFonts');
 const { calculateAcademicYears } = require('../utils/academicYear');
 
+function saveBase64ImageToUploads(base64Str) {
+  if (!base64Str || typeof base64Str !== 'string' || !base64Str.startsWith('data:image/')) {
+    return null;
+  }
+  try {
+    const matches = base64Str.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+    if (!matches) return null;
+    const rawExt = matches[1].toLowerCase();
+    const ext = rawExt === 'jpeg' ? '.jpg' : rawExt === 'svg+xml' ? '.svg' : `.${rawExt}`;
+    const buffer = Buffer.from(matches[2], 'base64');
+    const filename = `logo-${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`;
+    if (!fs.existsSync(config.uploadDir)) {
+      fs.mkdirSync(config.uploadDir, { recursive: true });
+    }
+    const fullPath = path.join(config.uploadDir, filename);
+    fs.writeFileSync(fullPath, buffer);
+    return `/api/uploads/${filename}`;
+  } catch (err) {
+    console.warn('[saveBase64ImageToUploads] Error:', err.message);
+    return null;
+  }
+}
+
+// In-flight project creation locks to prevent duplicate submissions on double-clicks
+const userCreationLocks = new Map();
+
 // 1. Create Research Project
 const createResearch = async (req, res, next) => {
-  try {
+  const userIdStr = String(req.user?._id || req.user?.id || 'anonymous');
+
+  // If user already has an active creation request in flight, reuse the promise
+  if (userCreationLocks.has(userIdStr)) {
+    try {
+      const existing = await userCreationLocks.get(userIdStr);
+      return res.status(200).json(existing);
+    } catch (_) {}
+  }
+
+  const creationPromise = (async () => {
     const { title, borderId, templateId, fontFamily, cover } = req.body;
     const academicYears = calculateAcademicYears();
     const coverData = {
@@ -33,6 +71,18 @@ const createResearch = async (req, res, next) => {
       gregorianYear: academicYears.gregorianYear,
       ...(cover || {})
     };
+
+    if (coverData && typeof coverData.logoUrl === 'string' && coverData.logoUrl.startsWith('data:image/')) {
+      const savedLogo = saveBase64ImageToUploads(coverData.logoUrl);
+      if (savedLogo) {
+        coverData.logoUrl = savedLogo;
+        if (Array.isArray(coverData.coverLayout?.elements)) {
+          coverData.coverLayout.elements = coverData.coverLayout.elements.map(el =>
+            el.id === 'logo' ? { ...el, source: savedLogo } : el
+          );
+        }
+      }
+    }
 
     const research = await Research.create({
       userId: req.user._id,
@@ -54,13 +104,22 @@ const createResearch = async (req, res, next) => {
       details: `إنشاء بحث جديد: "${research.title || 'بدون عنوان'}"`
     });
 
-    return res.status(201).json({
+    return {
       success: true,
       message: 'تم إنشاء مشروع البحث بنجاح',
       data: { research }
-    });
+    };
+  })();
+
+  userCreationLocks.set(userIdStr, creationPromise);
+
+  try {
+    const responsePayload = await creationPromise;
+    return res.status(201).json(responsePayload);
   } catch (err) {
     next(err);
+  } finally {
+    userCreationLocks.delete(userIdStr);
   }
 };
 
@@ -154,6 +213,20 @@ const updateResearch = async (req, res, next) => {
       updates.fontFamily = normalizeFontId(updates.fontFamily);
     }
 
+    if (updates.cover) {
+      if (typeof updates.cover.logoUrl === 'string' && updates.cover.logoUrl.startsWith('data:image/')) {
+        const savedLogo = saveBase64ImageToUploads(updates.cover.logoUrl);
+        if (savedLogo) {
+          updates.cover.logoUrl = savedLogo;
+          if (Array.isArray(updates.cover.coverLayout?.elements)) {
+            updates.cover.coverLayout.elements = updates.cover.coverLayout.elements.map(el =>
+              el.id === 'logo' ? { ...el, source: savedLogo } : el
+            );
+          }
+        }
+      }
+    }
+
     const research = await Research.findOneAndUpdate(
       { _id: req.params.id, userId: req.user._id },
       { $set: updates },
@@ -167,6 +240,9 @@ const updateResearch = async (req, res, next) => {
         message: 'مشروع البحث غير موجود'
       });
     }
+
+    // Invalidate cached PDF on content update
+    pdfCacheService.invalidateCache(req.params.id);
 
     return res.json({
       success: true,
@@ -193,6 +269,8 @@ const deleteResearch = async (req, res, next) => {
         message: 'مشروع البحث غير موجود'
       });
     }
+
+    pdfCacheService.invalidateCache(req.params.id);
 
     return res.json({
       success: true,
@@ -298,12 +376,12 @@ const analyzeIntroduction = async (req, res, next) => {
 
     return res.json({
       success: true,
-        message: `تم استخراج ${canonicalTree.length} عناصر رئيسية في خطة البحث بنجاح`,
+      message: `تم استخراج ${canonicalTree.length} عناصر رئيسية في خطة البحث بنجاح`,
       data: {
         analysis: {
           ...aiResult,
-            tree: canonicalTree,
-            mataleeb: canonicalTree
+          tree: canonicalTree,
+          mataleeb: canonicalTree
         },
         research
       }
@@ -354,8 +432,7 @@ const updateStructure = async (req, res, next) => {
         (research.topics || []).find((et) => et.nodeType === t.nodeType && et.mabhathId === t.mabhathId && et.matlabOrder === t.matlabOrder);
 
       return {
-        id: existing?.id || existing?._id || undefined,
-        _id: existing?._id || existing?.id || undefined,
+        _id: existing?._id || undefined,
         topicId,
         structureNodeId: t.structureNodeId || topicId,
         nodeType: t.nodeType || 'matlab',
@@ -399,6 +476,9 @@ const updateStructure = async (req, res, next) => {
 
     await research.save();
 
+    // Invalidate PDF cache on structure modification
+    pdfCacheService.invalidateCache(req.params.id);
+
     return res.json({
       success: true,
       message: 'تم تأكيد وحفظ هيكلية البحث بنجاح',
@@ -432,7 +512,21 @@ const saveTopic = async (req, res, next) => {
 const saveTopicUnsafe = async (req, res, next) => {
   try {
     const { id, topicId } = req.params;
-    const { rawContent, blocks, footnotes, h1Title, status, nodeType, introPhrase, branches } = req.body;
+    const {
+      rawContent,
+      blocks,
+      footnotes,
+      h1Title,
+      status,
+      nodeType,
+      introPhrase,
+      branches,
+      mabhathId,
+      mabhathTitle,
+      mabhathOrder,
+      matlabOrder,
+      order
+    } = req.body;
 
     const research = await Research.findOne({ _id: id, userId: req.user._id });
     if (!research) {
@@ -442,31 +536,36 @@ const saveTopicUnsafe = async (req, res, next) => {
     const targetId = topicId || req.body.structureNodeId || req.body.topicId;
     let topicIndex = research.topics.findIndex(
       (t) =>
-        t.topicId === targetId ||
-        t.structureNodeId === targetId ||
-        (t._id && t._id.toString() === targetId) ||
-        (req.body.structureNodeId && (t.structureNodeId === req.body.structureNodeId || t.topicId === req.body.structureNodeId))
+        (t.topicId === targetId ||
+          t.structureNodeId === targetId ||
+          (t._id && t._id.toString() === targetId) ||
+          (req.body.structureNodeId && (t.structureNodeId === req.body.structureNodeId || t.topicId === req.body.structureNodeId))) &&
+        (!mabhathId || !t.mabhathId || String(t.mabhathId) === String(mabhathId))
     );
 
-    // Secondary fallback: Match by nodeType and title or order if available
+    // Secondary fallback: Match by nodeType and title or order ONLY within the same mabhath!
     if (topicIndex === -1 && nodeType) {
       topicIndex = research.topics.findIndex(
         (t) =>
           t.nodeType === nodeType &&
+          (!mabhathId || !t.mabhathId || String(t.mabhathId) === String(mabhathId)) &&
           ((h1Title && (t.h1Title === h1Title || t.title === h1Title)) ||
-            (req.body.order !== undefined && t.order === req.body.order))
+            (matlabOrder !== undefined && t.matlabOrder === matlabOrder) ||
+            (order !== undefined && t.order === order))
       );
     }
 
-    let topicRecord;
     if (topicIndex === -1) {
-      topicRecord = new TopicModel({
+      research.topics.push({
         topicId: targetId,
         structureNodeId: targetId,
-        researchId: research.id || research._id,
         nodeType: nodeType || 'matlab',
         introPhrase: introPhrase || '',
-        order: research.topics.length + 1,
+        order: order !== undefined ? order : research.topics.length + 1,
+        mabhathId: mabhathId || null,
+        mabhathTitle: mabhathTitle || null,
+        mabhathOrder: mabhathOrder || null,
+        matlabOrder: matlabOrder || null,
         h1Title: h1Title || `المطلب ${research.topics.length + 1}`,
         status: status || 'in_progress',
         rawContent: rawContent || '',
@@ -474,11 +573,14 @@ const saveTopicUnsafe = async (req, res, next) => {
         footnotes: footnotes || [],
         branches: branches || []
       });
-      research.topics.push(topicRecord);
     } else {
-      topicRecord = research.topics[topicIndex];
+      const topicRecord = research.topics[topicIndex];
       if (h1Title) topicRecord.h1Title = h1Title;
       if (nodeType) topicRecord.nodeType = nodeType;
+      if (mabhathId) topicRecord.mabhathId = mabhathId;
+      if (mabhathTitle) topicRecord.mabhathTitle = mabhathTitle;
+      if (mabhathOrder) topicRecord.mabhathOrder = mabhathOrder;
+      if (matlabOrder) topicRecord.matlabOrder = matlabOrder;
       if (introPhrase !== undefined) topicRecord.introPhrase = introPhrase;
       if (status) topicRecord.status = status;
       if (rawContent !== undefined) topicRecord.rawContent = rawContent;
@@ -518,17 +620,16 @@ const saveTopicUnsafe = async (req, res, next) => {
       lastExportedAt: null
     };
 
-    // Persist the editable topic row independently of the research JSON row.
-    // This avoids deleting/recreating every topic on each keystroke and keeps
-    // stable topic/footnote ownership intact.
-    await topicRecord.save();
-    await research.save({ saveTopics: false });
-    const freshResearch = await Research.findOne({ _id: id, userId: req.user._id });
+    research.markModified('topics');
+    await research.save();
+
+    // Invalidate PDF cache on topic text/footnote save
+    pdfCacheService.invalidateCache(id);
 
     return res.json({
       success: true,
       message: 'تم حفظ القسم والهوامش بنجاح',
-      data: { research: freshResearch || research }
+      data: { research }
     });
   } catch (err) {
     next(err);
@@ -578,9 +679,14 @@ const generateTOC = async (req, res, next) => {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'البحث غير موجود' });
     }
 
-    const isForce = req.query.force === 'true' || req.body?.force === true;
+    let documentModel;
+    try {
+      documentModel = DocumentBuilder.buildDocument(research);
+    } catch (buildErr) {
+      console.warn('[generateTOC] Standard build failed, falling back to algebraic pagination:', buildErr.message);
+      documentModel = DocumentBuilder.buildDocument(research, { useBrowserMeasurement: false });
+    }
 
-    const documentModel = DocumentBuilder.buildDocument(research);
     const updatedResearch = await Research.findOneAndUpdate(
       { _id: req.params.id, userId: req.user._id },
       {
@@ -619,7 +725,13 @@ const getPreview = async (req, res, next) => {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'البحث غير موجود' });
     }
 
-    const documentModel = DocumentBuilder.buildDocument(research);
+    let documentModel;
+    try {
+      documentModel = DocumentBuilder.buildDocument(research);
+    } catch (buildErr) {
+      console.warn('[getPreview] Standard build failed, falling back to algebraic pagination:', buildErr.message);
+      documentModel = DocumentBuilder.buildDocument(research, { useBrowserMeasurement: false });
+    }
 
     return res.json({
       success: true,
@@ -628,6 +740,7 @@ const getPreview = async (req, res, next) => {
       }
     });
   } catch (err) {
+    console.error('[getPreview Error]:', err);
     next(err);
   }
 };
@@ -636,35 +749,68 @@ const getPreview = async (req, res, next) => {
 const uploadLogo = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const research = await Research.findOne({ _id: id, userId: req.user._id });
-    if (!research) {
-      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'البحث غير موجود' });
-    }
+    const isNewOrDraft = !id || id === 'new' || id === 'draft';
 
     if (req.body.action === 'remove') {
-      research.cover.logoUrl = '';
-      await research.save();
+      if (!isNewOrDraft) {
+        const research = await Research.findOne({ _id: id, userId: req.user._id });
+        if (research) {
+          if (!research.cover) research.cover = {};
+          research.cover.logoUrl = '';
+          if (Array.isArray(research.cover.coverLayout?.elements)) {
+            research.cover.coverLayout.elements = research.cover.coverLayout.elements.map(el =>
+              el.id === 'logo' ? { ...el, source: '' } : el
+            );
+          }
+          await research.save();
+          pdfCacheService.invalidateCache(id);
+        }
+      }
       return res.json({
         success: true,
-        message: 'تمت إزالة الشعار بنجاح',
-        data: { logoUrl: '', research }
+        message: 'تمت إزالة الشعار واستعادة الشعار الافتراضي بنجاح',
+        data: { logoUrl: '' }
       });
     }
 
     let logoUrl = '';
     if (req.file) {
-      logoUrl = `/uploads/${req.file.filename}`;
+      logoUrl = `/api/uploads/${req.file.filename}`;
     } else if (req.body.logoUrl) {
-      logoUrl = req.body.logoUrl;
+      if (typeof req.body.logoUrl === 'string' && req.body.logoUrl.startsWith('data:image/')) {
+        const savedLogo = saveBase64ImageToUploads(req.body.logoUrl);
+        logoUrl = savedLogo || req.body.logoUrl;
+      } else {
+        logoUrl = req.body.logoUrl;
+      }
     }
 
-    research.cover.logoUrl = logoUrl;
-    await research.save();
+    if (!logoUrl) {
+      return res.status(400).json({
+        success: false,
+        message: 'لم يتم استلام أي ملف شعار'
+      });
+    }
+
+    if (!isNewOrDraft) {
+      const research = await Research.findOne({ _id: id, userId: req.user._id });
+      if (research) {
+        if (!research.cover) research.cover = {};
+        research.cover.logoUrl = logoUrl;
+        if (Array.isArray(research.cover.coverLayout?.elements)) {
+          research.cover.coverLayout.elements = research.cover.coverLayout.elements.map(el =>
+            el.id === 'logo' ? { ...el, source: logoUrl } : el
+          );
+        }
+        await research.save();
+        pdfCacheService.invalidateCache(id);
+      }
+    }
 
     return res.json({
       success: true,
       message: 'تم حفظ وتحديث الشعار بنجاح',
-      data: { logoUrl, research }
+      data: { logoUrl }
     });
   } catch (err) {
     next(err);
@@ -724,7 +870,7 @@ const applyFullDocument = async (req, res, next) => {
     if (analysis.title) research.title = analysis.title;
     if (analysis.cover) {
       research.cover = {
-        ...research.cover.toObject(),
+        ...(research.cover?.toObject ? research.cover.toObject() : research.cover),
         ...analysis.cover
       };
     }
@@ -794,6 +940,9 @@ const applyFullDocument = async (req, res, next) => {
 
     await research.save();
 
+    // Invalidate PDF cache on full document AI application
+    pdfCacheService.invalidateCache(req.params.id);
+
     return res.json({
       success: true,
       message: 'تم اعتماد وتطبيق نتائج التحليل الذكي على نموذج البحث بنجاح',
@@ -836,38 +985,75 @@ const exportPDF = async (req, res, next) => {
       details: `تصدير ملف PDF للبحث: "${safeTitle}"`
     });
 
-    // Attempt server-side Puppeteer generation if environment supports headless Chrome
+    const safeFilename = encodeURIComponent(safeTitle.replace(/\s+/g, '_'));
+
+    // 1. FAST CACHE CHECK: If authentic PDF exists in cache, stream immediately (< 50ms)
+    const cached = pdfCacheService.getCachedPDF(research);
+    if (cached) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Length', cached.size);
+      res.setHeader('ETag', `"${cached.hash}"`);
+      res.setHeader('Cache-Control', 'private, no-transform, max-age=3600');
+      res.setHeader('Content-Disposition', `attachment; filename="research_${research._id}.pdf"; filename*=UTF-8''${safeFilename}.pdf`);
+      return fs.createReadStream(cached.filePath).pipe(res);
+    }
+
+    // 2. Generate server-side with managed Puppeteer pool (caches result automatically)
     let pdfBuffer = null;
     try {
       pdfBuffer = await PDFGenerator.generatePDF(research);
     } catch (pdfErr) {
-      console.warn('[PDFGenerator: headless chrome unavailable or failed, switching to direct print]:', pdfErr.message);
+      console.warn('[PDFGenerator fast check failed, proceeding to direct client serving]:', pdfErr.message);
     }
 
     if (pdfBuffer && Buffer.isBuffer(pdfBuffer) && pdfBuffer.length > 1000) {
-      const safeFilename = encodeURIComponent(safeTitle.replace(/\s+/g, '_'));
       res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Length', pdfBuffer.length);
+      res.setHeader('Cache-Control', 'private, no-transform, max-age=3600');
       res.setHeader('Content-Disposition', `attachment; filename="research_${research._id}.pdf"; filename*=UTF-8''${safeFilename}.pdf`);
       return res.send(pdfBuffer);
     }
 
-    // Graceful fallback for shared hosting environments without GUI/Chromium libraries:
-    // Returns 200 with direct print instructions
     return res.status(200).json({
       success: true,
-      useDirectPrint: true,
-      printUrl: `/api/researches/${research._id}/pdf/html?autoPrint=1`,
-      title: safeTitle,
-      message: 'تم تجهيز مستند البحث للطباعة والحفظ بصيغة PDF'
+      useClientGenerator: true,
+      message: 'تم تجهيز المستند للتوليد المباشر'
     });
   } catch (err) {
     console.error('[PDF Export Controller Error]:', err);
     return res.status(200).json({
       success: true,
-      useDirectPrint: true,
-      printUrl: `/api/researches/${req.params.id}/pdf/html?autoPrint=1`,
-      message: 'تم تجهيز مستند البحث للطباعة والحفظ بصيغة PDF'
+      useClientGenerator: true,
+      message: 'تم تجهيز المستند للتوليد المباشر'
     });
+  }
+};
+
+// 16.1. Get PDF Status (checks if pre-generated cache is ready)
+const getPDFStatus = async (req, res, next) => {
+  try {
+    const research = await Research.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!research) {
+      return res.status(404).json({
+        success: false,
+        code: 'NOT_FOUND',
+        message: 'مشروع البحث غير موجود أو لا تملك صلاحية الوصول إليه'
+      });
+    }
+
+    const cached = pdfCacheService.getCachedPDF(research);
+    return res.json({
+      success: true,
+      data: {
+        isCached: !!cached,
+        size: cached?.size || null,
+        hash: cached?.hash || null,
+        totalPages: research.documentMetadata?.totalPages || null,
+        updatedAt: research.updatedAt
+      }
+    });
+  } catch (err) {
+    next(err);
   }
 };
 
@@ -884,8 +1070,16 @@ const getPrintableHTML = async (req, res, next) => {
     if (!research.cover) research.cover = {};
     if (!research.cover.title) research.cover.title = research.title;
 
-    const documentModel = DocumentBuilder.buildDocument(research);
-    const html = PDFGenerator.buildDocumentHTML(documentModel);
+    let documentModel;
+    try {
+      documentModel = DocumentBuilder.buildDocument(research);
+    } catch (buildErr) {
+      console.warn('[getPrintableHTML] Falling back to algebraic pagination:', buildErr.message);
+      documentModel = DocumentBuilder.buildDocument(research, { useBrowserMeasurement: false });
+    }
+
+    const isDirectPrint = req.query.standalone === '1' ? false : (req.query.autoPrint === '1' || req.query.banner === '1');
+    const html = PDFGenerator.buildDocumentHTML(documentModel, { isDirectPrint });
 
     return res.send(html);
   } catch (err) {
@@ -909,6 +1103,56 @@ const getResearchFonts = async (req, res, next) => {
   }
 };
 
+// 19. Al-Maktaba Al-Shamela AI Assistant Query
+const queryShamela = async (req, res, next) => {
+  try {
+    const { query, context, model } = req.body || {};
+    if (!query || typeof query !== 'string' || !query.trim()) {
+      return res.status(400).json({
+        success: false,
+        code: 'VALIDATION_ERROR',
+        message: 'يرجى إدخال نص السؤال أو المسألة المراد البحث عنها في المكتبة الشاملة'
+      });
+    }
+
+    const researchId = req.params?.id || req.body?.researchId || null;
+    let enrichedContext = context;
+
+    if (researchId && (!context || typeof context !== 'object' || !context.researchTitle)) {
+      try {
+        const research = await Research.findOne({
+          _id: researchId,
+          userId: req.user?._id
+        });
+        if (research) {
+          enrichedContext = {
+            researchTitle: research.cover?.title || research.title,
+            ...(typeof context === 'object' ? context : { userContext: context })
+          };
+        }
+      } catch (_) {
+        // Fallback to provided context
+      }
+    }
+
+    const result = await AIService.queryShamela({
+      query: query.trim(),
+      context: enrichedContext,
+      model,
+      userId: req.user?._id || req.user?.id,
+      researchId
+    });
+
+    return res.json({
+      success: true,
+      message: 'تم استخراج وتحرير المسألة من المكتبة الشاملة بنجاح',
+      data: result
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   createResearch,
   listResearches,
@@ -926,7 +1170,8 @@ module.exports = {
   analyzeFullDocument,
   applyFullDocument,
   exportPDF,
+  getPDFStatus,
   getPrintableHTML,
-  getResearchFonts
+  getResearchFonts,
+  queryShamela
 };
-

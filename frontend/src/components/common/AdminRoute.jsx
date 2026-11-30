@@ -2,10 +2,22 @@ import React from 'react';
 import { Navigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../features/auth/AuthContext';
 import { ShieldAlert, ArrowLeft, Home } from 'lucide-react';
+import ErrorBoundary from './ErrorBoundary';
 
 const AdminRoute = ({ children, requiredRole }) => {
-  const { user, isAuthenticated, isAdmin, isSuperAdmin } = useAuth();
+  const { user, isAuthenticated, isAdmin, isSuperAdmin, loading } = useAuth();
   const location = useLocation();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-3 border-orange-500 border-t-transparent rounded-full animate-spin" />
+          <span className="text-stone-500 text-xs font-bold">Checking permissions...</span>
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <Navigate to={`/login?redirect=${encodeURIComponent(location.pathname)}`} replace />;
@@ -62,7 +74,7 @@ const AdminRoute = ({ children, requiredRole }) => {
     );
   }
 
-  return children;
+  return <ErrorBoundary>{children}</ErrorBoundary>;
 };
 
 export default AdminRoute;

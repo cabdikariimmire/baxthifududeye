@@ -1,18 +1,174 @@
-import React, { useState, useEffect } from 'react';
-import { Sparkles, Plus, Trash2, ArrowLeft, ArrowRight, BookMarked, RefreshCw, CheckCircle2, ArrowUpDown } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Sparkles,
+  Plus,
+  Trash2,
+  ArrowLeft,
+  ArrowRight,
+  BookMarked,
+  RefreshCw,
+  CheckCircle2,
+  ArrowUpDown,
+  BookOpen
+} from 'lucide-react';
 import A4Page from '../../../components/common/A4Page';
 import A4ScaleWrapper from '../../../components/common/A4ScaleWrapper';
 import { paginateReferencesContent } from '../../../utils/paginationHelper';
 import api from '../../../services/api';
 
-const Step7References = ({ research, onSave, onNext, onPrev }) => {
-  const [references, setReferences] = useState(
-    Array.isArray(research?.references) ? research.references : []
-  );
+const Step7References = ({
+  research,
+  onSave,
+  onNext,
+  onPrev,
+  onRegisterShamelaHandler,
+  onOpenShamela
+}) => {
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+
+  const researchId = research?._id || research?.id || 'draft';
+  const getCachedReferences = () => {
+    try {
+      const stored = localStorage.getItem(`rese_references_${researchId}`);
+      if (stored) return JSON.parse(stored);
+    } catch (e) {}
+    return null;
+  };
+
+  const cached = getCachedReferences();
+
+  const [references, setReferences] = useState(() => {
+    if (Array.isArray(research?.references) && research.references.length > 0) {
+      return research.references;
+    }
+    if (Array.isArray(cached) && cached.length > 0) {
+      return cached;
+    }
+    return [];
+  });
 
   const [generating, setGenerating] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const isDirtyRef = useRef(false);
+  const autosaveTimerRef = useRef(null);
+  const initialMountRef = useRef(true);
+  const latestReferencesRef = useRef(references);
+  latestReferencesRef.current = references;
+
+  const syncLocalStorage = (refs) => {
+    try {
+      localStorage.setItem(`rese_references_${researchId}`, JSON.stringify(refs));
+    } catch (e) {}
+  };
+
+  // Sync state if research prop updates from parent with non-empty references (auto-sorted alphabetically in background)
+  useEffect(() => {
+    if (Array.isArray(research?.references) && research.references.length > 0 && !isDirtyRef.current) {
+      const sorted = sortArabicReferences(research.references).map((r, i) => ({ ...r, order: i + 1 }));
+      setReferences(sorted);
+    }
+  }, [research?.references]);
+
+  // Debounced auto-save (400ms)
+  useEffect(() => {
+    if (initialMountRef.current) {
+      initialMountRef.current = false;
+      return undefined;
+    }
+    isDirtyRef.current = true;
+    syncLocalStorage(references);
+    clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = setTimeout(() => {
+      const validRefs = references
+        .filter((r) => (r.book && r.book.trim() !== '') || (r.displayText && r.displayText.trim() !== ''));
+      onSaveRef.current?.({
+        references: validRefs
+      });
+      isDirtyRef.current = false;
+    }, 400);
+    return () => clearTimeout(autosaveTimerRef.current);
+  }, [references]);
+
+  // Flush on unmount so stepping back or using Stepper never drops references data
+  useEffect(() => {
+    return () => {
+      clearTimeout(autosaveTimerRef.current);
+      if (isDirtyRef.current) {
+        isDirtyRef.current = false;
+        const validRefs = latestReferencesRef.current
+          .filter((r) => (r.book && r.book.trim() !== '') || (r.displayText && r.displayText.trim() !== ''));
+        onSaveRef.current?.({
+          references: validRefs
+        });
+      }
+    };
+  }, []);
+
+  // Handle direct insertion from Shamela AI Assistant into References
+  const handleShamelaInsert = (payload) => {
+    const { source, footnote, content } = payload;
+    let entryText = '';
+    let authorText = '';
+    let bookName = '';
+
+    if (source?.bookName) {
+      bookName = source.bookName.trim();
+      authorText = (source.author || '').trim();
+      entryText = authorText ? `${bookName}، ${authorText}` : bookName;
+      if (source.edition) entryText += `، ${source.edition}`;
+      if (source.volume) entryText += `، ${source.volume}`;
+      if (source.page) entryText += `، ${source.page}`;
+    } else if (footnote) {
+      entryText = footnote.trim();
+      bookName = footnote.split('،')[0].trim();
+    } else if (content) {
+      entryText = content.slice(0, 120).trim();
+      bookName = entryText;
+    }
+
+    if (!entryText) return;
+
+    const currentRefs = latestReferencesRef.current || [];
+    // Prevent duplicate entries
+    const alreadyExists = currentRefs.some(
+      (r) =>
+        (r.book && r.book.includes(bookName)) ||
+        (r.displayText && r.displayText.includes(bookName))
+    );
+
+    if (!alreadyExists) {
+      const newRef = {
+        order: currentRefs.length + 1,
+        book: entryText,
+        displayText: entryText,
+        author: authorText
+      };
+      const updated = sortArabicReferences([...currentRefs, newRef]).map((r, i) => ({
+        ...r,
+        order: i + 1
+      }));
+      setReferences(updated);
+      latestReferencesRef.current = updated;
+      syncLocalStorage(updated);
+      isDirtyRef.current = false;
+      clearTimeout(autosaveTimerRef.current);
+      onSaveRef.current?.({ references: updated });
+    }
+  };
+
+  useEffect(() => {
+    if (onRegisterShamelaHandler) {
+      return onRegisterShamelaHandler({
+        getContext: () => ({
+          currentMabhath: 'المصادر والمراجع',
+          currentMatlab: 'قائمة المصادر والمراجع',
+          currentContent: ''
+        }),
+        onInsertDirectly: handleShamelaInsert
+      });
+    }
+  }, [onRegisterShamelaHandler]);
 
   // Trigger auto-extraction on mount if empty and topics or branches have footnotes
   useEffect(() => {
@@ -21,18 +177,23 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
         (t.footnotes && t.footnotes.length > 0) ||
         (t.branches && t.branches.some((b) => b.footnotes && b.footnotes.length > 0))
     );
-    if ((!research?.references || research.references.length === 0) && hasFootnotes) {
+    if ((!research?.references || research.references.length === 0) && references.length === 0 && hasFootnotes) {
       handleAutoGenerateReferences();
     }
   }, []);
 
   const handleAutoGenerateReferences = async () => {
+    const targetId = research?._id || research?.id;
+    if (!targetId || targetId === 'draft' || targetId === 'new') return;
     setGenerating(true);
     setError(null);
     try {
-      const res = await api.post(`/researches/${research._id}/references/generate`);
+      const res = await api.post(`/researches/${targetId}/references/generate`);
       if (res.data.success && res.data.data.references?.length > 0) {
-        setReferences(res.data.data.references);
+        const sorted = sortArabicReferences(res.data.data.references).map((r, i) => ({ ...r, order: i + 1 }));
+        setReferences(sorted);
+        syncLocalStorage(sorted);
+        onSaveRef.current?.({ references: sorted });
       }
     } catch (err) {
       console.warn('Auto reference extraction error:', err);
@@ -42,6 +203,7 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
   };
 
   const handleRefChange = (idx, val) => {
+    isDirtyRef.current = true;
     const updated = [...references];
     updated[idx].book = val;
     updated[idx].displayText = val;
@@ -49,6 +211,7 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
   };
 
   const handleAddReference = () => {
+    isDirtyRef.current = true;
     const newOrder = references.length + 1;
     setReferences([
       ...references,
@@ -57,6 +220,7 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
   };
 
   const handleDeleteReference = (idx) => {
+    isDirtyRef.current = true;
     const updated = references.filter((_, i) => i !== idx).map((r, i) => ({
       ...r,
       order: i + 1
@@ -85,6 +249,7 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
   };
 
   const handleSortReferences = () => {
+    isDirtyRef.current = true;
     const sorted = sortArabicReferences(references).map((r, i) => ({
       ...r,
       order: i + 1
@@ -92,28 +257,29 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
     setReferences(sorted);
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setSaving(true);
-    try {
-      const validRefs = references
-        .filter((r) => (r.book && r.book.trim() !== '') || (r.displayText && r.displayText.trim() !== ''));
+    clearTimeout(autosaveTimerRef.current);
+    isDirtyRef.current = false;
+    const validRefs = references
+      .filter((r) => (r.book && r.book.trim() !== '') || (r.displayText && r.displayText.trim() !== ''));
 
-      const sortedRefs = sortArabicReferences(validRefs).map((r, idx) => ({
-        ...r,
-        order: idx + 1,
-        book: r.book || r.displayText,
-        displayText: r.displayText || r.book
-      }));
+    const sortedRefs = sortArabicReferences(validRefs).map((r, idx) => ({
+      ...r,
+      order: idx + 1,
+      book: r.book || r.displayText,
+      displayText: r.displayText || r.book
+    }));
 
-      await onSave({
-        references: sortedRefs,
-        currentStep: 7
-      });
-      if (onNext) onNext();
-    } finally {
-      setSaving(false);
-    }
+    syncLocalStorage(sortedRefs);
+
+    // Non-blocking progressive save — 0ms instant transition
+    onSaveRef.current?.({
+      references: sortedRefs,
+      currentStep: 7
+    });
+
+    if (onNext) onNext();
   };
 
   const referencesStartPageNumber = (research?.topics?.length || 3) + 4;
@@ -130,7 +296,7 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
     <div className="space-y-8 w-full">
       {/* ═══════ EDITOR / FORM CONTROLS (TOP) ═══════ */}
       <div className="max-w-4xl mx-auto w-full space-y-6">
-        <form onSubmit={handleSubmit} className="bg-white rounded-xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+        <form onSubmit={handleSubmit} className="studio-panel bg-white rounded-xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
               <div className="flex items-center gap-2">
@@ -148,16 +314,17 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={handleSortReferences}
-                disabled={references.length <= 1}
-                className="btn btn-secondary text-xs"
-                title="إعادة الترتيب أبجدياً"
-              >
-                <ArrowUpDown className="w-3.5 h-3.5 text-teal-700" />
-                <span>ترتيب أبجدي</span>
-              </button>
+              {onOpenShamela && (
+                <button
+                  type="button"
+                  onClick={onOpenShamela}
+                  className="btn btn-secondary text-xs border border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 flex items-center gap-1.5 font-cairo shadow-xs transition-all cursor-pointer"
+                  title="البحث في المكتبة الشاملة واستيراد توثيق المصادر والمراجع"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>جلب وتعبئة من الشاملة 📚</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -220,7 +387,8 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
                       rows={2}
                       value={ref.displayText || ref.book}
                       onChange={(e) => handleRefChange(idx, e.target.value)}
-                      className="textarea-field font-amiri text-base leading-relaxed bg-white text-slate-800"
+                      className="textarea-field font-amiri text-base leading-[1.5] bg-white text-slate-800"
+                      style={{ lineHeight: '1.5' }}
                       placeholder="بيانات المرجع كاملة..."
                     />
                   </div>
@@ -250,10 +418,9 @@ const Step7References = ({ research, onSave, onNext, onPrev }) => {
 
             <button
               type="submit"
-              disabled={saving}
-              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5"
+              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5 cursor-pointer"
             >
-              <span>{saving ? 'جاري الحفظ...' : 'حفظ ومتابعة للفهرس'}</span>
+              <span>حفظ ومتابعة للفهرس</span>
               <ArrowLeft className="w-4 h-4" />
             </button>
           </div>

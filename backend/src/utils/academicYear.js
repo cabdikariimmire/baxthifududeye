@@ -1,7 +1,7 @@
 /**
  * Dynamic Academic Year Calculation
  * Beginning of academic year is September 1.
- * - Gregorian: Start year to end year (e.g. August 2026 -> 2025–2026, September 1, 2026 -> 2026–2027)
+ * - Gregorian: Start year to end year (e.g. August 2026 -> 2025 - 2026, September 1, 2026 -> 2026 - 2027)
  * - Hijri: Calculated dynamically based on proper Gregorian-to-Hijri conversion.
  */
 
@@ -19,6 +19,29 @@ function getHijriYear(date = new Date()) {
   return Math.round((gYear - 622) * 1.030684);
 }
 
+/**
+ * Robustly normalizes and formats Hijri academic year string
+ * e.g. '1448–1449هـ' or 'ـ1449-1448' -> '1448 - 1449 هـ'
+ */
+function formatHijriYearDisplay(val) {
+  if (!val || typeof val !== 'string') return '';
+  let str = val.trim();
+  const digits = str.match(/\d{4}/g);
+  if (digits && digits.length >= 2) {
+    const y1 = Math.min(parseInt(digits[0], 10), parseInt(digits[1], 10));
+    const y2 = Math.max(parseInt(digits[0], 10), parseInt(digits[1], 10));
+    return `${y1} - ${y2} هـ`;
+  } else if (digits && digits.length === 1) {
+    const y1 = parseInt(digits[0], 10);
+    return `${y1} - ${y1 + 1} هـ`;
+  }
+  str = str.replace(/([0-9])([هـ])/g, '$1 $2');
+  if (!str.includes('هـ') && !str.includes('ه')) {
+    str = `${str} هـ`;
+  }
+  return str;
+}
+
 function calculateAcademicYears(date = new Date()) {
   const d = date instanceof Date ? date : new Date(date);
   const year = d.getFullYear();
@@ -26,13 +49,15 @@ function calculateAcademicYears(date = new Date()) {
   // Academic year begins September 1
   const startGregorian = month >= 8 ? year : year - 1;
   const endGregorian = startGregorian + 1;
-  const gregorianYear = `${startGregorian}–${endGregorian}`;
+  const gregorianYear = `${startGregorian} - ${endGregorian}`;
 
   // Start date of this academic year: September 1 of start year
   const startHijri = getHijriYear(new Date(startGregorian, 8, 1));
   // End date of this academic year: August 31 of end year
   const endHijri = getHijriYear(new Date(endGregorian, 7, 31));
-  const academicYear = startHijri === endHijri ? `${startHijri}–${startHijri + 1}هـ` : `${startHijri}–${endHijri}هـ`;
+  const academicYear = startHijri === endHijri
+    ? `${startHijri} - ${startHijri + 1} هـ`
+    : `${startHijri} - ${endHijri} هـ`;
 
   return {
     gregorianYear,
@@ -46,5 +71,6 @@ function calculateAcademicYears(date = new Date()) {
 
 module.exports = {
   getHijriYear,
-  calculateAcademicYears
+  calculateAcademicYears,
+  formatHijriYearDisplay
 };

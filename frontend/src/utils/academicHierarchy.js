@@ -130,8 +130,7 @@ export const stripAcademicPrefix = (text = '') => {
 export const normalizePlanHeadingLine = (line = '') => {
   return String(line)
     .replace(/^\s*#{1,6}\s*/, '')
-    .replace(/^\s*[-*+•]\s+/, '')
-    .replace(/^\s*\d+[.)]\s+/, '')
+    .replace(/^[\s.*+•\-–—\d.)\]]+/g, '')
     .replace(/^\s*(?:\*\*|__)+/, '')
     .replace(/(?:\*\*|__)+\s*$/, '')
     .replace(/\*\*/g, '')
@@ -349,7 +348,8 @@ export function normalizeToSemanticTree(rawStructure, options = {}) {
           parentId: null,
           order: mbIdx + 1,
           children: (mb.children || []).map((m, mIdx) => {
-            const mId = m.id || `matlab-${mbId}-${mIdx + 1}`;
+            const rawMId = String(m.id || `matlab-${mIdx + 1}`);
+            const mId = rawMId.includes(String(mbId)) ? rawMId : `${mbId}-${rawMId}`;
             const cleanMTitle = titleValue(m.title);
             return {
               id: mId,
@@ -425,7 +425,8 @@ export function normalizeToSemanticTree(rawStructure, options = {}) {
         const childItems = item.children || item.mataleeb || [];
         childItems.forEach((cItem, cIdx) => {
           const cTitle = titleValue(cItem.title || cItem.text || '');
-          const mId = cItem.id || `matlab-${mbNode.id}-${cIdx + 1}`;
+          const rawMId = String(cItem.id || `matlab-${cIdx + 1}`);
+          const mId = rawMId.includes(String(mbNode.id)) ? rawMId : `${mbNode.id}-${rawMId}`;
           const matlabNode = {
             id: mId,
             type: ACADEMIC_LEVELS.MATALAB,
@@ -461,7 +462,8 @@ export function normalizeToSemanticTree(rawStructure, options = {}) {
           mabhathList.push(targetMb);
         }
 
-        const mId = item.id || item.topicId || `matlab-${targetMb.id}-${targetMb.children.length + 1}`;
+        const rawMId = String(item.id || item.topicId || `matlab-${targetMb.children.length + 1}`);
+        const mId = rawMId.includes(String(targetMb.id)) ? rawMId : `${targetMb.id}-${rawMId}`;
         const matlabNode = {
           id: mId,
           type: ACADEMIC_LEVELS.MATALAB,
@@ -595,7 +597,7 @@ export const resolveAcademicHeadingStyle = (blockOrText, highestLevel = ACADEMIC
       fontSize: '16pt',
       fontWeight: 'normal',
       textAlign: 'justify',
-      lineHeight: '1.55',
+      lineHeight: '1.5',
       fontFamily: 'Amiri, serif',
       direction: 'rtl',
       className: 'page-body-p'
@@ -684,21 +686,23 @@ export function flattenSemanticTreeToTopics(tree = [], options = {}) {
         globalTopicIndex++;
         const matlabOrdinal = getArabicOrdinal(mIdx + 1);
         const matlabFormatted = `المطلب ${matlabOrdinal}: ${matlab.title}`;
+        const rawMId = String(matlab.id || `matlab-${mIdx + 1}`);
+        const uniqueMatlabId = rawMId.includes(String(mabhath.id)) ? rawMId : `${mabhath.id}-${rawMId}`;
 
         const branchesFormatted = (matlab.children || []).map((b, bIdx) => {
           const bOrdinal = getArabicOrdinal(bIdx + 1);
           return {
-            id: b.id || `branch-${matlab.id || globalTopicIndex}-${bIdx + 1}`,
+            id: b.id || `branch-${uniqueMatlabId}-${bIdx + 1}`,
             type: ACADEMIC_LEVELS.BRANCH,
             title: `الفرع ${bOrdinal}: ${b.title}`,
             order: b.order || bIdx + 1,
-            parentId: matlab.id || `topic-${globalTopicIndex}`
+            parentId: uniqueMatlabId
           };
         });
 
         topics.push({
-          topicId: matlab.id || `topic-${globalTopicIndex}`,
-          structureNodeId: matlab.id || `topic-${globalTopicIndex}`,
+          topicId: uniqueMatlabId,
+          structureNodeId: uniqueMatlabId,
           nodeType: ACADEMIC_LEVELS.MATALAB,
           order: globalTopicIndex,
           h1Title: matlabFormatted,

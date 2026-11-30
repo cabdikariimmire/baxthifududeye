@@ -1,5 +1,6 @@
 const path = require('path');
 const fs = require('fs');
+const config = require('../../config/env');
 
 const DEFAULT_LOGO_URL = '/default_university_logo.png';
 const DEFAULT_LOGO_FILE_PATH = path.resolve(__dirname, '../../../uploads/default_university_logo.png');
@@ -30,7 +31,11 @@ function isCustomLogo(logoUrl) {
  */
 function resolveLogoUrl(logoUrl) {
   if (isCustomLogo(logoUrl)) {
-    return logoUrl.trim();
+    const clean = logoUrl.trim();
+    if (clean.startsWith('/uploads/')) {
+      return `/api${clean}`;
+    }
+    return clean;
   }
   return DEFAULT_LOGO_URL;
 }
@@ -38,6 +43,7 @@ function resolveLogoUrl(logoUrl) {
 function getDefaultLogoPath() {
   const candidates = [
     DEFAULT_LOGO_FILE_PATH,
+    path.resolve(config.uploadDir, 'default_university_logo.png'),
     path.resolve(__dirname, '../../../../frontend/public/default_university_logo.png'),
     path.resolve(__dirname, '../../../../frontend/dist/default_university_logo.png'),
     path.resolve(__dirname, '../../../uploads/default_university_logo.png'),
@@ -66,7 +72,10 @@ function resolveLogoFilePath(logoUrl) {
       return null;
     }
     const filename = path.basename(cleanUrl);
+    const relativeClean = cleanUrl.replace(/^\/api\/uploads\//, '').replace(/^\/uploads\//, '').replace(/^\//, '');
     const candidates = [
+      path.resolve(config.uploadDir, filename),
+      path.resolve(config.uploadDir, relativeClean),
       path.resolve(__dirname, '../../..', cleanUrl.replace(/^\//, '')),
       path.resolve(__dirname, '../../../uploads', filename),
       path.resolve(process.cwd(), 'uploads', filename),

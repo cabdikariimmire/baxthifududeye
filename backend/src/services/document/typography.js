@@ -30,7 +30,7 @@ const TYPOGRAPHY = {
     footnote: 24        // 12pt * 2
   },
   lineHeights: {
-    body: 1.55,
+    body: 1.5,
     headings: 1.35,
     footnotes: 1.35
   },

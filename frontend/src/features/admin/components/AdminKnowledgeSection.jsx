@@ -308,7 +308,7 @@ const AdminKnowledgeSection = () => {
                       {entry.title}
                     </h4>
                     {entry.relatedVideo && entry.relatedVideo !== 'none' && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg">
                         <Video className="w-3 h-3" />
                         {entry.relatedVideo === 'video1'
                           ? 'فيديو 1: البحث عن المعلومات'
@@ -372,11 +372,11 @@ const AdminKnowledgeSection = () => {
               {/* Keywords Tag List */}
               {Array.isArray(entry.keywords) && entry.keywords.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-3 mt-3 border-t border-slate-100/70">
-                  <span className="text-[11px] font-bold text-slate-400">الكلمات المفتاحية:</span>
+                  <span className="text-xs font-bold text-slate-400">الكلمات المفتاحية:</span>
                   {entry.keywords.map((kw, idx) => (
                     <span
                       key={idx}
-                      className="text-[10px] sm:text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md"
+                      className="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md"
                     >
                       {kw}
                     </span>
@@ -505,7 +505,7 @@ const AdminKnowledgeSection = () => {
                   placeholder="حاشية، footnote، هامش، توثيق، مصدر، رقم"
                   className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 font-medium focus:outline-none focus:border-[#0F8F83] focus:ring-1 focus:ring-[#0F8F83]"
                 />
-                <p className="text-[11px] text-slate-400 font-tajawal">
+                <p className="text-xs text-slate-400 font-tajawal">
                   تساعد الكلمات المفتاحية في مطابقة استفسارات الباحثين بالعربية والصومالية والإنجليزية.
                 </p>
               </div>

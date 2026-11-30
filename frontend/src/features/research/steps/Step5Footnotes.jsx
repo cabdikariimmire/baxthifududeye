@@ -5,6 +5,12 @@ import A4ScaleWrapper from '../../../components/common/A4ScaleWrapper';
 import { paginateTopicContent } from '../../../utils/paginationHelper';
 import api from '../../../services/api';
 
+const ARABIC_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+const toArabicIndicDigits = (num) => {
+  if (num === null || num === undefined) return '';
+  return String(num).replace(/\d/g, (d) => ARABIC_INDIC_DIGITS[parseInt(d, 10)]);
+};
+
 const Step5Footnotes = ({ research, onSave, onNext, onPrev }) => {
   const topics = research?.topics || [];
   const [activeTopicIndex, setActiveTopicIndex] = useState(0);
@@ -21,7 +27,7 @@ const Step5Footnotes = ({ research, onSave, onNext, onPrev }) => {
       return currentTopic.footnotes.map((fn, idx) => ({
         footnoteId: fn.footnoteId || `fn-${currentTopic.topicId}-${idx + 1}`,
         number: idx + 1,
-        marker: `(${idx + 1})`,
+        marker: `(${toArabicIndicDigits(idx + 1)})`,
         text: fn.text || ''
       }));
     }
@@ -39,7 +45,7 @@ const Step5Footnotes = ({ research, onSave, onNext, onPrev }) => {
           t.footnotes.map((fn, idx) => ({
             footnoteId: fn.footnoteId || `fn-${t.topicId}-${idx + 1}`,
             number: idx + 1,
-            marker: `(${idx + 1})`,
+            marker: `(${toArabicIndicDigits(idx + 1)})`,
             text: fn.text || ''
           }))
         );
@@ -69,7 +75,7 @@ const Step5Footnotes = ({ research, onSave, onNext, onPrev }) => {
       {
         footnoteId: newFnId,
         number: newNumber,
-        marker: `(${newNumber})`,
+        marker: `(${toArabicIndicDigits(newNumber)})`,
         text: ''
       }
     ]);
@@ -91,7 +97,7 @@ const Step5Footnotes = ({ research, onSave, onNext, onPrev }) => {
     const renumbered = remaining.map((fn, idx) => ({
       ...fn,
       number: idx + 1,
-      marker: `(${idx + 1})`
+      marker: `(${toArabicIndicDigits(idx + 1)})`
     }));
     setFootnotes(renumbered);
   };
@@ -164,7 +170,7 @@ const Step5Footnotes = ({ research, onSave, onNext, onPrev }) => {
                 <span>{t.h1Title || `المطلب ${idx + 1}`}</span>
                 {t.footnotes?.length > 0 && (
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                       activeTopicIndex === idx
                         ? 'bg-teal-800 text-teal-100'
                         : 'bg-slate-100 text-slate-600'
@@ -178,14 +184,14 @@ const Step5Footnotes = ({ research, onSave, onNext, onPrev }) => {
           </div>
         )}
 
-        <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-5">
+        <div className="studio-panel bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-5">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h2 className="text-xl font-bold text-slate-900 font-cairo flex items-center gap-2">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-cairo flex items-center gap-2">
                 <Hash className="w-5 h-5 text-teal-700" />
                 <span>٥. إدارة وتوثيق الهوامش (Footnotes)</span>
               </h2>
-              <p className="text-xs text-slate-500 font-amiri mt-1">
+              <p className="text-xs sm:text-sm text-slate-500 font-cairo mt-1">
                 توثيق المراجع والمصادر بدقة أسفل الصفحة الأكاديمية A4 مع خط فاصل 38 ملم
               </p>
             </div>
@@ -193,7 +199,7 @@ const Step5Footnotes = ({ research, onSave, onNext, onPrev }) => {
             <button
               type="button"
               onClick={handleAddFootnote}
-              className="btn btn-secondary text-xs px-3 py-1.5"
+              className="btn btn-secondary text-sm font-semibold px-3.5 py-2"
             >
               <Plus className="w-4 h-4 text-teal-700" />
               <span>إضافة هامش جديد</span>
@@ -205,13 +211,13 @@ const Step5Footnotes = ({ research, onSave, onNext, onPrev }) => {
               <div className="text-center py-10 bg-slate-50 border border-dashed border-slate-200 rounded-xl">
                 <BookOpen className="w-8 h-8 text-slate-400 mx-auto mb-2" />
                 <div className="text-sm font-bold text-slate-600 font-cairo">لا توجد هوامش مسجلة لهذا المطلب بعد</div>
-                <p className="text-xs text-slate-400 font-amiri mt-1">
+                <p className="text-xs sm:text-sm text-slate-500 font-cairo mt-1">
                   يمكنك إضافة هامش جديد يدوياً أو سيتم استخراجه تلقائياً من محتوى المطلب
                 </p>
                 <button
                   type="button"
                   onClick={handleAddFootnote}
-                  className="btn btn-primary text-xs mt-4"
+                  className="btn btn-primary text-sm font-bold mt-4"
                 >
                   <Plus className="w-4 h-4" />
                   <span>إضافة أول هامش</span>
@@ -224,7 +230,7 @@ const Step5Footnotes = ({ research, onSave, onNext, onPrev }) => {
                   className="p-3.5 bg-slate-50/60 rounded-xl border border-slate-200/80 flex items-start gap-3 hover:bg-white transition-all group"
                 >
                   <div className="w-7 h-7 rounded-lg bg-teal-50 text-teal-800 font-bold text-xs flex items-center justify-center flex-shrink-0 font-amiri border border-teal-200 mt-1">
-                    ({idx + 1})
+                    ({toArabicIndicDigits(idx + 1)})
                   </div>
 
                   <div className="flex-1 space-y-1">
@@ -233,7 +239,8 @@ const Step5Footnotes = ({ research, onSave, onNext, onPrev }) => {
                       value={fn.text}
                       onChange={(e) => handleFootnoteChange(idx, e.target.value)}
                       placeholder="اكتب بيانات المرجع (اسم الكتاب، المؤلف، دار النشر، الجزء، الصفحة)..."
-                      className="w-full p-2.5 rounded-lg border border-slate-200 focus:border-teal-700 focus:ring-1 focus:ring-teal-700/20 bg-white font-amiri text-[13pt] leading-relaxed text-slate-900 resize-y outline-none"
+                      className="w-full p-2.5 rounded-lg border border-slate-200 focus:border-teal-700 focus:ring-1 focus:ring-teal-700/20 bg-white font-amiri text-[13pt] leading-[1.5] text-slate-900 resize-y outline-none"
+                      style={{ lineHeight: '1.5' }}
                       dir="rtl"
                     />
                   </div>

@@ -30,8 +30,8 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
   }, [research?._id]);
 
   const handleGenerateTOC = async (force = false) => {
-    const researchId = research?._id;
-    if (!researchId || researchId === 'new') return;
+    const researchId = research?._id || research?.id;
+    if (!researchId || researchId === 'new' || researchId === 'draft') return;
 
     setGenerating(true);
     setError(null);
@@ -61,24 +61,16 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
     }
   };
 
-  const handleNext = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      if (onSave) {
-        await onSave({
-          toc: tocEntries,
-          currentStep: 8
-        });
-      }
-      if (onNext) {
-        onNext();
-      }
-    } catch (err) {
-      console.error('Save TOC step error:', err);
-      setError('تعذر حفظ بيانات الفهرس. يرجى المحاولة مرة أخرى.');
-    } finally {
-      setSaving(false);
+  const handleNext = () => {
+    // Non-blocking save — 0ms instant transition
+    if (onSave) {
+      onSave({
+        toc: tocEntries,
+        currentStep: 8
+      });
+    }
+    if (onNext) {
+      onNext();
     }
   };
 
@@ -94,7 +86,7 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
     <div className="space-y-8 w-full">
       {/* ═══════ EDITOR / FORM CONTROLS (TOP) ═══════ */}
       <div className="max-w-4xl mx-auto w-full space-y-6">
-        <div className="bg-white rounded-xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+        <div className="studio-panel bg-white rounded-xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
               <div className="flex items-center gap-2">
@@ -167,10 +159,9 @@ const Step8TOC = ({ research, onSave, onNext, onPrev, onNavigateToPage }) => {
             <button
               type="button"
               onClick={handleNext}
-              disabled={saving}
-              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5"
+              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5 cursor-pointer"
             >
-              <span>{saving ? 'جاري الحفظ...' : 'متابعة لمعاينة البحث كاملاً'}</span>
+              <span>متابعة لمعاينة البحث كاملاً</span>
               <ArrowLeft className="w-5 h-5" />
             </button>
           </div>

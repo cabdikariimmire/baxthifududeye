@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronRight, ChevronLeft } from 'lucide-react';
+import { useAdminLang } from '../context/AdminLanguageContext';
 
 const Pagination = ({
   page = 1,
@@ -8,6 +9,8 @@ const Pagination = ({
   pageSize = 10,
   onPageChange
 }) => {
+  const { isRtl, t } = useAdminLang();
+
   if (totalPages <= 1 && !totalItems) return null;
 
   const startItem = (page - 1) * pageSize + 1;
@@ -44,67 +47,78 @@ const Pagination = ({
 
   return (
     <div
-      className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-white border-t border-slate-200/80 font-cairo text-xs"
-      dir="rtl"
+      className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 bg-white border-t border-slate-100 text-xs font-semibold"
+      dir={isRtl ? 'rtl' : 'ltr'}
     >
       {/* Summary Info */}
-      <div className="text-slate-500 font-tajawal">
+      <div className="text-slate-500">
         {totalItems ? (
           <span>
-            عرض <span className="font-bold text-slate-800">{startItem}</span> إلى{' '}
-            <span className="font-bold text-slate-800">{endItem}</span> من إجمالي{' '}
-            <span className="font-bold text-slate-800">{totalItems}</span> سجل
+            {t('Showing ', 'عرض ')}
+            <span className="font-bold text-slate-800">{startItem}</span>
+            {t(' to ', ' إلى ')}
+            <span className="font-bold text-slate-800">{endItem}</span>
+            {t(' of ', ' من إجمالي ')}
+            <span className="font-bold text-slate-800">{totalItems}</span>
+            {t(' results', ' سجل')}
           </span>
         ) : (
-          <span>الصفحة {page} من {totalPages}</span>
+          <span>
+            {t('Page ', 'الصفحة ')}
+            <span className="font-bold text-slate-800">{page}</span>
+            {t(' of ', ' من ')}
+            <span className="font-bold text-slate-800">{totalPages}</span>
+          </span>
         )}
       </div>
 
-      {/* Page Controls */}
-      <div className="flex items-center gap-1">
-        {/* Next button in RTL moves to previous numeric page, or right arrow is previous */}
+      {/* Page Buttons */}
+      <div className="flex items-center gap-1.5 select-none">
+        {/* Previous Button */}
         <button
           onClick={() => onPageChange(page - 1)}
           disabled={page <= 1}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          className="p-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          aria-label={t('Previous Page', 'الصفحة السابقة')}
         >
-          <ChevronRight className="w-4 h-4 shrink-0" />
-          <span>السابق</span>
+          {isRtl ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
         </button>
 
-        <div className="flex items-center gap-1 mx-1">
-          {pages.map((p, idx) => {
-            if (p === '...') {
-              return (
-                <span key={`ellipsis-${idx}`} className="px-2 py-1 text-slate-400 select-none">
-                  ...
-                </span>
-              );
-            }
-            const isActive = p === page;
+        {/* Numbered Buttons */}
+        {pages.map((p, idx) => {
+          if (p === '...') {
             return (
-              <button
-                key={`page-${p}`}
-                onClick={() => onPageChange(p)}
-                className={`w-8 h-8 rounded-lg font-bold transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-[#0F8F83] text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                {p}
-              </button>
+              <span key={`dots-${idx}`} className="px-2 py-1 text-slate-400">
+                ...
+              </span>
             );
-          })}
-        </div>
+          }
 
+          const isActive = p === page;
+
+          return (
+            <button
+              key={`page-${p}`}
+              onClick={() => onPageChange(p)}
+              className={`min-w-8 h-8 px-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-gradient-to-r from-[#0F9F92] to-[#12B8A6] text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {p}
+            </button>
+          );
+        })}
+
+        {/* Next Button */}
         <button
           onClick={() => onPageChange(page + 1)}
           disabled={page >= totalPages}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          className="p-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          aria-label={t('Next Page', 'الصفحة التالية')}
         >
-          <span>التالي</span>
-          <ChevronLeft className="w-4 h-4 shrink-0" />
+          {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </button>
       </div>
     </div>

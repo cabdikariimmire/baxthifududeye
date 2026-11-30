@@ -1,40 +1,70 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import {
-  Menu,
-  AlertTriangle,
-  GraduationCap,
-  ExternalLink
-} from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import AdminSidebar from '../components/AdminSidebar';
+import AdminTopBar from '../components/AdminTopBar';
+import { AdminLanguageProvider, useAdminLang } from '../context/AdminLanguageContext';
+import { AdminThemeProvider, useAdminTheme } from '../context/AdminThemeContext';
+import ErrorBoundary from '../../../components/common/ErrorBoundary';
 import api from '../../../services/api';
 
-const AdminLayout = ({ children, maintenanceActive = false }) => {
+const AdminLayoutContent = ({ children, maintenanceActive = false }) => {
   const { user } = useAuth();
+  const { lang, isRtl, t } = useAdminLang();
+  const { isDark } = useAdminTheme();
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [siteSettings, setSiteSettings] = useState(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('admin_sidebar_collapsed') === 'true';
+    } catch (_) {
+      return false;
+    }
+  });
+
   const location = useLocation();
+
+  // Sync document root direction and lang on language toggle
+  useEffect(() => {
+    const dir = isRtl ? 'rtl' : 'ltr';
+    document.documentElement.dir = dir;
+    document.documentElement.lang = lang;
+    if (document.body) {
+      document.body.dir = dir;
+    }
+  }, [lang, isRtl]);
+
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('admin_sidebar_collapsed', String(next));
+      } catch (_) {}
+      return next;
+    });
+  };
 
   // Close mobile drawer on route changes
   useEffect(() => {
     setMobileMenuOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
-  // Fetch site settings for branding/logo
+  // Fetch site settings
   useEffect(() => {
     let isMounted = true;
-    const loadSettings = async () => {
+    const loadLayoutData = async () => {
       try {
-        const res = await api.get('/admin/settings');
-        if (res.data?.success && isMounted) {
-          setSiteSettings(res.data.data?.settings);
+        const settingsRes = await api.get('/admin/settings').catch(() => ({ data: {} }));
+        if (isMounted && settingsRes.data?.success) {
+          setSiteSettings(settingsRes.data.data?.settings);
         }
       } catch (_) {
         // Fallback gracefully
       }
     };
-    loadSettings();
+    loadLayoutData();
     return () => {
       isMounted = false;
     };
@@ -43,73 +73,72 @@ const AdminLayout = ({ children, maintenanceActive = false }) => {
   const isMaintenanceOn = maintenanceActive || siteSettings?.system?.maintenanceMode === true;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-cairo text-slate-800" dir="rtl">
-      {/* 1. Maintenance Mode Warning Banner for Administrators */}
+    <div
+      className={`min-h-screen bg-[#F8FAFC] dark:bg-[#070D1A] flex flex-col text-slate-900 dark:text-slate-100 transition-colors duration-200 ${
+        isRtl ? 'font-cairo' : 'font-sans'
+      }`}
+      dir={isRtl ? 'rtl' : 'ltr'}
+    >
+      {/* 1. Maintenance Warning Banner */}
       {isMaintenanceOn && (
-        <div className="bg-amber-500 text-slate-950 px-5 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between shadow-xs sticky top-0 z-50">
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-slate-950 shrink-0 animate-pulse" />
+        <div className="bg-amber-500 text-slate-950 px-5 py-2.5 text-xs sm:text-sm font-semibold flex items-center justify-between shadow-xs sticky top-0 z-50">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-slate-950 shrink-0" />
             <span>
-              تنبيه: وضع الصيانة مفعّل حالياً للموقع العام — يتلقى الزوار صفحة الصيانة بينما يمكنك أنت الإدارة بحرية.
+              {t(
+                'Notice: System maintenance mode is active for public visitors.',
+                'تنبيه: وضع الصيانة مفعّل حالياً للموقع العام.'
+              )}
             </span>
           </div>
           <Link
             to="/admin/settings?tab=maintenance"
-            className="bg-slate-950 hover:bg-slate-900 text-amber-300 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 mr-3 shadow-xs"
+            className="bg-slate-950 hover:bg-slate-900 text-amber-300 px-3 py-1 rounded-md text-xs font-semibold transition-all shrink-0 shadow-xs"
           >
-            إدارة الصيانة
+            {t('Settings', 'الإعدادات')}
           </Link>
         </div>
       )}
 
-      {/* 2. Top Header for Mobile & Tablet (< 1024px) */}
-      <header className="lg:hidden sticky top-0 z-30 bg-[#0B192C] text-white px-5 h-16 border-b border-slate-800 flex items-center justify-between shadow-md">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setMobileMenuOpen(true)}
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white transition-colors cursor-pointer"
-            aria-label="فتح القائمة الرئيسية"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#0F8F83] flex items-center justify-center text-white text-xs font-black">
-              <GraduationCap className="w-4 h-4" />
-            </div>
-            <span className="font-extrabold text-sm text-white truncate max-w-[180px]">
-              {siteSettings?.websiteName || 'لوحة الإدارة'}
-            </span>
-          </div>
-        </div>
-
-        <Link
-          to="/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs text-teal-400 hover:text-teal-300 flex items-center gap-1.5 font-tajawal font-bold"
-        >
-          <span>الموقع</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </Link>
-      </header>
-
-      {/* 3. Main Workspace Container with Fixed/Sticky Sidebar */}
-      <div className="flex flex-1 relative min-h-0">
-        {/* Desktop & Mobile Sidebar */}
+      {/* 2. Workspace: Collapsible Sidebar + Top Bar + Body */}
+      <div className="flex flex-1 relative min-h-0 min-w-0 overflow-x-hidden">
+        {/* Left / Right Fixed Sidebar */}
         <AdminSidebar
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
-          siteSettings={siteSettings}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={toggleSidebarCollapse}
         />
 
-        {/* Content Viewport */}
-        <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-          <div className="flex-1 p-6 sm:p-8 lg:p-10 max-w-[1600px] w-full mx-auto">
+        {/* Main Content Area */}
+        <div className="flex-1 flex flex-col min-w-0 min-h-screen overflow-x-hidden bg-[#F8FAFC] dark:bg-[#070D1A] transition-colors">
+          {/* Top Navigation Bar */}
+          <AdminTopBar
+            onToggleMobileMenu={() => setMobileMenuOpen(true)}
+            siteSettings={siteSettings}
+          />
+
+          {/* Main Dashboard Body with Strict 8-Point Spacing */}
+          <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto min-w-0">
             {children}
-          </div>
-        </main>
+          </main>
+        </div>
       </div>
     </div>
+  );
+};
+
+const AdminLayout = ({ children, maintenanceActive = false }) => {
+  return (
+    <ErrorBoundary>
+      <AdminThemeProvider>
+        <AdminLanguageProvider>
+          <AdminLayoutContent maintenanceActive={maintenanceActive}>
+            {children}
+          </AdminLayoutContent>
+        </AdminLanguageProvider>
+      </AdminThemeProvider>
+    </ErrorBoundary>
   );
 };
 

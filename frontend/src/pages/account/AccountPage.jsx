@@ -138,12 +138,12 @@ const AccountPage = () => {
               <div className="flex flex-col items-end gap-1">
                 <span className="text-sm font-medium text-slate-900 font-mono dir-ltr">{user?.email}</span>
                 {user?.emailVerified ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
                     <CheckCircle2 className="w-3 h-3" />
                     <span>بريد إلكتروني مفعّل</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
                     <Clock className="w-3 h-3" />
                     <span>بانتظار التفعيل</span>
                   </span>

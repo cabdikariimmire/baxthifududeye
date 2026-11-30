@@ -1,1 +1,4 @@
-module.exports = require('./mysql/AILogModel');
+const config = require('../config/env');
+module.exports = config.dbDriver === 'mysql'
+  ? require('./mysql/AILogModel')
+  : require('./mongo/AILogModel');

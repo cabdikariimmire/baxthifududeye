@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Video, FileSearch, Sparkles, Play } from 'lucide-react';
 import { useCMSContent } from '../../hooks/useCMSContent';
 import api from '../../services/api';
+import { isYouTubeUrl, getYouTubeEmbedUrl } from '../../utils/youtube';
 
 const TutorialVideosSection = () => {
   const { content: videoContent, tField } = useCMSContent('video');
@@ -67,18 +68,18 @@ const TutorialVideosSection = () => {
   }
 
   return (
-    <section id="how-it-works-videos" className="py-16 sm:py-24 bg-slate-50/60 border-y border-slate-200/70 font-cairo" dir="rtl">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+    <section id="how-it-works-videos" className="lp5-video-section font-cairo text-white" dir="rtl">
+      <div className="lp5-container lp5-video-stack">
         {/* Section Header */}
-        <div className="text-center max-w-2xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200/70 text-teal-800 text-xs font-semibold shadow-2xs">
-            <Video className="w-3.5 h-3.5 text-teal-600" />
+        <div className="lp5-video-head">
+          <div className="lp5-video-badge">
+            <Video className="w-3.5 h-3.5 text-emerald-300" />
             <span>فيديوهات توضيحية</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
             شاهد كيف يعمل
           </h2>
-          <p className="text-sm sm:text-base text-slate-600 font-tajawal leading-relaxed">
+          <p className="text-sm sm:text-base text-slate-300 font-tajawal leading-relaxed">
             تعرّف على كيفية تجهيز البيانات وإنشاء بحثك الأكاديمي المتكامل خطوة بخطوة من خلال الفيديوهات التالية.
           </p>
         </div>
@@ -87,31 +88,41 @@ const TutorialVideosSection = () => {
         <div className={`grid gap-6 sm:gap-8 ${hasVideo1 && hasVideo2 ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1 max-w-3xl mx-auto'}`}>
           {/* Video 1 Card */}
           {hasVideo1 && (
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow p-6 sm:p-7 space-y-5 flex flex-col justify-between">
-              <div className="space-y-4">
-                {/* Responsive Video Player (Preserving Natural Aspect Ratio — No Fixed Dimensions) */}
-                <div className="w-full rounded-2xl overflow-hidden bg-slate-950 shadow-inner flex items-center justify-center min-h-[220px] max-h-[420px]">
-                  <video
-                    controls
-                    playsInline
-                    className="w-full h-auto max-h-[420px] object-contain rounded-2xl"
-                    src={video1Url}
-                  >
-                    متصفحك لا يدعم تشغيل هذا الفيديو.
-                  </video>
+            <div className="lp5-video-card shadow-xl shadow-black/40 justify-between">
+              <div className="lp5-video-card-body">
+                {/* Responsive Video Player (16:9 Aspect Ratio with YouTube Embed Support) */}
+                <div className="w-full rounded-2xl overflow-hidden bg-slate-950 shadow-inner flex items-center justify-center aspect-video">
+                  {isYouTubeUrl(video1Url) ? (
+                    <iframe
+                      title={video1Title}
+                      className="w-full h-full border-0"
+                      src={getYouTubeEmbedUrl(video1Url)}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video
+                      controls
+                      playsInline
+                      className="w-full h-full object-contain rounded-2xl"
+                      src={video1Url}
+                    >
+                      متصفحك لا يدعم تشغيل هذا الفيديو.
+                    </video>
+                  )}
                 </div>
 
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-lg bg-teal-50 border border-teal-100 text-teal-800 text-xs font-bold flex items-center gap-1">
+                <div className="lp5-video-meta">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="lp5-video-chip">
                       <FileSearch className="w-3.5 h-3.5" />
                       <span>الفيديو الأول</span>
                     </span>
-                    <h3 className="text-base sm:text-lg font-black text-slate-900">
+                    <h3 className="text-base sm:text-lg font-black text-white">
                       {video1Title}
                     </h3>
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-600 font-tajawal leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-300 font-tajawal leading-relaxed">
                     {video1Desc}
                   </p>
                 </div>
@@ -121,31 +132,41 @@ const TutorialVideosSection = () => {
 
           {/* Video 2 Card */}
           {hasVideo2 && (
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow p-6 sm:p-7 space-y-5 flex flex-col justify-between">
-              <div className="space-y-4">
-                {/* Responsive Video Player (Preserving Natural Aspect Ratio — No Fixed Dimensions) */}
-                <div className="w-full rounded-2xl overflow-hidden bg-slate-950 shadow-inner flex items-center justify-center min-h-[220px] max-h-[420px]">
-                  <video
-                    controls
-                    playsInline
-                    className="w-full h-auto max-h-[420px] object-contain rounded-2xl"
-                    src={video2Url}
-                  >
-                    متصفحك لا يدعم تشغيل هذا الفيديو.
-                  </video>
+            <div className="lp5-video-card shadow-xl shadow-black/40 justify-between">
+              <div className="lp5-video-card-body">
+                {/* Responsive Video Player (16:9 Aspect Ratio with YouTube Embed Support) */}
+                <div className="w-full rounded-2xl overflow-hidden bg-slate-950 shadow-inner flex items-center justify-center aspect-video">
+                  {isYouTubeUrl(video2Url) ? (
+                    <iframe
+                      title={video2Title}
+                      className="w-full h-full border-0"
+                      src={getYouTubeEmbedUrl(video2Url)}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video
+                      controls
+                      playsInline
+                      className="w-full h-full object-contain rounded-2xl"
+                      src={video2Url}
+                    >
+                      متصفحك لا يدعم تشغيل هذا الفيديو.
+                    </video>
+                  )}
                 </div>
 
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-lg bg-teal-50 border border-teal-100 text-teal-800 text-xs font-bold flex items-center gap-1">
-                      <Sparkles className="w-3.5 h-3.5" />
+                <div className="lp5-video-meta">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="lp5-video-chip">
+                      <FileSearch className="w-3.5 h-3.5" />
                       <span>الفيديو الثاني</span>
                     </span>
-                    <h3 className="text-base sm:text-lg font-black text-slate-900">
+                    <h3 className="text-base sm:text-lg font-black text-white">
                       {video2Title}
                     </h3>
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-600 font-tajawal leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-300 font-tajawal leading-relaxed">
                     {video2Desc}
                   </p>
                 </div>

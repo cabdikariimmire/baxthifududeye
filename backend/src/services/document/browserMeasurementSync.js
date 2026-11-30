@@ -19,18 +19,24 @@ function validateMeasurement(result, opts) {
   return result;
 }
 
+let workerDisabled = false;
+
 function runWorker(payload) {
+  if (workerDisabled) {
+    throw new Error('Worker disabled due to previous failure or environment restriction');
+  }
   const workerPath = path.resolve(__dirname, '../../utils/measurement_worker.js');
   const b64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64');
-  const stdout = execFileSync(process.execPath, [workerPath, b64], {
-    encoding: 'utf8',
-    timeout: 120000,
-    windowsHide: true,
-  });
   try {
+    const stdout = execFileSync(process.execPath, [workerPath, b64], {
+      encoding: 'utf8',
+      timeout: 3000, // Fast 3s timeout instead of 120s
+      windowsHide: true,
+    });
     return JSON.parse(stdout.trim());
   } catch (error) {
-    throw new Error(`Browser measurement worker returned invalid JSON: ${error.message}`);
+    workerDisabled = true; // Disable immediately to prevent repeated hangs
+    throw new Error(`Browser measurement worker failed: ${error.message}`);
   }
 }
 
@@ -42,18 +48,25 @@ function runWorker(payload) {
 function measureSync(opts) {
   const key = cacheKey(opts);
   if (resultCache.has(key)) return resultCache.get(key);
-  const result = validateMeasurement(runWorker(opts), opts);
-  resultCache.set(key, result);
-  return result;
+  try {
+    const result = validateMeasurement(runWorker(opts), opts);
+    resultCache.set(key, result);
+    return result;
+  } catch (err) {
+    const fallback = computeFallback(opts);
+    resultCache.set(key, fallback);
+    return fallback;
+  }
 }
 
 function computeFallback(opts) {
   const text = opts?.text || '';
   const fontSizePt = opts?.fontSizePt || 16;
   const widthPt = opts?.widthPt || (opts?.widthMm ? (opts.widthMm / 25.4) * 72 : 453.54);
-  const lineHeight = opts?.lineHeight || 1.55;
-  const lineHeightPt = lineHeight * fontSizePt;
-  const charsPerLine = Math.max(10, Math.floor(widthPt / (fontSizePt * 0.34)));
+  const lineHeight = opts?.lineHeight || 1.5;
+  const lineHeightPt = opts?.lineHeightPt || (fontSizePt * lineHeight);
+  // Calibrated Arabic glyph advance metric for Amiri (average ~0.46em per char)
+  const charsPerLine = Math.max(10, Math.floor(widthPt / (fontSizePt * 0.46)));
   const words = text.split(/\s+/).filter(Boolean);
   let lines = 1;
   let curLen = 0;
@@ -83,16 +96,22 @@ function computeFallback(opts) {
 function measureManySync(optionsList) {
   const missing = optionsList.filter((opts) => !resultCache.has(cacheKey(opts)));
   if (missing.length > 0) {
-    try {
-      const measured = runWorker({ batch: missing });
-      if (!Array.isArray(measured) || measured.length !== missing.length) {
-        throw new Error(`Browser measurement worker returned ${measured?.length || 0} results for ${missing.length} requests`);
+    if (!workerDisabled) {
+      try {
+        const measured = runWorker({ batch: missing });
+        if (!Array.isArray(measured) || measured.length !== missing.length) {
+          throw new Error(`Browser measurement worker returned ${measured?.length || 0} results for ${missing.length} requests`);
+        }
+        missing.forEach((opts, index) => {
+          resultCache.set(cacheKey(opts), validateMeasurement(measured[index], opts));
+        });
+      } catch (err) {
+        // Fallback gracefully without breaking pagination
+        missing.forEach((opts) => {
+          resultCache.set(cacheKey(opts), computeFallback(opts));
+        });
       }
-      missing.forEach((opts, index) => {
-        resultCache.set(cacheKey(opts), validateMeasurement(measured[index], opts));
-      });
-    } catch (err) {
-      // Fallback gracefully without breaking pagination
+    } else {
       missing.forEach((opts) => {
         resultCache.set(cacheKey(opts), computeFallback(opts));
       });

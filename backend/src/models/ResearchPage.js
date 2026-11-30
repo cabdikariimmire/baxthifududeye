@@ -1,2 +1,4 @@
-// Deprecated unused model — removed in MySQL migration
-module.exports = null;
+const config = require('../config/env');
+module.exports = config.dbDriver === 'mysql'
+  ? require('./mysql/ResearchModel')
+  : require('./mongo/ResearchModel');

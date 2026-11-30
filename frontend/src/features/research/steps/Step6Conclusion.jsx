@@ -1,55 +1,225 @@
-import React, { useState } from 'react';
-import { Plus, Trash2, ArrowLeft, ArrowRight, CheckCircle2, Award } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Plus, Trash2, ArrowLeft, ArrowRight, Award, BookOpen } from 'lucide-react';
 import A4Page from '../../../components/common/A4Page';
 import A4ScaleWrapper from '../../../components/common/A4ScaleWrapper';
 import { paginateConclusionContent } from '../../../utils/paginationHelper';
 
-const Step6Conclusion = ({ research, onSave, onNext, onPrev }) => {
-  const [title, setTitle] = useState(research?.conclusion?.title || 'الخاتمة');
+const Step6Conclusion = ({
+  research,
+  onSave,
+  onNext,
+  onPrev,
+  onRegisterShamelaHandler,
+  onOpenShamela
+}) => {
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+
+  const researchId = research?._id || research?.id || 'draft';
+  const getCachedConclusion = () => {
+    try {
+      const stored = localStorage.getItem(`rese_conclusion_${researchId}`);
+      if (stored) return JSON.parse(stored);
+    } catch (e) {}
+    return null;
+  };
+
+  const cached = getCachedConclusion();
+
+  const [title, setTitle] = useState(
+    research?.conclusion?.title || cached?.title || 'الخاتمة'
+  );
   const [introText, setIntroText] = useState(
     research?.conclusion?.opening ||
       research?.conclusion?.text ||
+      cached?.opening ||
+      cached?.text ||
       ''
   );
   const [points, setPoints] = useState(
     Array.isArray(research?.conclusion?.points)
       ? research.conclusion.points
-      : []
+      : (Array.isArray(cached?.points) ? cached.points : [])
   );
-  const [saving, setSaving] = useState(false);
+
+  const isDirtyRef = useRef(false);
+  const autosaveTimerRef = useRef(null);
+  const initialMountRef = useRef(true);
+  const latestDataRef = useRef({ title, introText, points });
+  latestDataRef.current = { title, introText, points };
+
+  // Persist locally
+  const syncLocalStorage = (t, it, pts) => {
+    try {
+      localStorage.setItem(
+        `rese_conclusion_${researchId}`,
+        JSON.stringify({ title: t, opening: it, text: it, points: pts })
+      );
+    } catch (e) {}
+  };
+
+  // Sync state if research prop updates from parent with non-empty conclusion
+  useEffect(() => {
+    if (research?.conclusion && !isDirtyRef.current) {
+      if (research.conclusion.title) setTitle(research.conclusion.title);
+      const incomingText = research.conclusion.opening || research.conclusion.text;
+      if (incomingText && !introText) setIntroText(incomingText);
+      if (Array.isArray(research.conclusion.points) && research.conclusion.points.length > 0 && points.length === 0) {
+        setPoints(research.conclusion.points);
+      }
+    }
+  }, [research?.conclusion]);
+
+  // Debounced auto-save (400ms)
+  useEffect(() => {
+    if (initialMountRef.current) {
+      initialMountRef.current = false;
+      return undefined;
+    }
+    isDirtyRef.current = true;
+    syncLocalStorage(title, introText, points);
+    clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = setTimeout(() => {
+      const validPoints = points.filter((p) => p && p.trim() !== '');
+      onSaveRef.current?.({
+        conclusion: {
+          title: title.trim() || 'الخاتمة',
+          opening: introText.trim(),
+          text: introText.trim(),
+          points: validPoints
+        }
+      });
+      isDirtyRef.current = false;
+    }, 400);
+    return () => clearTimeout(autosaveTimerRef.current);
+  }, [title, introText, points]);
+
+  // Flush on unmount so stepping back or using Stepper never drops conclusion data
+  useEffect(() => {
+    return () => {
+      clearTimeout(autosaveTimerRef.current);
+      if (isDirtyRef.current) {
+        isDirtyRef.current = false;
+        const cur = latestDataRef.current;
+        const validPoints = cur.points.filter((p) => p && p.trim() !== '');
+        onSaveRef.current?.({
+          conclusion: {
+            title: cur.title.trim() || 'الخاتمة',
+            opening: cur.introText.trim(),
+            text: cur.introText.trim(),
+            points: validPoints
+          }
+        });
+      }
+    };
+  }, []);
+
+  // Handle direct insertion from Shamela AI Assistant into Conclusion / Recommendations
+  const handleShamelaInsert = (payload) => {
+    const text = (payload.content || '').trim();
+    if (!text && !payload.keyPoints?.length) return;
+
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+    const pointLines = lines.filter((l) => /^[-•*]|\d+[-.)]/.test(l));
+    const narrativeLines = lines.filter((l) => !/^[-•*]|\d+[-.)]/.test(l));
+
+    let updatedIntro = latestDataRef.current.introText;
+    let updatedPoints = [...latestDataRef.current.points];
+
+    if (narrativeLines.length > 0) {
+      const narrativeBlock = narrativeLines.join('\n\n');
+      updatedIntro = updatedIntro.trim() ? `${updatedIntro}\n\n${narrativeBlock}` : narrativeBlock;
+      setIntroText(updatedIntro);
+    } else if (text && pointLines.length === 0) {
+      updatedIntro = updatedIntro.trim() ? `${updatedIntro}\n\n${text}` : text;
+      setIntroText(updatedIntro);
+    }
+
+    const incomingPoints = [];
+    if (pointLines.length > 0) {
+      pointLines.forEach((p) => {
+        const clean = p.replace(/^[-•*]\s*|\d+[-.)]\s*/, '').trim();
+        if (clean) incomingPoints.push(clean);
+      });
+    }
+    if (Array.isArray(payload.keyPoints) && payload.keyPoints.length > 0) {
+      payload.keyPoints.forEach((kp) => {
+        if (kp && typeof kp === 'string' && !incomingPoints.includes(kp.trim())) {
+          incomingPoints.push(kp.trim());
+        }
+      });
+    }
+
+    if (incomingPoints.length > 0) {
+      updatedPoints = [...updatedPoints.filter(Boolean), ...incomingPoints];
+      setPoints(updatedPoints);
+    }
+
+    isDirtyRef.current = false;
+    clearTimeout(autosaveTimerRef.current);
+    syncLocalStorage(title, updatedIntro, updatedPoints);
+
+    // Immediate auto-save
+    onSaveRef.current?.({
+      conclusion: {
+        title: title.trim() || 'الخاتمة',
+        opening: updatedIntro.trim(),
+        text: updatedIntro.trim(),
+        points: updatedPoints.filter(Boolean)
+      }
+    });
+  };
+
+  useEffect(() => {
+    if (onRegisterShamelaHandler) {
+      return onRegisterShamelaHandler({
+        getContext: () => ({
+          currentMabhath: 'الخاتمة والنتائج والتوصيات',
+          currentMatlab: 'الخاتمة',
+          currentContent: latestDataRef.current.introText || ''
+        }),
+        onInsertDirectly: handleShamelaInsert
+      });
+    }
+  }, [onRegisterShamelaHandler, title]);
 
   const handlePointChange = (idx, val) => {
+    isDirtyRef.current = true;
     const updated = [...points];
     updated[idx] = val;
     setPoints(updated);
   };
 
   const handleAddPoint = () => {
+    isDirtyRef.current = true;
     setPoints([...points, '']);
   };
 
   const handleDeletePoint = (idx) => {
+    isDirtyRef.current = true;
     setPoints(points.filter((_, i) => i !== idx));
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setSaving(true);
-    try {
-      const validPoints = points.filter((p) => p && p.trim() !== '');
-      await onSave({
-        conclusion: {
-          title: title.trim() || 'الخاتمة',
-          opening: introText.trim(),
-          text: introText.trim(),
-          points: validPoints
-        },
-        currentStep: 6
-      });
-      if (onNext) onNext();
-    } finally {
-      setSaving(false);
-    }
+    clearTimeout(autosaveTimerRef.current);
+    isDirtyRef.current = false;
+    const validPoints = points.filter((p) => p && p.trim() !== '');
+    const conclusionData = {
+      title: title.trim() || 'الخاتمة',
+      opening: introText.trim(),
+      text: introText.trim(),
+      points: validPoints
+    };
+    syncLocalStorage(title, introText, validPoints);
+
+    // Non-blocking save — 0ms instant progression
+    onSaveRef.current?.({
+      conclusion: conclusionData,
+      currentStep: 6
+    });
+
+    if (onNext) onNext();
   };
 
   const conclusionStartPageNumber = (research?.topics?.length || 3) + 3;
@@ -64,21 +234,34 @@ const Step6Conclusion = ({ research, onSave, onNext, onPrev }) => {
     <div className="space-y-8 w-full">
       {/* ═══════ EDITOR / FORM CONTROLS (TOP) ═══════ */}
       <div className="max-w-4xl mx-auto w-full space-y-6">
-        <form onSubmit={handleSubmit} className="bg-white rounded-xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-5">
+        <form onSubmit={handleSubmit} className="studio-panel bg-white rounded-xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-cairo flex items-center gap-2">
               <Award className="w-5 h-5 text-teal-700 shrink-0" />
               <span>٥. خاتمة البحث وأهم النتائج</span>
             </h2>
 
-            <button
-              type="button"
-              onClick={handleAddPoint}
-              className="btn btn-secondary text-xs self-start sm:self-auto"
-            >
-              <Plus className="w-3.5 h-3.5 text-teal-700" />
-              <span>إضافة نتيجة جديدة</span>
-            </button>
+            <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+              {onOpenShamela && (
+                <button
+                  type="button"
+                  onClick={onOpenShamela}
+                  className="btn btn-secondary text-xs border border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 flex items-center gap-1.5 font-cairo shadow-xs transition-all cursor-pointer"
+                  title="استعن بالمكتبة الشاملة لصياغة نتائج وتوصيات البحث"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>جلب وتعبئة من الشاملة 📚</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleAddPoint}
+                className="btn btn-secondary text-xs flex items-center gap-1 font-cairo"
+              >
+                <Plus className="w-3.5 h-3.5 text-teal-700" />
+                <span>إضافة نتيجة جديدة</span>
+              </button>
+            </div>
           </div>
 
           {/* Unnumbered Introductory Paragraph */}
@@ -90,7 +273,8 @@ const Step6Conclusion = ({ research, onSave, onNext, onPrev }) => {
               rows={2}
               value={introText}
               onChange={(e) => setIntroText(e.target.value)}
-              className="textarea-field font-amiri text-base leading-relaxed bg-white text-slate-800"
+              className="textarea-field font-amiri text-base leading-[1.5] bg-white text-slate-800"
+              style={{ lineHeight: '1.5' }}
               placeholder="اكتب التصدير التمهيدي للخاتمة (مثال: في ختام هذا البحث الذي تناولنا فيه...)"
             />
           </div>
@@ -128,7 +312,8 @@ const Step6Conclusion = ({ research, onSave, onNext, onPrev }) => {
                         rows={3}
                         value={pt}
                         onChange={(e) => handlePointChange(idx, e.target.value)}
-                        className="textarea-field font-amiri text-base leading-relaxed bg-white text-slate-800"
+                        className="textarea-field font-amiri text-base leading-[1.5] bg-white text-slate-800"
+                        style={{ lineHeight: '1.5' }}
                         placeholder={`نتيجة البحث رقم ${idx + 1}...`}
                       />
                     </div>
@@ -159,10 +344,9 @@ const Step6Conclusion = ({ research, onSave, onNext, onPrev }) => {
 
             <button
               type="submit"
-              disabled={saving}
-              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5"
+              className="btn btn-primary px-4 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-base shadow-md shadow-teal-700/20 flex items-center gap-1.5 cursor-pointer"
             >
-              <span>{saving ? 'جاري الحفظ...' : 'حفظ ومتابعة للمصادر والمراجع'}</span>
+              <span>حفظ ومتابعة للمصادر والمراجع</span>
               <ArrowLeft className="w-4 sm:w-5 h-4 sm:h-5" />
             </button>
           </div>

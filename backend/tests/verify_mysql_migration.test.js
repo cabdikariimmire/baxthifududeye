@@ -1,15 +1,14 @@
 /**
- * Comprehensive MySQL Migration Verification Suite
+ * Comprehensive MERN / MongoDB Verification Suite
  */
-const { test, describe } = require('node:test');
+const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
+const mongoose = require('mongoose');
 const { initDatabase } = require('../src/config/initDatabase');
-const { pool } = require('../src/config/database');
+const { disconnectDB } = require('../src/config/db');
 
 const User = require('../src/models/User');
 const Research = require('../src/models/Research');
-const Topic = require('../src/models/mysql/TopicModel');
-const Footnote = require('../src/models/mysql/FootnoteModel');
 const AISettings = require('../src/models/AISettings');
 const AILog = require('../src/models/AILog');
 const ActivityLog = require('../src/models/ActivityLog');
@@ -23,12 +22,14 @@ const Template = require('../src/models/Template');
 const { getOrCreateMongoUserForClerk } = require('../src/middleware/auth');
 const DocumentBuilder = require('../src/services/document/documentBuilder');
 
-describe('Full-Stack MySQL Migration Verification Suite', async () => {
+describe('Full-Stack MERN (MongoDB) Verification Suite', async () => {
+  after(async () => {
+    await disconnectDB();
+  });
 
   test('1. Database connectivity & initialization', async () => {
     await initDatabase();
-    const [rows] = await pool.query('SELECT 1 as connected');
-    assert.equal(rows[0].connected, 1);
+    assert.equal(mongoose.connection.readyState, 1);
   });
 
   test('2. User lifecycle: create, find, hash, compare password, verification token', async () => {
@@ -51,7 +52,7 @@ describe('Full-Stack MySQL Migration Verification Suite', async () => {
 
     await user.save();
     assert.ok(user.id);
-    assert.equal(user._id, user.id);
+    assert.equal(String(user._id), String(user.id));
 
     // Verify retrieval
     const fetched = await User.findById(user.id);
@@ -68,7 +69,7 @@ describe('Full-Stack MySQL Migration Verification Suite', async () => {
     // Verify token retrieval with query
     const tokenUser = await User.findOne({ emailVerificationTokenHash: user.emailVerificationTokenHash });
     assert.ok(tokenUser);
-    assert.equal(tokenUser.id, user.id);
+    assert.equal(String(tokenUser.id), String(user.id));
   });
 
   test('3. Clerk user integration & super admin auto-elevation', async () => {
@@ -80,7 +81,7 @@ describe('Full-Stack MySQL Migration Verification Suite', async () => {
     // Retrieve again by clerkId
     const foundUser = await User.findOne({ clerkId });
     assert.ok(foundUser);
-    assert.equal(foundUser.id, clerkUser.id);
+    assert.equal(String(foundUser.id), String(clerkUser.id));
   });
 
   test('4. Research creation with cover, topics, footnotes, and document builder', async () => {
@@ -150,7 +151,7 @@ describe('Full-Stack MySQL Migration Verification Suite', async () => {
     assert.ok(research.id);
     assert.equal(research.title, 'أثر الذكاء الاصطناعي في البحث الفقهي المعاصر');
 
-    // Retrieve from MySQL and check populated topics and footnotes
+    // Retrieve from MongoDB and check embedded topics and footnotes
     const fetchedResearch = await Research.findById(research.id);
     assert.ok(fetchedResearch);
     assert.equal(fetchedResearch.topics.length, 2);
@@ -221,5 +222,4 @@ describe('Full-Stack MySQL Migration Verification Suite', async () => {
     const universities = await Research.distinct('cover.university');
     assert.ok(Array.isArray(universities));
   });
-
 });

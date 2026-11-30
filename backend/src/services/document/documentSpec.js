@@ -21,12 +21,12 @@ const documentSpec = {
   direction: 'rtl',
   language: 'ar-SA',
   margins: {
-    topMm: 24,
+    topMm: 11.5,
     bottomMm: 24,
     rightMm: 25,
     leftMm: 25,
     twips: {
-      top: 1361, // 24mm
+      top: 652, // 11.5mm
       bottom: 1361,
       right: 1417, // 25mm
       left: 1417

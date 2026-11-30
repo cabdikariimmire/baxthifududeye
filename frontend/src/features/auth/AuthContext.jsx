@@ -60,6 +60,8 @@ export const AuthProvider = ({ children }) => {
     }
   }, [isClerkLoaded, isSignedIn, refreshCurrentUser]);
 
+  const userEmail = (mongoUser?.email || clerkUser?.primaryEmailAddress?.emailAddress || '').toLowerCase().trim();
+  const isDesignatedSuperAdmin = userEmail === 'abdikrimmireahmd@gmail.com';
   // Unified user object built exclusively from Clerk + MongoDB backend profile
   const user = isSignedIn
     ? {
@@ -67,15 +69,15 @@ export const AuthProvider = ({ children }) => {
         clerkId: clerkUser?.id,
         name: mongoUser?.name || clerkUser?.fullName || clerkUser?.firstName || 'باحث أكاديمي',
         email: mongoUser?.email || clerkUser?.primaryEmailAddress?.emailAddress || '',
-        role: mongoUser?.role || clerkUser?.publicMetadata?.role || 'user',
+        role: mongoUser?.role || clerkUser?.publicMetadata?.role || (isDesignatedSuperAdmin ? 'super_admin' : 'user'),
         imageUrl: clerkUser?.imageUrl,
         createdAt: mongoUser?.createdAt || clerkUser?.createdAt
       }
     : null;
 
   const isAuthenticated = !!isSignedIn;
-  const isAdmin = !!user && (user.role === 'admin' || user.role === 'super_admin');
-  const isSuperAdmin = !!user && user.role === 'super_admin';
+  const isAdmin = !!user && (user.role === 'admin' || user.role === 'super_admin' || isDesignatedSuperAdmin);
+  const isSuperAdmin = !!user && (user.role === 'super_admin' || isDesignatedSuperAdmin);
 
   const logout = async () => {
     try {

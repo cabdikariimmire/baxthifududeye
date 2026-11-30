@@ -22,51 +22,51 @@ function getArabicCharWidthEm(char) {
     return 0;
   }
   // Whitespace
-  if (char === ' ') return 0.25;
-  if (char === '\t') return 0.50;
+  if (char === ' ') return 0.32;
+  if (char === '\t') return 0.60;
 
-  // Very narrow Arabic letters: alif, lam
+  // Narrowest Arabic letters: alif, lam
   if (/[ال]/.test(char)) {
-    return 0.22;
+    return 0.28;
   }
   // Narrow letters: baa, taa, thaa, noon, yaa, alif maksura, hamza on yaa, faa, taa marbuta
   if (/[بتثنيىئفة]/.test(char)) {
-    return 0.28;
+    return 0.36;
   }
   // Narrow-medium: qaaf, daal, dhaal
   if (/[قدذ]/.test(char)) {
-    return 0.32;
+    return 0.41;
   }
   // Medium: meem, haa, ayn, ghayn, kaaf, hamza
   if (/[مهعغكء]/.test(char)) {
-    return 0.38;
+    return 0.48;
   }
   // Medium-wide: waw, raa, zay
   if (/[ورز]/.test(char)) {
-    return 0.44;
+    return 0.56;
   }
   // Wide: jeem, haa (middle), khaa, seen, sheen, taa (emphatic), dhaa
   if (/[جحخسشطظ]/.test(char)) {
-    return 0.52;
+    return 0.66;
   }
   // Very wide: saad, daad
   if (/[صض]/.test(char)) {
-    return 0.72;
+    return 0.91;
   }
   // Digits (Arabic-Indic & Western)
   if (/[\u0660-\u06690-9]/.test(char)) {
-    return 0.36;
+    return 0.46;
   }
   // Punctuation
   if (/[.،؛:!؟?,\-\(\)\[\]"']/.test(char)) {
-    return 0.26;
+    return 0.33;
   }
   // Latin alphabet
-  if (/[A-Z]/.test(char)) return 0.56;
-  if (/[a-z]/.test(char)) return 0.40;
+  if (/[A-Z]/.test(char)) return 0.70;
+  if (/[a-z]/.test(char)) return 0.50;
 
   // Default glyph fallback
-  return 0.34;
+  return 0.43;
 }
 
 function measureTextWidthPt(text, fontSizePt) {
@@ -104,7 +104,8 @@ function wrapArabicTextToLines(text, fontSizePt, containerWidthPt = 453.54) {
         continue;
       }
 
-      const wordW = measureTextWidthPt(word, fontSizePt);
+      const cleanWord = word.replace(/\*\*/g, '').replace(/<\/?(?:b|strong)>/gi, '');
+      const wordW = measureTextWidthPt(cleanWord, fontSizePt);
 
       if (currentLine.length === 0) {
         currentLine = word;
@@ -138,7 +139,7 @@ class PaginationEngine {
 
     const pageWidthMm = Number(spec.dimensions?.widthMm || 210);
     const pageHeightMm = Number(spec.dimensions?.heightMm || 297);
-    const topMarginMm = Number(spec.margins?.topMm || 24);
+    const topMarginMm = Number(spec.margins?.topMm || 11.5);
     const bottomMarginMm = Number(spec.margins?.bottomMm || 24);
     const sideMarginMm = Number(spec.margins?.leftMm || 25);
 
@@ -146,7 +147,7 @@ class PaginationEngine {
     this.pageWidthPt = Number(((pageWidthMm / 25.4) * 72).toFixed(2));
     this.pageHeightPt = Number(((pageHeightMm / 25.4) * 72).toFixed(2));
 
-    // Margins (24mm Top/Bottom, 25mm Left/Right in DTP points)
+    // Margins (11.5mm Top, 24mm Bottom, 25mm Left/Right in DTP points)
     this.topMarginPt = Number(((topMarginMm / 25.4) * 72).toFixed(2));
     this.bottomMarginPt = Number(((bottomMarginMm / 25.4) * 72).toFixed(2));
     this.sideMarginPt = Number(((sideMarginMm / 25.4) * 72).toFixed(2));
@@ -154,25 +155,25 @@ class PaginationEngine {
 
     // Printable Usable Dimensions strictly derived from physical A4:
     // Width: 210mm - 25mm - 25mm = 160mm = 453.54pt
-    // Height: 297mm - 24mm - 24mm = 249mm = 705.83pt
+    // Height: 297mm - 11.5mm - 24mm = 261.5mm = 741.26pt
     this.contentWidthPt = Number((this.pageWidthPt - (this.sideMarginPt * 2)).toFixed(2)); // 453.54pt
-    this.usableHeightPt = Number((this.pageHeightPt - this.topMarginPt - this.bottomMarginPt).toFixed(2)); // 705.83pt
-    this.maxContentHeightPt = this.usableHeightPt; // 705.83pt (NO arbitrary reduction)
+    this.usableHeightPt = Number((this.pageHeightPt - this.topMarginPt - this.bottomMarginPt).toFixed(2)); // 741.26pt
+    this.maxContentHeightPt = this.usableHeightPt;
 
     // Typography rules & line heights matching A4 document specification
     const typography = spec.typography || TYPOGRAPHY;
     this.headingFontSizePt = typography.sizes?.heading || 18;
     this.headingLineHeightPt = this.headingFontSizePt * (typography.lineHeights?.headings || 1.35);
-    this.headingMarginTopPt = 8.0;
+    this.headingMarginTopPt = 0;
     this.headingMarginBottomPt = 8.0;
 
     this.subheadingFontSizePt = typography.sizes?.subheading || 17;
     this.subheadingLineHeightPt = this.subheadingFontSizePt * (typography.lineHeights?.headings || 1.35);
-    this.subheadingMarginTopPt = 10.0;
+    this.subheadingMarginTopPt = 2.0;
     this.subheadingMarginBottomPt = 8.0;
 
     this.bodyFontSizePt = typography.sizes?.body || 16;
-    this.bodyLineHeightPt = this.bodyFontSizePt * (typography.lineHeights?.body || 1.55);
+    this.bodyLineHeightPt = this.bodyFontSizePt * (typography.lineHeights?.body || 1.5);
     this.bodyMarginBottomPt = 6.0;    // 6pt bottom margin
 
     this.footnoteFontSizePt = typography.sizes?.footnote || 12;
@@ -263,9 +264,14 @@ class PaginationEngine {
    * Accurately calculates height of a single content block based on real line wrapping
    */
   estimateBlockHeight(block) {
-    if (!block || !block.text) return 0;
+    if (!block) return 0;
+    if (block.type === 'spacer') return this.bodyLineHeightPt;
+    if (!block.text) return 0;
     const text = block.text.trim();
-    if (!text) return 0;
+    if (!text) {
+      if (block.type === 'spacer') return this.bodyLineHeightPt;
+      return 0;
+    }
 
     if (block.type === 'h1' || block.type === 'mabhath') {
       const measured = this.useBrowserMeasurement ? this.measuredLineMetrics(text, this.headingFontSizePt, this.headingLineHeightPt, this.contentWidthPt, 'center') : null;
@@ -322,7 +328,7 @@ class PaginationEngine {
     if (!text.trim()) return 0;
     const measured = this.useBrowserMeasurement ? this.measuredLineMetrics(text, this.footnoteFontSizePt, this.footnoteLineHeightPt, this.contentWidthPt) : null;
     const lineCount = measured?.lineCount || Math.max(1, this.wrapArabicText(text, this.footnoteFontSizePt, this.contentWidthPt).length);
-    return (lineCount * (measured?.lineHeightPt || this.footnoteLineHeightPt)) + this.footnoteMarginBottomPt;
+    return Math.max(22.0, (lineCount * (measured?.lineHeightPt || this.footnoteLineHeightPt)) + this.footnoteMarginBottomPt);
   }
 
   /**
@@ -430,15 +436,25 @@ class PaginationEngine {
   /**
    * Helper to extract footnote objects referenced in a given text snippet
    */
-  extractFootnotesFromText(text, footnoteMap) {
+  extractFootnotesFromText(text, footnoteMap, block = null) {
     if (!text || !footnoteMap) return [];
     const matched = [];
     const seen = new Set();
     const matches = text.match(/\((\d+|[\u0660-\u0669]+)\)/g) || [];
+    const bTopicId = block?.topicId || block?.structureNodeId;
     matches.forEach((m) => {
       const rawDigits = m.replace(/[()]/g, '');
       const parsedNum = parseArabicIndicDigits(rawDigits);
-      const fnObj = footnoteMap.get(m) || footnoteMap.get(rawDigits) || footnoteMap.get(String(parsedNum)) || footnoteMap.get(`(${parsedNum})`);
+      let fnObj = null;
+      if (bTopicId) {
+        fnObj = footnoteMap.get(`${bTopicId}::(${rawDigits})`) ||
+                footnoteMap.get(`${bTopicId}::${rawDigits}`) ||
+                footnoteMap.get(`${bTopicId}::(${parsedNum})`) ||
+                footnoteMap.get(`${bTopicId}::${parsedNum}`);
+      }
+      if (!fnObj) {
+        fnObj = footnoteMap.get(m) || footnoteMap.get(rawDigits) || footnoteMap.get(String(parsedNum)) || footnoteMap.get(`(${parsedNum})`);
+      }
       if (fnObj && !seen.has(fnObj.footnoteId)) {
         seen.add(fnObj.footnoteId);
         matched.push(fnObj);
@@ -524,32 +540,61 @@ class PaginationEngine {
       }
       if (!fnNum || isNaN(fnNum)) fnNum = idx + 1;
       const fnNumAr = toArabicIndicDigits(fnNum);
+      const tId = fn.topicId || topicId;
 
       const entry = {
         ...fn,
         footnoteId: stableId,
         id: stableId,
+        topicId: tId,
         originalNumber: fnNum,
         number: fnNum,
         marker: fn.marker || `(${fnNum})`,
         text: fn.text || ''
       };
       footnoteMap.set(stableId, entry);
-      footnoteMap.set(String(fnNum), entry);
-      footnoteMap.set(`(${fnNum})`, entry);
-      footnoteMap.set(fnNumAr, entry);
-      footnoteMap.set(`(${fnNumAr})`, entry);
-      if (fn.marker) {
-        footnoteMap.set(fn.marker, entry);
-        footnoteMap.set(fn.marker.replace(/[()]/g, ''), entry);
+      if (fn.id) footnoteMap.set(fn.id, entry);
+      if (fn.footnoteId) footnoteMap.set(fn.footnoteId, entry);
+
+      // Topic-scoped keys to avoid cross-topic collisions
+      if (tId) {
+        footnoteMap.set(`${tId}::${fnNum}`, entry);
+        footnoteMap.set(`${tId}::(${fnNum})`, entry);
+        footnoteMap.set(`${tId}::${fnNumAr}`, entry);
+        footnoteMap.set(`${tId}::(${fnNumAr})`, entry);
+        if (fn.marker) {
+          footnoteMap.set(`${tId}::${fn.marker}`, entry);
+          footnoteMap.set(`${tId}::${fn.marker.replace(/[()]/g, '')}`, entry);
+        }
       }
-      footnoteMap.set(String(idx + 1), entry);
-      footnoteMap.set(`(${idx + 1})`, entry);
+
+      // Global fallback keys only if not already set by an earlier topic
+      if (!footnoteMap.has(String(fnNum))) footnoteMap.set(String(fnNum), entry);
+      if (!footnoteMap.has(`(${fnNum})`)) footnoteMap.set(`(${fnNum})`, entry);
+      if (!footnoteMap.has(fnNumAr)) footnoteMap.set(fnNumAr, entry);
+      if (!footnoteMap.has(`(${fnNumAr})`)) footnoteMap.set(`(${fnNumAr})`, entry);
+      if (fn.marker) {
+        if (!footnoteMap.has(fn.marker)) footnoteMap.set(fn.marker, entry);
+        if (!footnoteMap.has(fn.marker.replace(/[()]/g, ''))) footnoteMap.set(fn.marker.replace(/[()]/g, ''), entry);
+      }
+      if (!footnoteMap.has(String(idx + 1))) footnoteMap.set(String(idx + 1), entry);
+      if (!footnoteMap.has(`(${idx + 1})`)) footnoteMap.set(`(${idx + 1})`, entry);
 
       footnoteOrderMap.set(stableId, idx);
       if (fn.id) footnoteOrderMap.set(fn.id, idx);
       if (fn.footnoteId) footnoteOrderMap.set(fn.footnoteId, idx);
     });
+
+    // Helper to resolve footnote by key with topic context
+    const resolveFootnote = (key, block) => {
+      if (!key) return null;
+      const bTopicId = (block && block.topicId) || topicId;
+      if (bTopicId) {
+        const scoped = footnoteMap.get(`${bTopicId}::${key}`);
+        if (scoped) return scoped;
+      }
+      return footnoteMap.get(key);
+    };
 
     // Helper to commit current page with page-local footnote renumbering
     const commitPage = () => {
@@ -565,7 +610,7 @@ class PaginationEngine {
         if (b.footnoteRefs && Array.isArray(b.footnoteRefs)) {
           b.footnoteRefs.forEach((ref) => {
             const refId = typeof ref === 'string' ? ref : ref.footnoteId;
-            const fnObj = footnoteMap.get(refId);
+            const fnObj = resolveFootnote(refId, b);
             if (fnObj && !seenIds.has(fnObj.footnoteId)) {
               seenIds.add(fnObj.footnoteId);
               allAssignedFootnoteIds.add(fnObj.footnoteId);
@@ -579,7 +624,7 @@ class PaginationEngine {
           matches.forEach((m) => {
             const rawDigits = m.replace(/[()]/g, '');
             const parsedNum = parseArabicIndicDigits(rawDigits);
-            const fnObj = footnoteMap.get(m) || footnoteMap.get(rawDigits) || footnoteMap.get(String(parsedNum)) || footnoteMap.get(`(${parsedNum})`);
+            const fnObj = resolveFootnote(m, b) || resolveFootnote(rawDigits, b) || resolveFootnote(String(parsedNum), b) || resolveFootnote(`(${parsedNum})`, b);
             if (fnObj && !seenIds.has(fnObj.footnoteId)) {
               seenIds.add(fnObj.footnoteId);
               allAssignedFootnoteIds.add(fnObj.footnoteId);
@@ -617,15 +662,15 @@ class PaginationEngine {
 
         localNumberMapping.set(fn.footnoteId, localNum);
         localNumberMapping.set(String(origNum), localNum);
-        localNumberMapping.set(`(${origNum})`, `(${localNum})`);
+        localNumberMapping.set(`(${origNum})`, `(${localNumAr})`);
         localNumberMapping.set(origNumAr, localNum);
-        localNumberMapping.set(`(${origNumAr})`, `(${localNum})`);
+        localNumberMapping.set(`(${origNumAr})`, `(${localNumAr})`);
 
-        markerReplacementMap.set(String(origNum), String(localNum));
-        markerReplacementMap.set(origNumAr, String(localNum));
+        markerReplacementMap.set(String(origNum), localNumAr);
+        markerReplacementMap.set(origNumAr, localNumAr);
         if (fn.marker) {
           const raw = fn.marker.replace(/[()]/g, '');
-          markerReplacementMap.set(raw, String(localNum));
+          markerReplacementMap.set(raw, localNumAr);
         }
 
         return {
@@ -633,7 +678,7 @@ class PaginationEngine {
           footnoteId: fn.footnoteId,
           number: localNum,
           numberAr: localNumAr,
-          marker: `(${localNum})`,
+          marker: `(${localNumAr})`,
           markerAr: `(${localNumAr})`,
           text: fn.text || '',
           source: fn.source || {},
@@ -697,7 +742,7 @@ class PaginationEngine {
       if (block.footnoteRefs && Array.isArray(block.footnoteRefs)) {
         block.footnoteRefs.forEach((ref) => {
           const refId = typeof ref === 'string' ? ref : ref.footnoteId;
-          const fnObj = footnoteMap.get(refId);
+          const fnObj = resolveFootnote(refId, block);
           if (fnObj && !currentFootnoteItems.some(f => f.footnoteId === fnObj.footnoteId)) {
             blockFootnotes.push(fnObj);
           }
@@ -707,7 +752,7 @@ class PaginationEngine {
         markerMatches.forEach((m) => {
           const rawDigits = m.replace(/[()]/g, '');
           const parsedNum = parseArabicIndicDigits(rawDigits);
-          const fnObj = footnoteMap.get(m) || footnoteMap.get(rawDigits) || footnoteMap.get(String(parsedNum)) || footnoteMap.get(`(${parsedNum})`);
+          const fnObj = resolveFootnote(m, block) || resolveFootnote(rawDigits, block) || resolveFootnote(String(parsedNum), block) || resolveFootnote(`(${parsedNum})`, block);
           if (fnObj && !currentFootnoteItems.some(f => f.footnoteId === fnObj.footnoteId)) {
             blockFootnotes.push(fnObj);
           }
@@ -822,8 +867,11 @@ class PaginationEngine {
         splitAllowed: block.type === 'paragraph' && block.text.length > 40
       };
 
-      if (totalProjectedHeight <= this.usableHeightPt && (!isHeadingBlock || currentPageBlocks.length === 0 || totalProjectedWithMinRoom <= this.usableHeightPt)) {
-        this.recordDiagnostic({ ...diagnosticBase, reason: isHeadingBlock && totalProjectedWithMinRoom > this.usableHeightPt ? 'fit-without-heading-guard-on-empty-page' : 'fit' });
+      const footnoteSafetyBufferPt = 0;
+      const effectiveUsableHeightPt = this.usableHeightPt;
+
+      if (totalProjectedHeight <= effectiveUsableHeightPt && (!isHeadingBlock || currentPageBlocks.length === 0 || totalProjectedWithMinRoom <= effectiveUsableHeightPt)) {
+        this.recordDiagnostic({ ...diagnosticBase, reason: isHeadingBlock && totalProjectedWithMinRoom > effectiveUsableHeightPt ? 'fit-without-heading-guard-on-empty-page' : 'fit' });
         // Block fits inside remaining usable A4 height
         currentPageBlocks.push(block);
         currentBodyHeight += blockHeight;
@@ -833,8 +881,8 @@ class PaginationEngine {
         }
       } else {
         // Block does not fit in remaining usable space
-        // Base text available space on actual current page footprint (without premature tail footnote reservations)
-        const baseTextAvailable = this.usableHeightPt - currentBodyHeight - currentFootnotesHeight;
+        // Base text available space on actual current page footprint (with footnote safety buffer respected)
+        const baseTextAvailable = effectiveUsableHeightPt - currentBodyHeight - currentFootnotesHeight;
         const minRequired = (this.bodyLineHeightPt * 2) + this.bodyMarginBottomPt;
 
         // If it is a paragraph with room for at least 2 lines, split paragraph cleanly
@@ -845,6 +893,16 @@ class PaginationEngine {
           let validP1Fns = [];
           let validP1FnH = 0;
           let validP1Height = 0;
+
+          // If splitParagraph returned the full block (no part2) because text alone fits without footnote height:
+          if (splitResult && splitResult.part1 && !splitResult.part2) {
+            const maxL = Math.floor((targetTextBudget - this.bodyMarginBottomPt) / this.bodyLineHeightPt);
+            const wrapped = this.wrapArabicText(block.text, this.bodyFontSizePt, this.contentWidthPt);
+            const fitLines = Math.min(maxL, wrapped.length - 1);
+            if (fitLines >= 2) {
+              splitResult = this.splitParagraph(block.text, fitLines * this.bodyLineHeightPt + this.bodyMarginBottomPt);
+            }
+          }
 
           while (splitResult && splitResult.part1 && splitResult.part2 && splitResult.part1.length > 15) {
             const p1Height = this.estimateBlockHeight({ type: 'paragraph', text: splitResult.part1 });
@@ -865,7 +923,11 @@ class PaginationEngine {
             } else {
               targetTextBudget = baseTextAvailable - p1FnH;
               if (targetTextBudget < minRequired) break;
-              splitResult = this.splitParagraph(block.text, targetTextBudget);
+              const maxL = Math.floor((targetTextBudget - this.bodyMarginBottomPt) / this.bodyLineHeightPt);
+              const wrapped = this.wrapArabicText(block.text, this.bodyFontSizePt, this.contentWidthPt);
+              const fitLines = Math.min(maxL, wrapped.length - 1);
+              if (fitLines < 2) break;
+              splitResult = this.splitParagraph(block.text, fitLines * this.bodyLineHeightPt + this.bodyMarginBottomPt);
             }
           }
 
@@ -899,6 +961,15 @@ class PaginationEngine {
             let validP1FnH = 0;
             let validP1Height = 0;
 
+            if (splitResult && splitResult.part1 && !splitResult.part2) {
+              const maxL = Math.floor((targetBudget - this.bodyMarginBottomPt) / this.bodyLineHeightPt);
+              const wrapped = this.wrapArabicText(block.text, this.bodyFontSizePt, this.contentWidthPt);
+              const fitLines = Math.min(maxL, wrapped.length - 1);
+              if (fitLines >= 2) {
+                splitResult = this.splitParagraph(block.text, fitLines * this.bodyLineHeightPt + this.bodyMarginBottomPt);
+              }
+            }
+
             while (splitResult && splitResult.part1 && splitResult.part2) {
               const p1Height = this.estimateBlockHeight({ type: 'paragraph', text: splitResult.part1 });
               const p1Fns = this.extractFootnotesFromText(splitResult.part1, footnoteMap);
@@ -915,7 +986,11 @@ class PaginationEngine {
               } else {
                 targetBudget = this.usableHeightPt - p1FnH;
                 if (targetBudget < minRequired) break;
-                splitResult = this.splitParagraph(block.text, targetBudget);
+                const maxL = Math.floor((targetBudget - this.bodyMarginBottomPt) / this.bodyLineHeightPt);
+                const wrapped = this.wrapArabicText(block.text, this.bodyFontSizePt, this.contentWidthPt);
+                const fitLines = Math.min(maxL, wrapped.length - 1);
+                if (fitLines < 2) break;
+                splitResult = this.splitParagraph(block.text, fitLines * this.bodyLineHeightPt + this.bodyMarginBottomPt);
               }
             }
 
@@ -949,40 +1024,27 @@ class PaginationEngine {
     // Commit any remaining page content
     commitPage();
 
-    const isFootnoteAssigned = (fn, index) => {
-      const stableId = fn.footnoteId || fn.id || `fn-${topicId || 't'}-${index + 1}`;
-      return allAssignedFootnoteIds.has(stableId) ||
-        (fn.footnoteId && allAssignedFootnoteIds.has(fn.footnoteId)) ||
-        (fn.id && allAssignedFootnoteIds.has(fn.id)) ||
-        (fn.originalNumber && allAssignedFootnoteIds.has(String(fn.originalNumber)));
-    };
+    // Smart-Fit: prevent 1-2 orphan lines on a trailing page if it fits without overflowing
+    if (pages.length >= 2) {
+      const lastPage = pages[pages.length - 1];
+      const prevPage = pages[pages.length - 2];
+      const lastPageHeight = lastPage.debugContentHeight || 0;
+      const prevPageHeight = prevPage.debugContentHeight || 0;
+      const combinedHeight = prevPageHeight + lastPageHeight;
+      const hasHeadingOnLast = lastPage.blocks.some(b => b.type === 'matlab' || b.type === 'mabhath' || (b.type === 'h1' && /^(المطلب|مطلب|المبحث|مبحث)/.test(b.text || '')));
+      const hasFootnotesOnLast = Boolean(lastPage.footnotes && lastPage.footnotes.length > 0);
 
-    const unassignedFootnotes = footnotes.filter((fn, index) => !isFootnoteAssigned(fn, index));
-
-    if (unassignedFootnotes.length > 0 && pages.length > 0) {
-      const targetPage = pages[0];
-      targetPage.footnotes = targetPage.footnotes || [];
-      unassignedFootnotes.forEach((fn, index) => {
-        const id = fn.footnoteId || fn.id || `fn-${topicId || 't'}-${index + 1}`;
-        const localNum = targetPage.footnotes.length + 1;
-        const origNum = fn.originalNumber || fn.number || localNum;
-        targetPage.footnotes.push({
-          id,
-          footnoteId: id,
-          number: localNum,
-          numberAr: toArabicIndicDigits(localNum),
-          marker: `(${localNum})`,
-          markerAr: `(${toArabicIndicDigits(localNum)})`,
-          text: fn.text || '',
-          source: fn.source || {},
-          originalNumber: origNum
+      if (!hasHeadingOnLast && lastPage.blocks.length <= 2 && !hasFootnotesOnLast && (combinedHeight <= this.usableHeightPt + 36 || lastPageHeight <= 75)) {
+        prevPage.blocks.push(...lastPage.blocks);
+        prevPage.debugContentHeight = combinedHeight;
+        pages.pop();
+        pageNumber--;
+        this.recordDiagnostic({
+          page: prevPage.pageNumber,
+          reason: 'smart-fit-orphan-merged',
+          blockHeight: lastPageHeight
         });
-      });
-    }
-
-    if (unassignedFootnotes.length > 0) {
-      const unassignedFootnoteIds = unassignedFootnotes.map((fn, index) => fn.footnoteId || fn.id || `fn-${topicId || 't'}-${index + 1}`);
-      this.recordDiagnostic({ page: pageNumber, reason: 'unassigned-footnotes-assigned-to-page', blockId: unassignedFootnoteIds.join(',') });
+      }
     }
 
     return {

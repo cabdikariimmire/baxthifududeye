@@ -5,7 +5,7 @@
  *   or: node scripts/createSuperAdmin.js user@example.com
  */
 require('dotenv').config();
-const mongoose = require('mongoose');
+const { connectDB, disconnectDB } = require('../src/config/db');
 const User = require('../src/models/User');
 const ActivityLog = require('../src/models/ActivityLog');
 
@@ -17,12 +17,9 @@ if (!emailArg) {
   process.exit(1);
 }
 
-const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/ai-research-assistant';
-
 (async () => {
   try {
-    console.log('Connecting to MongoDB at:', mongoUri.replace(/\/\/.*@/, '//<credentials>@'));
-    await mongoose.connect(mongoUri);
+    await connectDB();
 
     let user = await User.findOne({ email: emailArg });
 
@@ -59,23 +56,22 @@ const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/ai-resear
       console.log(`\n✅ تم إنشاء حساب Super Admin جديد مسبقاً!`);
       console.log(`- الاسم: ${user.name}`);
       console.log(`- البريد الإلكتروني: ${user.email}`);
-      console.log(`- الدور: ${user.role}`);
-      console.log(`- معرف MongoDB: ${user._id}`);
-      console.log(`\n💡 بمجرد تسجيل الدخول عبر Clerk باستخدام هذا البريد، سيتم ربط الحساب تلقائياً ومنحه كامل صلاحيات الإدارة.\n`);
+      console.log(`- المعرف (ID): ${user._id}`);
+      console.log(`- الدور: ${user.role}\n`);
 
       await ActivityLog.record({
         userId: user._id,
         userName: user.name,
         userEmail: user.email,
-        action: 'role_changed',
-        details: `CLI: تم إنشاء حساب Super Admin جديد للمستخدم (${user.email}).`
+        action: 'user_created',
+        details: `CLI: تم إنشاء حساب مدير رئيسي جديد (${user.email}) مسبقاً.`
       });
     }
 
-    await mongoose.disconnect();
+    await disconnectDB();
     process.exit(0);
   } catch (err) {
-    console.error('\n❌ فشلت العملية:', err.message);
+    console.error('❌ فشل في تنفيذ العملية:', err.message);
     process.exit(1);
   }
 })();

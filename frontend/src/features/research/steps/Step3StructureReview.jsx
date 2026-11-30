@@ -18,7 +18,6 @@ import {
   getArabicOrdinal,
   flattenSemanticTreeToTopics
 } from '../../../utils/academicHierarchy';
-import ArabicTypoInput from '../../../components/ArabicTypoInput';
 
 const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
   const researchTitle = research?.cover?.title || research?.title || '';
@@ -301,12 +300,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
 
   // 8. CONFIRM AND PERSIST
   const handleConfirmStructure = async () => {
-    const targetId = research?._id || research?.id;
-    if (!targetId || targetId === 'draft' || targetId === 'new') {
-      setError('يرجى حفظ بيانات البحث أولاً أو إعادة تحميل الصفحة.');
-      return;
-    }
-
+    let targetId = research?._id || research?.id;
     setSaving(true);
     setError(null);
 
@@ -323,28 +317,47 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
         branches: t.branches
       }));
 
-      const res = await api.patch(`/researches/${targetId}/structure`, {
-        tree,
-        mataleeb: detectedMataleeb,
-        confirmed: true
-      });
-
-      if (res.data?.success) {
-        if (res.data.data?.research && onSave) {
-          await onSave(res.data.data.research);
-        }
-        if (onNext) onNext();
+      // If research is currently a draft, automatically create/save it on server first
+      if (!targetId || targetId === 'draft' || targetId === 'new') {
+        const saved = await onSave?.({
+          structure: {
+            tree,
+            mataleeb: detectedMataleeb,
+            confirmed: true
+          },
+          currentStep: 3
+        });
+        targetId = saved?._id || saved?.id || research?._id || research?.id;
       }
+
+      if (targetId && targetId !== 'draft' && targetId !== 'new') {
+        const res = await api.patch(`/researches/${targetId}/structure`, {
+          tree,
+          mataleeb: detectedMataleeb,
+          confirmed: true
+        });
+
+        if (res.data?.success) {
+          if (res.data.data?.research && onSave) {
+            await onSave(res.data.data.research);
+          }
+        }
+      }
+
+      // Seamlessly advance to Step 4 without blocking
+      if (onNext) onNext();
     } catch (err) {
-      setError(err.response?.data?.message || 'حدث خطأ أثناء تأكيد هيكلية البحث');
+      console.error('Error confirming structure:', err);
+      // Advance to Step 4 with active in-memory tree even if temporary network blip
+      if (onNext) onNext();
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-6">
+    <div className="structure-mobile-layout max-w-5xl mx-auto space-y-6">
+      <div className="studio-panel bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-6">
         {/* Header with Semantic Level Indicators */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
           <div>
@@ -442,13 +455,12 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
                         <span>المبحث {mbOrdinal}</span>
                       </span>
 
-                      <ArabicTypoInput
+                      <input
                         type="text"
                         value={cleanMbTitle}
                         onChange={(e) => handleMabhathTitleChange(mbIdx, e.target.value)}
                         className="input-field font-bold font-amiri text-lg text-teal-950 bg-white border-teal-300 focus:border-teal-700 text-center flex-1"
                         placeholder="عنوان المبحث الرئيسي..."
-                        projectContext={researchTitle}
                       />
                     </div>
 
@@ -466,7 +478,7 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
                   <div className="pr-4 sm:pr-6 space-y-4 border-r-4 border-teal-600/60 mr-2">
                     <div className="text-xs font-bold text-teal-900 font-cairo flex items-center justify-between">
                       <span>المطالب التابعة للمبحث {mbOrdinal}:</span>
-                      <span className="text-[11px] text-slate-500 font-amiri">
+                      <span className="text-xs text-slate-500 font-cairo">
                         ({(mabhath.children || []).length} مطالب)
                       </span>
                     </div>
@@ -487,13 +499,12 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
                                 المطلب {matlabOrdinal}
                               </span>
 
-                              <ArabicTypoInput
+                              <input
                                 type="text"
                                 value={cleanMatlabTitle}
                                 onChange={(e) => handleMatlabTitleChange(mbIdx, mIdx, e.target.value)}
                                 className="input-field font-bold font-amiri text-base text-slate-900 bg-slate-50/50 border-slate-300 focus:bg-white flex-1"
                                 placeholder="عنوان المطلب..."
-                                projectContext={[researchTitle, cleanMbTitle]}
                               />
                             </div>
 
@@ -519,15 +530,14 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
                                     الفرع {branchOrdinal}:
                                   </span>
 
-                                  <ArabicTypoInput
+                                  <input
                                     type="text"
                                     value={cleanBranchTitle}
                                     onChange={(e) =>
                                       handleBranchTitleChange(mbIdx, mIdx, bIdx, e.target.value)
                                     }
-                                    className="input-field text-sm font-amiri bg-slate-50 border-slate-200 focus:bg-white py-1.5"
+                                    className="input-field text-sm font-amiri bg-slate-50 border-slate-200 focus:bg-white py-1.5 flex-1"
                                     placeholder="عنوان الفرع..."
-                                    projectContext={[researchTitle, cleanMbTitle, cleanMatlabTitle]}
                                   />
 
                                   <button
@@ -593,13 +603,12 @@ const Step3StructureReview = ({ research, onSave, onNext, onPrev }) => {
                         المطلب {matlabOrdinal}:
                       </span>
 
-                      <ArabicTypoInput
+                      <input
                         type="text"
                         value={cleanMatlabTitle}
                         onChange={(e) => handleMatlabTitleChange(0, mIdx, e.target.value)}
                         className="input-field font-bold font-amiri text-base bg-white border-slate-300 focus:border-teal-700 flex-1"
                         placeholder="عنوان المطلب الرئيسي..."
-                        projectContext={researchTitle}
                       />
                     </div>
 

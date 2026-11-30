@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>أنت غير متصل بالإنترنت — مساعد البحث الأكاديمي</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#0F766E" />
+    <style>
+      :root {
+        --teal-700: #0f766e;
+        --teal-800: #115e59;
+        --teal-900: #134e4a;
+        --slate-50: #f8fafc;
+        --slate-100: #f1f5f9;
+        --slate-600: #475569;
+        --slate-800: #1e293b;
+        --slate-900: #0f172a;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Cairo", "Amiri", Tahoma, sans-serif;
+        background-color: var(--slate-50);
+        color: var(--slate-900);
+        direction: rtl;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        text-align: center;
+      }
+      .card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.5rem;
+        padding: 2.5rem 2rem;
+        max-width: 32rem;
+        width: 100%;
+        box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.05), 0 8px 10px -6px rgba(15, 23, 42, 0.05);
+      }
+      .icon-badge {
+        width: 4.5rem;
+        height: 4.5rem;
+        margin: 0 auto 1.5rem;
+        border-radius: 1.25rem;
+        background: linear-gradient(135deg, #ccfbf1 0%, #e0f2fe 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--teal-700);
+      }
+      .icon-badge svg {
+        width: 2.25rem;
+        height: 2.25rem;
+      }
+      h1 {
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: var(--slate-900);
+        margin-bottom: 0.75rem;
+      }
+      p {
+        font-size: 0.9375rem;
+        line-height: 1.6;
+        color: var(--slate-600);
+        margin-bottom: 1.5rem;
+      }
+      .notice-box {
+        background: var(--slate-100);
+        border-radius: 0.75rem;
+        padding: 0.875rem 1rem;
+        margin-bottom: 1.75rem;
+        text-align: right;
+        font-size: 0.8125rem;
+        color: var(--slate-800);
+      }
+      .notice-box ul {
+        list-style-type: none;
+        padding-right: 0;
+        margin-top: 0.5rem;
+      }
+      .notice-box li {
+        position: relative;
+        padding-right: 1.25rem;
+        margin-bottom: 0.35rem;
+      }
+      .notice-box li::before {
+        content: "•";
+        color: var(--teal-700);
+        position: absolute;
+        right: 0.25rem;
+        font-weight: bold;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        background: var(--teal-700);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.9375rem;
+        padding: 0.875rem 2rem;
+        border-radius: 0.75rem;
+        border: none;
+        cursor: pointer;
+        transition: background-color 0.2s ease, transform 0.1s ease;
+        text-decoration: none;
+        width: 100%;
+      }
+      .btn:hover {
+        background: var(--teal-800);
+      }
+      .btn:active {
+        transform: scale(0.99);
+      }
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        background: #fee2e2;
+        color: #991b1b;
+        font-size: 0.75rem;
+        font-weight: 700;
+        margin-bottom: 1rem;
+      }
+      .status-dot {
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 50%;
+        background: #ef4444;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        <span>لا يوجد اتصال بالشبكة</span>
+      </div>
+
+      <div class="icon-badge">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 4.243a9 9 0 01-2.829-6.364m0 0a9 9 0 012.829-6.364m0 0L3 3m5.464 5.464a5 5 0 012.829-1.414m0 0a5 5 0 012.829 1.414" />
+        </svg>
+      </div>
+
+      <h1>تعذر الاتصال بالخادم</h1>
+      <p>
+        يبدو أنك غير متصل بالإنترنت حالياً. تم حفظ واجهة المنصة محلياً ولكنك بحاجة إلى اتصال نشط لإتمام العمليات التي تعتمد على الخادم.
+      </p>
+
+      <div class="notice-box">
+        <strong>الميزات التي تتطلب اتصالاً بالإنترنت:</strong>
+        <ul>
+          <li>حفظ وتحديث بيانات الأبحاث تلقائياً في السحابة.</li>
+          <li>صياغة وتحليل نصوص البحث بالذكاء الاصطناعي.</li>
+          <li>تصدير وتحميل ملفات PDF و Word النهائية.</li>
+          <li>تسجيل الدخول وإدارة الحسابات.</li>
+        </ul>
+      </div>
+
+      <button type="button" class="btn" onclick="checkAndReload()">
+        <svg style="width: 1.25rem; height: 1.25rem;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span>إعادة المحاولة الآن</span>
+      </button>
+    </div>
+
+    <script>
+      function checkAndReload() {
+        if (navigator.onLine) {
+          window.location.reload();
+        } else {
+          alert('ما زال جهازك غير متصل بالإنترنت. يرجى التحقق من اتصال Wi-Fi أو بيانات الجوال ثم المحاولة مجدداً.');
+        }
+      }
+
+      window.addEventListener('online', function() {
+        window.location.reload();
+      });
+    </script>
+  </body>
+</html>

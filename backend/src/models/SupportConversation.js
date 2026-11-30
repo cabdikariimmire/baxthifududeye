@@ -1,1 +1,4 @@
-module.exports = require('./mysql/SupportConversationModel');
+const config = require('../config/env');
+module.exports = config.dbDriver === 'mysql'
+  ? require('./mysql/SupportConversationModel')
+  : require('./mongo/SupportConversationModel');

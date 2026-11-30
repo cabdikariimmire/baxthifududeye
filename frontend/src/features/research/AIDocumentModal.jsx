@@ -170,7 +170,7 @@ const AIDocumentModal = ({ isOpen, onClose, researchId, onApplied }) => {
                   {(analysisResult.mataleeb || []).map((m, idx) => (
                     <div key={idx} className="flex items-center justify-between p-2 bg-white rounded border border-slate-200">
                       <span className="font-bold text-slate-800">{m.title}</span>
-                      <span className="text-[11px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded">
+                      <span className="text-xs text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded">
                         {m.footnotes?.length || 0} هوامش
                       </span>
                     </div>

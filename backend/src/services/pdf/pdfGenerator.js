@@ -12,6 +12,8 @@ const {
   ACADEMIC_LEVELS
 } = require('../document/academicHierarchy');
 const { getFontConfig } = require('../../config/researchFonts');
+const { toArabicIndicDigits } = require('../document/arabic');
+const { formatHijriYearDisplay } = require('../../utils/academicYear');
 
 /**
  * Server-Side A4 RTL PDF Generator
@@ -21,27 +23,46 @@ class PDFGenerator {
   /**
    * Builds standalone HTML representation of the complete research document
    */
-  static buildDocumentHTML(documentModel) {
+  static buildDocumentHTML(documentModel, options = {}) {
     const { pages, border, title, fontFamily } = documentModel;
     const researchFont = getFontConfig(fontFamily);
     const researchFontFamily = researchFont.cssValue;
+    const isDirectPrint = options.isDirectPrint || false;
 
-    const getDefaultCoverElements = (d = {}) => [
-      { id: 'country', type: 'text', fieldKey: 'country', label: 'الدولة', content: d.country || '', x: 25, y: 26, width: 160, height: 9, fontSize: 20, fontWeight: 'bold', textAlign: 'center', color: '#0f172a', zIndex: 1 },
-      { id: 'university', type: 'text', fieldKey: 'university', label: 'الجامعة', content: d.university || '', x: 25, y: 37, width: 160, height: 9, fontSize: 20.5, fontWeight: 'bold', textAlign: 'center', color: '#0f172a', zIndex: 1 },
-      { id: 'logo', type: 'image', fieldKey: 'logoUrl', label: 'شعار الجامعة', source: d.logoUrl || '', x: 87.5, y: 50, width: 35, height: 35, aspectRatio: 1, zIndex: 2 },
-      { id: 'college', type: 'text', fieldKey: 'college', label: 'الكلية', content: d.college || '', x: 25, y: 92, width: 160, height: 9, fontSize: 20, fontWeight: 'bold', textAlign: 'center', color: '#0f172a', zIndex: 1 },
-      { id: 'subject', type: 'text', fieldKey: 'subject', label: 'المادة', prefix: 'المادة : ', content: d.subject || '', x: 25, y: 103, width: 160, height: 9, fontSize: 19.5, fontWeight: 'bold', textAlign: 'center', color: '#1e293b', zIndex: 1 },
-      { id: 'title', type: 'pill', fieldKey: 'title', label: 'عنوان البحث', content: d.title || '', badgeColor: d.badgeColor || '#38761d', x: 35, y: 121, width: 140, height: 16, fontSize: 20.5, fontWeight: 'bold', textAlign: 'center', color: '#0f172a', zIndex: 3 },
-      { id: 'studentName', type: 'text', fieldKey: 'studentName', label: 'اسم الطالب', prefix: 'إعداد الطالب : ', content: d.studentName || '', x: 25, y: 148, width: 160, height: 9, fontSize: 19.5, fontWeight: 'bold', textAlign: 'center', color: '#1e293b', zIndex: 1 },
-      { id: 'level', type: 'text', fieldKey: 'level', label: 'المستوى الدراسي', content: d.level || '', x: 25, y: 159, width: 160, height: 9, fontSize: 19, fontWeight: 'bold', textAlign: 'center', color: '#334155', zIndex: 1 },
-      { id: 'supervisor', type: 'text', fieldKey: 'supervisor', label: 'المشرف العلمي', prefix: 'إشراف الدكتور : ', content: d.supervisor || '', x: 25, y: 170, width: 160, height: 9, fontSize: 19.5, fontWeight: 'bold', textAlign: 'center', color: '#1e293b', zIndex: 1 },
-      { id: 'semester', type: 'text', fieldKey: 'semester', label: 'الفصل الدراسي', content: d.semester || '', x: 25, y: 181, width: 160, height: 9, fontSize: 18.5, fontWeight: 'bold', textAlign: 'center', color: '#334155', zIndex: 1 },
-      { id: 'academicYearLabel', type: 'text', fieldKey: 'academicYearLabel', label: 'تسمية العام الدراسي', content: d.academicYear ? 'العام الدراسي' : '', x: 25, y: 194, width: 160, height: 9, fontSize: 18.5, fontWeight: 'bold', textAlign: 'center', color: '#1e293b', zIndex: 1 },
-      { id: 'academicYear', type: 'text', fieldKey: 'academicYear', label: 'العام الجامعي الهجري', content: d.academicYear || '', x: 25, y: 203, width: 160, height: 9, fontSize: 18.5, fontWeight: 'bold', textAlign: 'center', color: '#334155', zIndex: 1 },
-      { id: 'gregorianYearLabel', type: 'text', fieldKey: 'gregorianYearLabel', label: 'تسمية العام الميلادي', content: d.gregorianYear ? 'الموافق' : '', x: 25, y: 214, width: 160, height: 9, fontSize: 17.5, fontWeight: 'bold', textAlign: 'center', color: '#1e293b', zIndex: 1 },
-      { id: 'gregorianYear', type: 'text', fieldKey: 'gregorianYear', label: 'العام الميلادي', content: d.gregorianYear || '', x: 25, y: 223, width: 160, height: 9, fontSize: 18.5, fontWeight: 'bold', textAlign: 'center', color: '#334155', zIndex: 1 }
-    ];
+    function formatCoverPrefix(label, fallbackPrefix) {
+      if (!label || !label.trim()) return fallbackPrefix;
+      const t = label.trim();
+      if (t === 'المادة / المقرر') return 'المادة : ';
+      if (t === 'إعداد الطالب / الباحث') return 'إعداد الطالب : ';
+      if (t === 'إشراف الدكتور / المشرف العلمي') return 'إشراف الدكتور : ';
+      if (t.endsWith(':') || t.endsWith(' :')) {
+        return t.endsWith(' ') ? t : `${t} `;
+      }
+      return `${t} : `;
+    }
+
+    const getDefaultCoverElements = (d = {}) => {
+      const subjectPrefix = d.subjectPrefix || formatCoverPrefix(d.subjectLabel, 'المادة : ');
+      const studentPrefix = d.studentPrefix || formatCoverPrefix(d.studentLabel, 'إعداد الطالب : ');
+      const supervisorPrefix = d.supervisorPrefix || formatCoverPrefix(d.supervisorLabel, 'إشراف الدكتور : ');
+
+      return [
+        { id: 'country', type: 'text', fieldKey: 'country', label: 'الدولة', content: d.country || '', x: 25, y: 26, width: 160, height: 9, fontSize: 20, fontWeight: 'bold', textAlign: 'center', color: '#0f172a', zIndex: 1 },
+        { id: 'university', type: 'text', fieldKey: 'university', label: 'الجامعة', content: d.university || '', x: 25, y: 37, width: 160, height: 9, fontSize: 20.5, fontWeight: 'bold', textAlign: 'center', color: '#0f172a', zIndex: 1 },
+        { id: 'logo', type: 'image', fieldKey: 'logoUrl', label: 'شعار الجامعة', source: d.logoUrl || '', x: 87.5, y: 50, width: 35, height: 35, aspectRatio: 1, zIndex: 2 },
+        { id: 'college', type: 'text', fieldKey: 'college', label: 'الكلية', content: d.college || '', x: 25, y: 92, width: 160, height: 9, fontSize: 20, fontWeight: 'bold', textAlign: 'center', color: '#0f172a', zIndex: 1 },
+        { id: 'subject', type: 'text', fieldKey: 'subject', label: d.subjectLabel || 'المادة', prefix: subjectPrefix, content: d.subject || '', x: 25, y: 103, width: 160, height: 9, fontSize: 19.5, fontWeight: 'bold', textAlign: 'center', color: '#1e293b', zIndex: 1 },
+        { id: 'title', type: 'pill', fieldKey: 'title', label: 'عنوان البحث', content: d.title || '', badgeColor: d.badgeColor || '#38761d', x: 35, y: 121, width: 140, height: 16, fontSize: 20.5, fontWeight: 'bold', textAlign: 'center', color: '#0f172a', zIndex: 3 },
+        { id: 'studentName', type: 'text', fieldKey: 'studentName', label: d.studentLabel || 'اسم الطالب', prefix: studentPrefix, content: d.studentName || '', x: 25, y: 148, width: 160, height: 9, fontSize: 19.5, fontWeight: 'bold', textAlign: 'center', color: '#1e293b', zIndex: 1 },
+        { id: 'level', type: 'text', fieldKey: 'level', label: 'المستوى الدراسي', content: d.level || '', x: 25, y: 159, width: 160, height: 9, fontSize: 19, fontWeight: 'bold', textAlign: 'center', color: '#334155', zIndex: 1 },
+        { id: 'supervisor', type: 'text', fieldKey: 'supervisor', label: d.supervisorLabel || 'المشرف العلمي', prefix: supervisorPrefix, content: d.supervisor || '', x: 25, y: 170, width: 160, height: 9, fontSize: 19.5, fontWeight: 'bold', textAlign: 'center', color: '#1e293b', zIndex: 1 },
+        { id: 'semester', type: 'text', fieldKey: 'semester', label: 'الفصل الدراسي', content: d.semester || '', x: 25, y: 181, width: 160, height: 9, fontSize: 18.5, fontWeight: 'bold', textAlign: 'center', color: '#334155', zIndex: 1 },
+        { id: 'academicYearLabel', type: 'text', fieldKey: 'academicYearLabel', label: 'تسمية العام الدراسي', content: d.academicYear ? 'العام الدراسي' : '', x: 25, y: 194, width: 160, height: 9, fontSize: 18.5, fontWeight: 'bold', textAlign: 'center', color: '#1e293b', zIndex: 1 },
+        { id: 'academicYear', type: 'text', fieldKey: 'academicYear', label: 'العام الجامعي الهجري', content: formatHijriYearDisplay(d.academicYear) || '', x: 25, y: 203, width: 160, height: 9, fontSize: 18.5, fontWeight: 'bold', textAlign: 'center', color: '#334155', zIndex: 1 },
+        { id: 'gregorianYearLabel', type: 'text', fieldKey: 'gregorianYearLabel', label: 'تسمية العام الميلادي', content: d.gregorianYear ? 'الموافق' : '', x: 25, y: 214, width: 160, height: 9, fontSize: 17.5, fontWeight: 'bold', textAlign: 'center', color: '#1e293b', zIndex: 1 },
+        { id: 'gregorianYear', type: 'text', fieldKey: 'gregorianYear', label: 'العام الميلادي', content: d.gregorianYear || '', x: 25, y: 223, width: 160, height: 9, fontSize: 18.5, fontWeight: 'bold', textAlign: 'center', color: '#334155', zIndex: 1 }
+      ];
+    };
 
     let mabhathIdx = 0;
     let matlabIdx = 0;
@@ -56,15 +77,32 @@ class PDFGenerator {
           : getDefaultCoverElements(d);
 
         const elementsHtml = coverElements.map((el) => {
+          let prefix = el.prefix;
+          if (el.id === 'subject') prefix = d.subjectPrefix || formatCoverPrefix(d.subjectLabel, el.prefix || 'المادة : ');
+          if (el.id === 'studentName') prefix = d.studentPrefix || formatCoverPrefix(d.studentLabel, el.prefix || 'إعداد الطالب : ');
+          if (el.id === 'supervisor') prefix = d.supervisorPrefix || formatCoverPrefix(d.supervisorLabel, el.prefix || 'إشراف الدكتور : ');
           const raw = el.content || (d[el.fieldKey || el.id] || '');
-          const displayText = raw ? (el.prefix ? `${el.prefix}${raw}` : raw) : '';
+          let displayText = raw ? (prefix ? `${prefix}${raw}` : raw) : '';
+          if (el.id === 'academicYear' || el.fieldKey === 'academicYear') {
+            displayText = formatHijriYearDisplay(displayText);
+          }
 
           if (el.type === 'image') {
-            const logoSrc = resolveLogoBase64(el.source || d.logoUrl);
+            const logoToResolve = (d.logoUrl !== undefined) ? d.logoUrl : (el.source || '');
+            const logoSrc = resolveLogoBase64(logoToResolve);
             if (!logoSrc) return '';
             return `
               <div class="pdf-cover-element" style="position: absolute; left: ${el.x}mm; top: ${el.y}mm; width: ${el.width}mm; height: ${el.height ? el.height + 'mm' : 'auto'}; z-index: ${el.zIndex || 2}; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
                 <img class="cover-logo" src="${logoSrc}" style="max-width: 100%; max-height: 100%; object-fit: contain;" alt="شعار الجامعة" />
+              </div>
+            `;
+          }
+
+          if (el.type === 'badge' || el.type === 'shape' || el.id === 'title_badge') {
+            const bg = el.badgeColor || d.badgeColor || '#38761d';
+            return `
+              <div class="pdf-cover-element" style="position: absolute; left: ${el.x}mm; top: ${el.y}mm; width: ${el.width}mm; height: ${el.height ? el.height + 'mm' : '16mm'}; z-index: ${el.zIndex || 2}; box-sizing: border-box;">
+                <div style="background-color: ${bg}; border-radius: 9999px; width: 100%; height: 100%; box-shadow: 0 2px 4px rgba(0,0,0,0.08); box-sizing: border-box;"></div>
               </div>
             `;
           }
@@ -74,9 +112,9 @@ class PDFGenerator {
             if (!titleText) return '';
             const bg = el.badgeColor || d.badgeColor || '#38761d';
             return `
-              <div class="pdf-cover-element" style="position: absolute; left: ${el.x}mm; top: ${el.y}mm; width: ${el.width}mm; height: ${el.height ? el.height + 'mm' : 'auto'}; z-index: ${el.zIndex || 3}; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
-                <div style="background-color: ${bg}; border-radius: 9999px; padding: 6px 24px; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.08); box-sizing: border-box;">
-                  <span style="font-family: 'Amiri', serif; font-size: ${el.fontSize || 20.5}pt; font-weight: bold; color: #111827; text-align: center; direction: rtl; word-break: break-word; line-height: 1.2;">${titleText}</span>
+              <div class="pdf-cover-element" style="position: absolute; left: ${el.x}mm; top: ${el.y}mm; width: ${el.width}mm; height: ${el.height ? el.height + 'mm' : '16mm'}; z-index: ${el.zIndex || 3}; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
+                <div style="background-color: ${bg}; border-radius: 9999px; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.08); box-sizing: border-box; padding: 0 16px;">
+                  <span style="font-family: ${researchFontFamily}; font-size: ${el.fontSize || 20.5}pt; font-weight: bold; color: #ffffff; text-align: center; direction: rtl; line-height: 1; margin: 0; padding: 0; display: inline-block; transform: translateY(-2.2mm);">${titleText}</span>
                 </div>
               </div>
             `;
@@ -85,10 +123,14 @@ class PDFGenerator {
           if (!displayText) return '';
           const align = el.textAlign === 'right' ? 'right' : (el.textAlign === 'left' ? 'left' : 'center');
           const justify = el.textAlign === 'right' ? 'flex-start' : (el.textAlign === 'left' ? 'flex-end' : 'center');
+          const textColor = el.color || (el.id === 'title' ? '#ffffff' : '#0f172a');
+          const fontSize = el.fontSize || (el.id === 'title' ? 20.5 : 20);
+          const isTitle = el.id === 'title';
+          const titleExtraStyle = isTitle ? 'display: inline-block; transform: translateY(-2.2mm); line-height: 1;' : 'line-height: 1.2;';
 
           return `
-            <div class="pdf-cover-element" style="position: absolute; left: ${el.x}mm; top: ${el.y}mm; width: ${el.width}mm; height: ${el.height ? el.height + 'mm' : 'auto'}; z-index: ${el.zIndex || 1}; display: flex; align-items: center; justify-content: ${justify}; text-align: ${align}; box-sizing: border-box;">
-              <span style="font-family: 'Amiri', serif; font-size: ${el.fontSize || 20}pt; font-weight: ${el.fontWeight || 'bold'}; color: ${el.color || '#0f172a'}; width: 100%; direction: rtl; line-height: 1.2;">${displayText}</span>
+            <div class="pdf-cover-element" style="position: absolute; left: ${el.x}mm; top: ${el.y}mm; width: ${el.width}mm; height: ${el.height ? el.height + 'mm' : 'auto'}; z-index: ${el.zIndex || (isTitle ? 3 : 1)}; display: flex; align-items: center; justify-content: ${justify}; text-align: ${align}; box-sizing: border-box;">
+              <span style="font-family: ${researchFontFamily}; font-size: ${fontSize}pt; font-weight: ${el.fontWeight || 'bold'}; color: ${textColor}; width: 100%; direction: rtl; unicode-bidi: isolate; ${titleExtraStyle}">${displayText}</span>
             </div>
           `;
         }).join('');
@@ -120,11 +162,46 @@ class PDFGenerator {
             .filter(Boolean);
         }
 
+        const introBlocks = (page.blocks && page.blocks.length > 0)
+          ? page.blocks.filter((b) => b.type !== 'h1')
+          : paragraphs.map((p) => {
+              const clean = p.replace(/^#{1,6}\s*/, '').trim();
+              const isMd = /^#{1,6}\s+/.test(p);
+              const isPlanHeading = /^(خطة البحث|هيكل البحث|خطة الدراسة)(\s*[:：\-–—.]?\s*)$/.test(clean);
+              const isMatlab = /^(المطلب|مطلب)(\s+|[:：\-–—.]\s*)/.test(clean);
+              const isMabhath = /^(المبحث|مبحث)(\s+|[:：\-–—.]\s*)/.test(clean);
+              const isBranch = /^(الفرع|فرع)(\s+|[:：\-–—.]\s*)/.test(clean);
+              if (isPlanHeading) return { type: 'h2', text: clean };
+              if (isMabhath || isMatlab || isBranch) return { type: 'paragraph', text: clean };
+              if (isMd) return { type: 'h2', text: clean };
+              return { type: 'paragraph', text: clean };
+            });
+
+        const formatInlineBold = (text) => {
+          if (!text) return '';
+          return text
+            .replace(/\*\*(.+?)\*\*/gs, '<strong style="font-weight: bold;">$1</strong>')
+            .replace(/<b>(.+?)<\/b>/gs, '<strong style="font-weight: bold;">$1</strong>')
+            .replace(/<strong>(.+?)<\/strong>/gs, '<strong style="font-weight: bold;">$1</strong>');
+        };
+
+        const renderedIntroFlow = introBlocks.map((b) => {
+          const cleanText = (b.text || '').replace(/^#{1,6}\s*/, '').trim();
+          if (!cleanText) return '';
+          if (b.type === 'h2' || b.type === 'matlab') {
+            return `<h2 class="topic-h2" style="font-size: 17pt; font-weight: bold; text-align: right; font-family: ${researchFontFamily}; direction: rtl; margin-top: 4pt; margin-bottom: 6pt;">${formatInlineBold(cleanText)}</h2>`;
+          }
+          if (b.type === 'h3' || b.type === 'branch') {
+            return `<h3 class="topic-h3" style="font-size: 16pt; font-weight: bold; text-align: right; font-family: ${researchFontFamily}; direction: rtl; margin-top: 4pt; margin-bottom: 4pt;">${formatInlineBold(cleanText)}</h3>`;
+          }
+          return `<p class="body-text" style="font-size: 16pt; font-weight: normal; text-align: justify; font-family: ${researchFontFamily}; direction: rtl; line-height: 1.5 !important; margin-top: 0; margin-bottom: 6pt;">${formatInlineBold(cleanText)}</p>`;
+        }).filter(Boolean).join('\n              ');
+
         contentHtml = `
           <div class="inner-page">
             ${!isContinuation ? `<h1 class="main-heading page-title">${page.title || 'المقدمة وخطة البحث'}</h1>` : `<div style="font-size: 13pt; color: #64748b; font-family: ${researchFontFamily}; font-weight: bold; margin-bottom: 8px;">${page.title || 'المقدمة وخطة البحث (تابع)'}</div>`}
             <div class="intro-flow">
-              ${paragraphs.map((p) => `<p class="body-text">${p}</p>`).join('\n              ')}
+              ${renderedIntroFlow}
             </div>
           </div>
         `;
@@ -133,7 +210,12 @@ class PDFGenerator {
           if (!text) return '';
           return text
             .replace(/\n/g, '<br/>')
-            .replace(/(\(\d+\)|\([\u0660-\u0669]+\))([.،,؛;:]?)/g, '<span class="inline-footnote-marker">$1$2</span>');
+            .replace(/\*\*(.+?)\*\*/gs, '<strong style="font-weight: bold;">$1</strong>')
+            .replace(/<b>(.+?)<\/b>/gs, '<strong style="font-weight: bold;">$1</strong>')
+            .replace(/<strong>(.+?)<\/strong>/gs, '<strong style="font-weight: bold;">$1</strong>')
+            .replace(/(\(\d+\)|\([\u0660-\u0669]+\))([.،,؛;:]?)/g, (match, marker, punct) => {
+              return `<span class="inline-footnote-marker">${toArabicIndicDigits(marker)}${punct || ''}</span>`;
+            });
         };
 
         const hasMabhath = hasMabhathLevel(page.blocks, documentModel);
@@ -141,7 +223,12 @@ class PDFGenerator {
 
         const normalizedBlocks = [];
         (page.blocks || []).forEach((block) => {
-          if (!block || !block.text) return;
+          if (!block) return;
+          if (block.type === 'spacer') {
+            normalizedBlocks.push({ type: 'spacer' });
+            return;
+          }
+          if (!block.text) return;
           const textTrim = block.text.trim();
           if (!textTrim) return;
 
@@ -217,23 +304,26 @@ class PDFGenerator {
           const styleConfig = resolveAcademicHeadingStyle(b, highestLevel);
           const headingId = b.structureNodeId || b.blockId || '';
           if (styleConfig.isMainHeading) {
-            return `<h1 class="topic-h1"${headingId ? ` id="${headingId}"` : ''} style="font-size: 18pt; font-weight: bold; text-align: center; font-family: ${researchFontFamily}; direction: rtl; margin-top: 8pt; margin-bottom: 8pt;">${displayTitle}</h1>`;
+            return `<h1 class="topic-h1"${headingId ? ` id="${headingId}"` : ''} style="font-size: 18pt; font-weight: bold; text-align: center; font-family: ${researchFontFamily}; direction: rtl; margin-top: 0; margin-bottom: 8pt;">${displayTitle}</h1>`;
           }
           if (styleConfig.isSubHeading) {
-            return `<h2 class="topic-h2"${headingId ? ` id="${headingId}"` : ''} style="font-size: 17pt; font-weight: bold; text-align: right; font-family: ${researchFontFamily}; direction: rtl; margin-top: 10pt; margin-bottom: 8pt;">${displayTitle}</h2>`;
+            return `<h2 class="topic-h2"${headingId ? ` id="${headingId}"` : ''} style="font-size: 17pt; font-weight: bold; text-align: right; font-family: ${researchFontFamily}; direction: rtl; margin-top: 2pt; margin-bottom: 8pt;">${displayTitle}</h2>`;
           }
           if (b.type === 'intro_phrase' || ((b.type === 'subheading' || b.type === 'h2') && /^(وفيه|وفيهما)/i.test(b.text || ''))) {
-            return `<div class="mabhath-intro-phrase" style="font-size: 16pt; font-weight: normal; text-align: right; font-family: ${researchFontFamily}; direction: rtl; margin-top: 4pt; margin-bottom: 8pt; width: 100%;">${b.text}</div>`;
+            return `<div class="mabhath-intro-phrase" style="font-size: 16pt; font-weight: normal; text-align: right; font-family: ${researchFontFamily}; direction: rtl; margin-top: 4pt; margin-bottom: 8pt; width: 100%; line-height: 1.5 !important;">${b.text}</div>`;
+          }
+          if (b.type === 'spacer') {
+            return `<div class="spacer-line" style="height: 24pt; width: 100%;"></div>`;
           }
           if (b.type === 'quote') {
-            return `<blockquote class="topic-quote" style="font-size: 16pt; font-family: ${researchFontFamily}; direction: rtl;">${formatParagraphWithFootnotes(b.text)}</blockquote>`;
+            return `<blockquote class="topic-quote" style="font-size: 16pt; font-family: ${researchFontFamily}; direction: rtl; line-height: 1.5 !important;">${formatParagraphWithFootnotes(b.text)}</blockquote>`;
           }
-          return `<p class="topic-p" style="font-size: 16pt; font-weight: normal; text-align: justify; font-family: ${researchFontFamily}; direction: rtl;">${formatParagraphWithFootnotes(b.text)}</p>`;
+          return `<p class="topic-p" style="font-size: 16pt; font-weight: normal; text-align: justify; font-family: ${researchFontFamily}; direction: rtl; line-height: 1.5 !important;">${formatParagraphWithFootnotes(b.text)}</p>`;
         }).join('');
 
         const footnotesHtml = (page.footnotes || []).map((fn) => `
           <div class="footnote-item" id="${fn.footnoteId || `fn-${fn.number}`}">
-            <span class="fn-num">${fn.marker || `(${fn.numberAr || fn.number})`}</span>
+            <span class="fn-num">${toArabicIndicDigits(fn.marker || `(${fn.numberAr || fn.number})`)}</span>
             <span class="fn-text">${fn.text}</span>
           </div>
         `).join('');
@@ -272,12 +362,12 @@ class PDFGenerator {
         contentHtml = `
           <div class="inner-page">
             ${!isContinuation ? `<h1 class="page-title">${page.title || d.title || 'الخاتمة'}</h1>` : `<div style="font-size: 13pt; color: #64748b; font-family: ${researchFontFamily}; font-weight: bold; margin-bottom: 8px;">${page.title || 'الخاتمة (تابع)'}</div>`}
-            ${openingText.trim() ? `<p class="body-text">${openingText}</p>` : ''}
+            ${openingText.trim() ? `<p class="body-text" style="font-size: 16pt; font-weight: normal; text-align: justify; font-family: ${researchFontFamily}; direction: rtl; line-height: 1.5 !important;">${openingText}</p>` : ''}
             <div class="conclusion-points">
               ${points.map((pt, idx) => `
-                <div class="point-row">
-                  <span class="pt-num">.${idx + 1}</span>
-                  <span class="pt-text">${pt}</span>
+                <div class="point-row" style="line-height: 1.5 !important;">
+                  <span class="pt-num" style="line-height: 1.5 !important; color: #000000 !important;">${toArabicIndicDigits(idx + 1)}.</span>
+                  <span class="pt-text" style="line-height: 1.5 !important;">${pt}</span>
                 </div>
               `).join('')}
             </div>
@@ -291,9 +381,9 @@ class PDFGenerator {
             <h1 class="page-title">${page.title || 'المصادر والمراجع'}</h1>
             <div class="references-list">
               ${refsList.map((ref) => `
-                <div class="ref-row">
-                  <span class="ref-num">${ref.orderAr || ref.order}.</span>
-                  <span class="ref-text">${ref.displayText || ref.book || ''}</span>
+                <div class="ref-row" style="line-height: 1.5 !important;">
+                  <span class="ref-num" style="line-height: 1.5 !important;">${ref.orderAr || ref.order}.</span>
+                  <span class="ref-text" style="line-height: 1.5 !important;">${ref.displayText || ref.book || ''}</span>
                 </div>
               `).join('')}
             </div>
@@ -354,7 +444,7 @@ class PDFGenerator {
   <title>${title}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@400;600;700;800&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400;1,700&family=Cairo:wght@400;500;600;700;800&family=Scheherazade+New:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
     @page {
       size: A4 portrait;
@@ -366,11 +456,11 @@ class PDFGenerator {
       padding: 0;
     }
     body {
-      font-family: 'Amiri', 'Traditional Arabic', serif;
+      font-family: ${researchFontFamily};
       direction: rtl;
       text-align: right;
-      background-color: #f1f5f9;
-      color: #111827;
+      background-color: #ffffff;
+      color: #0f172a;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -378,6 +468,8 @@ class PDFGenerator {
       position: relative;
       width: 210mm;
       height: 297mm;
+      min-height: 297mm;
+      max-height: 297mm;
       margin: 0 auto;
       background: #ffffff;
       page-break-after: always;
@@ -395,8 +487,8 @@ class PDFGenerator {
     }
     .page-body {
       position: absolute;
-      top: 25mm;
-      bottom: 25mm;
+      top: 11.5mm;
+      bottom: 24mm;
       right: 25mm;
       left: 25mm;
       z-index: 2;
@@ -433,7 +525,7 @@ class PDFGenerator {
       text-align: center !important;
       margin-left: auto !important;
       margin-right: auto !important;
-      margin-top: 8pt !important;
+      margin-top: 0 !important;
       margin-bottom: 8pt !important;
       color: #0f172a !important;
       width: 100% !important;
@@ -445,23 +537,26 @@ class PDFGenerator {
       font-size: 17pt !important; /* Exact 17pt Subheadings Right-Aligned */
       font-weight: 700 !important;
       text-align: right !important;
-      margin-top: 10pt !important;
+      margin-top: 2pt !important;
       margin-bottom: 8pt !important;
       color: #0f172a !important;
       width: 100% !important;
       display: block !important;
       direction: rtl !important;
     }
-    .body-text, .topic-p {
+    .body-text, .topic-p, p, .intro-flow p, .topic-content p, .inner-page p, .point-row, .ref-row, .pt-text, .ref-text {
       font-family: ${researchFontFamily} !important;
       font-size: 16pt !important; /* Exact 16pt Body */
       font-weight: 400 !important;
-      line-height: 1.55 !important;
+      line-height: 1.5 !important;
       text-align: justify !important;
       margin-top: 0 !important;
       margin-bottom: 6pt !important;
       color: #0f172a !important;
       direction: rtl !important;
+    }
+    .mabhath-intro-phrase {
+      line-height: 1.5 !important;
     }
     .inline-footnote-marker {
       font-family: ${researchFontFamily} !important;
@@ -477,7 +572,8 @@ class PDFGenerator {
       white-space: nowrap !important;
     }
     .topic-quote {
-      font-size: 16pt;
+      font-size: 16pt !important;
+      line-height: 1.5 !important;
       padding: 6px 14px;
       margin: 8px 0;
       border-right: 3px solid #0f766e;
@@ -542,13 +638,13 @@ class PDFGenerator {
       display: flex;
       gap: 8px;
       font-size: 16pt; /* Exact 16pt Body */
-      line-height: 1.55;
+      line-height: 1.5;
       text-align: justify;
       direction: rtl;
     }
     .pt-num {
       font-weight: bold;
-      color: #0f766e;
+      color: #000000;
     }
 
     /* References Continuous List */
@@ -563,7 +659,7 @@ class PDFGenerator {
       display: flex;
       gap: 8px;
       font-size: 16pt; /* Exact 16pt Body */
-      line-height: 1.55;
+      line-height: 1.5;
       text-align: right;
       direction: rtl;
     }
@@ -648,6 +744,7 @@ class PDFGenerator {
   </style>
 </head>
 <body>
+  ${isDirectPrint ? `
   <div class="no-print" style="position: sticky; top: 0; z-index: 9999; background: #042f2e; color: #ffffff; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 4px 20px rgba(0,0,0,0.25); font-family: 'Cairo', sans-serif;" dir="rtl">
     <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
       <button onclick="window.print()" style="background: #10b981; color: #ffffff; border: none; padding: 10px 22px; border-radius: 12px; font-weight: bold; font-size: 15px; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(16,185,129,0.4);">
@@ -663,50 +760,159 @@ class PDFGenerator {
       </button>
     </div>
   </div>
+  ` : ''}
   ${pagesHtml}
 </body>
 </html>`;
   }
 
+  // ─── Shared Browser Instance Lifecycle Management ─────────────────────────
+  static sharedBrowser = null;
+  static browserIdleTimer = null;
+  static activePdfJobs = new Map(); // researchId -> Promise<Buffer>
+  static BROWSER_IDLE_TIMEOUT_MS = 60000; // 60 seconds idle timeout to release RAM
+
+  static async getSharedBrowser() {
+    // Reset idle shutdown timer
+    if (this.browserIdleTimer) {
+      clearTimeout(this.browserIdleTimer);
+      this.browserIdleTimer = null;
+    }
+
+    if (this.sharedBrowser && this.sharedBrowser.isConnected()) {
+      return this.sharedBrowser;
+    }
+
+    // Launch optimized singleton browser
+    const launchArgs = [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
+      '--disable-gpu',
+      '--disable-software-rasterizer',
+      '--disable-extensions',
+      '--disable-background-networking',
+      '--disable-default-apps',
+      '--disable-sync',
+      '--disable-translate',
+      '--metrics-recording-only',
+      '--mute-audio',
+      '--no-first-run',
+      '--safebrowsing-disable-auto-update',
+      '--font-render-hinting=none',
+      '--single-process',
+      '--no-zygote'
+    ];
+
+    this.sharedBrowser = await puppeteer.launch({
+      headless: 'new',
+      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || process.env.CHROME_BIN || undefined,
+      args: launchArgs
+    });
+
+    this.sharedBrowser.on('disconnected', () => {
+      this.sharedBrowser = null;
+    });
+
+    return this.sharedBrowser;
+  }
+
+  static scheduleBrowserIdleShutdown() {
+    if (this.browserIdleTimer) clearTimeout(this.browserIdleTimer);
+    this.browserIdleTimer = setTimeout(async () => {
+      if (this.activePdfJobs.size === 0 && this.sharedBrowser) {
+        try {
+          await this.sharedBrowser.close();
+        } catch (_) {}
+        this.sharedBrowser = null;
+      }
+    }, this.BROWSER_IDLE_TIMEOUT_MS);
+  }
+
   /**
-   * Generates a PDF buffer from research data using Puppeteer
+   * Generates a PDF buffer from research data using Puppeteer.
+   * Features:
+   * 1. Ultra-fast serving from cache if content is unchanged (< 50ms).
+   * 2. In-flight request deduplication for concurrent identical jobs.
+   * 3. Reused browser singleton (rendering in ~200-500ms instead of 11s cold boot).
+   * 4. Safe idle memory release for Namecheap Stellar shared hosting.
    */
   static async generatePDF(research, options = {}) {
-    const documentModel = DocumentBuilder.buildDocument(research, options);
-    const html = this.buildDocumentHTML(documentModel);
+    const pdfCacheService = require('./pdfCacheService');
+    const researchId = String(research?._id || research?.id || 'temp');
 
-    let browser = null;
-    try {
-      browser = await puppeteer.launch({
-        headless: 'new',
-        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || process.env.CHROME_BIN || undefined,
-        args: [
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--disable-dev-shm-usage',
-          '--disable-gpu',
-          '--font-render-hinting=none'
-        ]
-      });
+    // 1. Instant Cache Hit Check
+    if (!options.forceRegenerate) {
+      const cached = pdfCacheService.getCachedPDF(research, options);
+      if (cached) {
+        return cached.getBuffer();
+      }
+    }
 
-      const page = await browser.newPage();
+    // 2. In-Flight Deduplication: If this research is already generating, await the existing job
+    if (this.activePdfJobs.has(researchId)) {
+      return this.activePdfJobs.get(researchId);
+    }
+
+    // 3. Initiate Generation Promise
+    const generationPromise = (async () => {
+      const documentModel = DocumentBuilder.buildDocument(research, options);
+      const html = this.buildDocumentHTML(documentModel, { isDirectPrint: false });
+
+      let browser = null;
+      let page = null;
+
       try {
-        await page.setContent(html, { waitUntil: 'load', timeout: 8000 });
-      } catch (e) {
-        await page.setContent(html, { waitUntil: 'domcontentloaded', timeout: 5000 });
+        browser = await this.getSharedBrowser();
+        page = await browser.newPage();
+
+        // Optimized viewport & CSS emulation
+        await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 1 });
+
+        // Load DOM fast without waiting for slow third-party CDNs
+        await page.setContent(html, { waitUntil: 'domcontentloaded', timeout: 7000 });
+
+        // Wait for fonts to finish rendering so the PDF has identical typography
+        await Promise.race([
+          page.evaluateHandle('document.fonts.ready').catch(() => null),
+          new Promise((resolve) => setTimeout(resolve, 800))
+        ]);
+
+        const pdfResult = await page.pdf({
+          format: 'A4',
+          printBackground: true,
+          preferCSSPageSize: true
+        });
+
+        const buffer = Buffer.isBuffer(pdfResult) ? pdfResult : Buffer.from(pdfResult);
+
+        // Save into cache for instant subsequent downloads
+        pdfCacheService.saveCachedPDF(research, buffer);
+
+        return buffer;
+      } catch (err) {
+        // If shared browser crashed or failed, reset it so next attempt launches clean
+        if (browser && !browser.isConnected()) {
+          this.sharedBrowser = null;
+        }
+        throw err;
+      } finally {
+        if (page) {
+          try {
+            await page.close();
+          } catch (_) {}
+        }
+        this.scheduleBrowserIdleShutdown();
       }
+    })();
 
-      const pdfResult = await page.pdf({
-        format: 'A4',
-        printBackground: true,
-        preferCSSPageSize: true
-      });
+    this.activePdfJobs.set(researchId, generationPromise);
 
-      return Buffer.isBuffer(pdfResult) ? pdfResult : Buffer.from(pdfResult);
+    try {
+      const result = await generationPromise;
+      return result;
     } finally {
-      if (browser) {
-        await browser.close();
-      }
+      this.activePdfJobs.delete(researchId);
     }
   }
 

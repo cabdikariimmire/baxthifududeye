@@ -12,6 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useCMSContent } from '../../hooks/useCMSContent';
 import api from '../../services/api';
+import { isYouTubeUrl, getYouTubeEmbedUrl, getYouTubeThumbnail } from '../../utils/youtube';
 
 const HowItWorksModal = ({ isOpen, onClose }) => {
   const { t, i18n } = useTranslation();
@@ -161,7 +162,7 @@ const HowItWorksModal = ({ isOpen, onClose }) => {
             : totalAvailableVideos === 1
             ? 'max-w-md'
             : 'max-w-3xl'
-        } bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/90 p-5 sm:p-7 text-start z-10 transform transition-all duration-200 my-auto max-h-[92vh] flex flex-col justify-between overflow-y-auto`}
+        } bg-white dark:bg-[#0B132B] text-slate-900 dark:text-slate-100 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 p-5 sm:p-7 text-start z-10 transform transition-all duration-200 my-auto max-h-[92vh] flex flex-col justify-between overflow-y-auto`}
       >
         {/* ==================================================== */}
         {/* VIEW 1: ACTIVE VIDEO PLAYER VIEW                     */}
@@ -169,14 +170,14 @@ const HowItWorksModal = ({ isOpen, onClose }) => {
         {selectedTutorial && activeTutorialData ? (
           <div className="space-y-4">
             {/* Header with Back Button & Close */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <button
                 type="button"
                 onClick={() => setSelectedTutorial(null)}
-                className="inline-flex items-center gap-2 text-slate-800 hover:text-teal-700 transition-colors text-xs sm:text-sm font-bold px-2 py-1.5 rounded-xl hover:bg-slate-100 cursor-pointer group"
+                className="inline-flex items-center gap-2 text-slate-800 dark:text-slate-200 hover:text-teal-700 dark:hover:text-teal-400 transition-colors text-xs sm:text-sm font-bold px-2 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer group"
                 title="العودة لاختيار الفيديو"
               >
-                <div className="w-6 h-6 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center group-hover:bg-teal-100 transition-colors">
+                <div className="w-6 h-6 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center group-hover:bg-teal-100 transition-colors">
                   <BackIcon className="w-3.5 h-3.5" />
                 </div>
                 <span>{activeTutorialData.title}</span>
@@ -185,26 +186,21 @@ const HowItWorksModal = ({ isOpen, onClose }) => {
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-hidden cursor-pointer"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-hidden cursor-pointer"
                 aria-label={t('common.close', 'إغلاق')}
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Video Player Container — Preserves Natural Aspect Ratio (No fixed dimensions/cropping) */}
-            <div className="w-full rounded-2xl overflow-hidden bg-slate-950 shadow-md flex items-center justify-center min-h-[240px] max-h-[72vh]">
-              {activeTutorialData.videoUrl.includes('youtube.com') ||
-              activeTutorialData.videoUrl.includes('youtu.be') ? (
+            {/* Video Player Container — Responsive 16:9 Aspect Ratio with In-Site Embedded Player */}
+            <div className="w-full rounded-2xl overflow-hidden bg-slate-950 shadow-md aspect-video flex items-center justify-center">
+              {isYouTubeUrl(activeTutorialData.videoUrl) ? (
                 <iframe
                   title={activeTutorialData.title}
-                  className="w-full h-auto min-h-[360px] max-h-[72vh]"
-                  src={
-                    activeTutorialData.videoUrl.includes('watch?v=')
-                      ? activeTutorialData.videoUrl.replace('watch?v=', 'embed/')
-                      : activeTutorialData.videoUrl.replace('youtu.be/', 'youtube.com/embed/')
-                  }
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  className="w-full h-full border-0"
+                  src={getYouTubeEmbedUrl(activeTutorialData.videoUrl, { autoplay: true })}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   allowFullScreen
                 />
               ) : (
@@ -212,7 +208,7 @@ const HowItWorksModal = ({ isOpen, onClose }) => {
                   controls
                   autoPlay
                   playsInline
-                  className="w-full h-auto max-h-[72vh] object-contain rounded-2xl"
+                  className="w-full h-full object-contain rounded-2xl"
                   src={activeTutorialData.videoUrl}
                 >
                   متصفحك لا يدعم تشغيل هذا الفيديو مباشرة.
@@ -223,7 +219,7 @@ const HowItWorksModal = ({ isOpen, onClose }) => {
             {/* Video Title and Description */}
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-lg bg-teal-50 border border-teal-100 text-teal-800 text-[11px] font-bold">
+                <span className="px-2.5 py-0.5 rounded-lg bg-teal-50 border border-teal-100 text-teal-800 text-xs font-bold">
                   {activeTutorialData.badge}
                 </span>
                 <h4 className="text-base sm:text-lg font-black text-slate-900">
@@ -246,7 +242,7 @@ const HowItWorksModal = ({ isOpen, onClose }) => {
             <button
               type="button"
               onClick={onClose}
-              className="absolute top-4 inset-inline-end-4 sm:top-6 sm:inset-inline-end-6 p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-hidden cursor-pointer"
+              className="absolute top-4 end-4 sm:top-6 sm:end-6 p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-hidden cursor-pointer"
               aria-label={t('common.close', 'إغلاق')}
             >
               <X className="w-5 h-5" />
@@ -299,18 +295,26 @@ const HowItWorksModal = ({ isOpen, onClose }) => {
                     className="group flex flex-col justify-between rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-teal-300 transition-all duration-200 overflow-hidden cursor-pointer p-4 sm:p-5 space-y-4"
                   >
                     {/* Visual Player Banner */}
-                    <div className="relative w-full min-h-[170px] max-h-[220px] bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center border border-slate-200/80">
-                      <video
-                        className="w-full h-auto max-h-[220px] object-contain pointer-events-none opacity-80"
-                        src={video1Url}
-                        preload="metadata"
-                      />
+                    <div className="relative w-full aspect-video bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center border border-slate-200/80">
+                      {isYouTubeUrl(video1Url) ? (
+                        <img
+                          src={getYouTubeThumbnail(video1Url)}
+                          alt={video1Title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <video
+                          className="w-full h-auto max-h-[220px] object-contain pointer-events-none opacity-80"
+                          src={video1Url}
+                          preload="metadata"
+                        />
+                      )}
                       <div className="absolute inset-0 bg-slate-950/30 flex items-center justify-center">
                         <div className="w-12 h-12 rounded-full bg-teal-600/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:bg-teal-500 transition-all">
                           <Play className="w-5 h-5 fill-white ms-0.5" />
                         </div>
                       </div>
-                      <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-900/80 backdrop-blur-xs text-white text-[11px] font-bold flex items-center gap-1.5 border border-white/10">
+                      <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-900/80 backdrop-blur-xs text-white text-xs font-bold flex items-center gap-1.5 border border-white/10">
                         <FileSearch className="w-3.5 h-3.5 text-teal-300" />
                         <span>الفيديو الأول</span>
                       </div>
@@ -349,18 +353,26 @@ const HowItWorksModal = ({ isOpen, onClose }) => {
                     className="group flex flex-col justify-between rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-teal-300 transition-all duration-200 overflow-hidden cursor-pointer p-4 sm:p-5 space-y-4"
                   >
                     {/* Visual Player Banner */}
-                    <div className="relative w-full min-h-[170px] max-h-[220px] bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center border border-slate-200/80">
-                      <video
-                        className="w-full h-auto max-h-[220px] object-contain pointer-events-none opacity-80"
-                        src={video2Url}
-                        preload="metadata"
-                      />
+                    <div className="relative w-full aspect-video bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center border border-slate-200/80">
+                      {isYouTubeUrl(video2Url) ? (
+                        <img
+                          src={getYouTubeThumbnail(video2Url)}
+                          alt={video2Title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <video
+                          className="w-full h-auto max-h-[220px] object-contain pointer-events-none opacity-80"
+                          src={video2Url}
+                          preload="metadata"
+                        />
+                      )}
                       <div className="absolute inset-0 bg-slate-950/30 flex items-center justify-center">
                         <div className="w-12 h-12 rounded-full bg-teal-600/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:bg-teal-500 transition-all">
                           <Play className="w-5 h-5 fill-white ms-0.5" />
                         </div>
                       </div>
-                      <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-900/80 backdrop-blur-xs text-white text-[11px] font-bold flex items-center gap-1.5 border border-white/10">
+                      <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-900/80 backdrop-blur-xs text-white text-xs font-bold flex items-center gap-1.5 border border-white/10">
                         <Sparkles className="w-3.5 h-3.5 text-teal-300" />
                         <span>الفيديو الثاني</span>
                       </div>

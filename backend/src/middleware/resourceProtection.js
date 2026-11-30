@@ -3,61 +3,78 @@
  * ==================================================================
  *
  * Strategy:
- * - Uses express-rate-limit (already installed) with a user-ID-based key.
- * - Authenticated users are keyed by their stable Clerk/MongoDB user ID.
- * - Guests are keyed by IP address (stricter limits applied via chat routes).
- * - Concurrency guards use a lightweight in-process Map (no Redis dependency).
- *
- * Limitation (documented per requirements §11):
- *   The in-process concurrency guard (activeJobs Map) is NOT shared across
- *   multiple Node.js server instances. In a multi-instance deployment, a user
- *   could theoretically start one PDF job per instance. This is acceptable
- *   because the per-user rate limit (5 PDF/15 min) already prevents abuse, and
- *   a single Puppeteer process takes 5–30 seconds, making simultaneous
- *   same-instance exploitation the real risk. If shared state is needed in the
- *   future, replace the Map with a Redis SETNX pattern.
- *
- * Exports:
- *   createUserRateLimiter(cfg)  – factory for user-keyed rate limiters
- *   rateLimitNormal             – for standard authenticated API calls
- *   rateLimitAI                 – for AI generation/analysis endpoints
- *   rateLimitFullDocumentAI     – for full-document AI (strictest AI limit)
- *   rateLimitPDF                – for PDF export endpoint
- *   concurrencyGuard(type)      – factory: prevents duplicate simultaneous jobs
- *   clearConcurrency(type, key) – helper to release a concurrency slot
+ * - Uses express-rate-limit with authenticated user ID preference over IP.
+ * - Extracts real client IP behind reverse proxies (Namecheap Stellar / cPanel / Cloudflare / LiteSpeed).
+ * - Authenticated users are keyed strictly by user ID, preventing noisy neighbors on shared IPs.
+ * - Autosaves (PATCH /researches/:id) are exempted from rate limits for active editing.
+ * - Concurrency guards prevent duplicate simultaneous heavy operations (PDF/AI).
+ * - Supports 3-Month Unlimited Research Trial.
  */
 
 const rateLimit = require('express-rate-limit');
+const jwt = require('jsonwebtoken');
 const RATE_LIMIT_CONFIG = require('../config/rateLimitConfig');
+const { isTrialActive, getTrialInfo } = require('../config/trialConfig');
+
+// ─── IP & User Extraction Helpers ───────────────────────────────────────────
+
+function getClientIp(req) {
+  return (
+    req.headers['cf-connecting-ip'] ||
+    (typeof req.headers['x-forwarded-for'] === 'string'
+      ? req.headers['x-forwarded-for'].split(',')[0].trim()
+      : null) ||
+    req.headers['x-real-ip'] ||
+    req.ip ||
+    req.socket?.remoteAddress ||
+    '127.0.0.1'
+  );
+}
+
+function extractUserId(req) {
+  if (req.user?._id) return req.user._id.toString();
+  if (req.user?.id) return req.user.id.toString();
+  if (req.auth?.userId) return req.auth.userId;
+
+  // Fallback: peek at Authorization Bearer header
+  const authHeader = req.headers?.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    try {
+      const token = authHeader.split(' ')[1];
+      const decoded = jwt.decode(token);
+      if (decoded?.id) return decoded.id.toString();
+      if (decoded?.sub) return decoded.sub.toString();
+    } catch (_) {}
+  }
+
+  // Fallback: peek at cookies
+  if (req.cookies?.token || req.cookies?.auth_token) {
+    try {
+      const token = req.cookies.token || req.cookies.auth_token;
+      const decoded = jwt.decode(token);
+      if (decoded?.id) return decoded.id.toString();
+      if (decoded?.sub) return decoded.sub.toString();
+    } catch (_) {}
+  }
+
+  return null;
+}
 
 // ─── Safe Logger ─────────────────────────────────────────────────────────────
-// Logs rate-limit events without exposing sensitive data.
 function logRateLimitEvent({ userId, label, endpoint, rejected }) {
   const ts = new Date().toISOString();
   const status = rejected ? 'REJECTED' : 'ALLOWED';
-  // Never log JWT, API keys, passwords, or research content.
   console.warn(`[RateLimit] ${ts} | ${status} | user=${userId || 'guest'} | type=${label} | endpoint=${endpoint || 'unknown'}`);
 }
 
 // ─── Key Generator ───────────────────────────────────────────────────────────
-/**
- * Returns a stable key for rate limiting.
- * Priority: authenticated user ID → IP address.
- * This means authenticated users cannot bypass limits by rotating IPs.
- */
 function buildKeyGenerator(label) {
   return (req) => {
-    const userId =
-      req.user?._id?.toString() ||
-      req.user?.id?.toString() ||
-      req.auth?.userId ||
-      null;
-
+    const userId = extractUserId(req);
     if (userId) {
       return `rl:${label}:user:${userId}`;
     }
-    // Guest fallback — IP-based
-    const ip = req.ip || req.connection?.remoteAddress || 'unknown';
+    const ip = getClientIp(req);
     return `rl:${label}:ip:${ip}`;
   };
 }
@@ -65,10 +82,7 @@ function buildKeyGenerator(label) {
 // ─── Standard 429 Response Builder ───────────────────────────────────────────
 function buildHandler(label) {
   return (req, res, options) => {
-    const userId =
-      req.user?._id?.toString() ||
-      req.user?.id?.toString() ||
-      null;
+    const userId = extractUserId(req);
 
     logRateLimitEvent({
       userId,
@@ -91,11 +105,6 @@ function buildHandler(label) {
 }
 
 // ─── Rate Limiter Factory ─────────────────────────────────────────────────────
-/**
- * createUserRateLimiter
- * Builds an express-rate-limit middleware keyed by authenticated user ID,
- * with IP fallback for unauthenticated requests.
- */
 function createUserRateLimiter(cfg) {
   const { windowMs, max, label } = cfg;
 
@@ -106,9 +115,20 @@ function createUserRateLimiter(cfg) {
     handler: buildHandler(label),
     standardHeaders: true,
     legacyHeaders: false,
-    // Skip successful non-authenticated requests to auth endpoints
     skip: (req) => {
-      // Never skip for the protected expensive endpoints
+      // 1. Skip pre-flight CORS requests
+      if (req.method === 'OPTIONS') return true;
+
+      // 2. Skip autosave PATCH requests from authenticated users so typing is never interrupted
+      if (label === 'NORMAL_API' && req.method === 'PATCH' && extractUserId(req)) {
+        return true;
+      }
+
+      // 3. Skip static fonts and public assets
+      if (req.path?.startsWith('/fonts') || req.path?.startsWith('/uploads')) {
+        return true;
+      }
+
       return false;
     }
   });
@@ -118,61 +138,43 @@ function createUserRateLimiter(cfg) {
 
 /**
  * rateLimitNormal
- * Apply to: standard research PATCH/GET/POST (autosave, navigation, preview)
- * 200 requests / 15 minutes per user — very generous; does not block editing.
+ * Standard research PATCH/GET/POST (autosave, navigation, preview, structure, footnotes)
+ * 5,000 req / 15 min per user; autosave is exempted.
  */
 const rateLimitNormal = createUserRateLimiter(RATE_LIMIT_CONFIG.normalApi);
 
 /**
+ * rateLimitResearchCreation
+ * Research project creation (POST /api/researches).
+ * During 3-Month trial: unlimited total research creation.
+ * Prevents rapid double-clicks / looping scripts.
+ */
+const rateLimitResearchCreation = createUserRateLimiter(RATE_LIMIT_CONFIG.researchCreation);
+
+/**
  * rateLimitAI
- * Apply to: introduction/generate, introduction/analyze, references/generate, toc/generate
- * 10 requests / 15 minutes per user
+ * Real LLM calls only (introduction generate, analyze, full document).
  */
 const rateLimitAI = createUserRateLimiter(RATE_LIMIT_CONFIG.ai);
 
 /**
  * rateLimitFullDocumentAI
- * Apply to: ai/full-document, ai/apply-full-document
- * 3 requests / 15 minutes per user (most expensive LLM call)
+ * Full-document AI generation.
  */
 const rateLimitFullDocumentAI = createUserRateLimiter(RATE_LIMIT_CONFIG.aiFullDocument);
 
 /**
  * rateLimitPDF
- * Apply to: /:id/pdf
- * 5 requests / 15 minutes per user (Puppeteer/Chromium)
+ * Server-side Puppeteer PDF generation.
  */
 const rateLimitPDF = createUserRateLimiter(RATE_LIMIT_CONFIG.pdf);
 
 // ─── Concurrency Guard ────────────────────────────────────────────────────────
-/**
- * In-process concurrency tracking.
- * Key format: `${type}:${userId}:${resourceId}`
- * Value: true (job in progress)
- *
- * Note: scoped per process only (see module-level docs for limitation).
- */
 const activeJobs = new Map();
 
-/**
- * concurrencyGuard
- * Prevents a user from starting multiple expensive operations simultaneously
- * for the same resource (e.g., PDF for the same researchId).
- *
- * Usage in route: router.post('/:id/pdf', concurrencyGuard('pdf'), ...)
- *
- * @param {string} jobType - e.g. 'pdf', 'ai', 'ai_full'
- * @param {Function} [keyFn] - optional: (req) => string, defaults to user+research
- * @returns {Function} Express middleware
- */
 function concurrencyGuard(jobType, keyFn) {
   return (req, res, next) => {
-    const userId =
-      req.user?._id?.toString() ||
-      req.user?.id?.toString() ||
-      req.ip ||
-      'unknown';
-
+    const userId = extractUserId(req) || getClientIp(req);
     const resourceId = req.params?.id || 'global';
 
     const jobKey = keyFn
@@ -194,20 +196,17 @@ function concurrencyGuard(jobType, keyFn) {
           jobType === 'pdf'
             ? 'جاري إنشاء ملف PDF بالفعل. يرجى الانتظار حتى يكتمل.'
             : 'عملية الذكاء الاصطناعي قيد التنفيذ بالفعل. يرجى الانتظار حتى تكتمل.',
-        retryAfter: 30
+        retryAfter: 15
       });
     }
 
-    // Mark job as active
     activeJobs.set(jobKey, true);
-
-    // Attach cleanup function to request for controller to call, or auto-cleanup on response finish
     req.__concurrencyKey = jobKey;
+
     const cleanup = () => {
       activeJobs.delete(jobKey);
     };
 
-    // Auto-release on response finish (handles crashes/timeouts too)
     res.on('finish', cleanup);
     res.on('close', cleanup);
 
@@ -215,32 +214,27 @@ function concurrencyGuard(jobType, keyFn) {
   };
 }
 
-/**
- * clearConcurrency
- * Manually release a concurrency slot (useful in controllers for error paths).
- * @param {string} key - the jobKey stored in req.__concurrencyKey
- */
 function clearConcurrency(key) {
   if (key) activeJobs.delete(key);
 }
 
-// ─── Auth Limiters (kept for backward compat — used in existing auth routes) ──
+// ─── Auth Limiters (re-export for backward compat) ───────────────────────────
 const { authLimiter, passwordResetLimiter, verificationLimiter } = require('./rateLimiter');
 
 module.exports = {
-  // User-keyed rate limiters
+  extractUserId,
+  getClientIp,
   createUserRateLimiter,
   rateLimitNormal,
+  rateLimitResearchCreation,
   rateLimitAI,
   rateLimitFullDocumentAI,
   rateLimitPDF,
-
-  // Concurrency protection
   concurrencyGuard,
   clearConcurrency,
-
-  // Re-export auth limiters (unchanged)
   authLimiter,
   passwordResetLimiter,
-  verificationLimiter
+  verificationLimiter,
+  isTrialActive,
+  getTrialInfo
 };

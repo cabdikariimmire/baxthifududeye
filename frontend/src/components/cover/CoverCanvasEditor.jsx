@@ -7,6 +7,7 @@ import {
   mergeCoverDataWithLayout
 } from '../../utils/coverLayout';
 import { resolveLogoUrl, DEFAULT_LOGO_URL, DEFAULT_LOGO_BASE64 } from '../../utils/logoResolver';
+import { formatHijriYearDisplay } from '../../utils/academicYear';
 import { ArrowUp, ArrowDown, RotateCcw, Move, Maximize2 } from 'lucide-react';
 
 /**
@@ -304,7 +305,10 @@ const CoverCanvasEditor = ({
         const isSelected = isInteractive && selectedElementId === el.id;
         const prefix = el.prefix || '';
         const rawContent = el.content || '';
-        const displayText = prefix ? `${prefix}${rawContent}` : rawContent;
+        let displayText = prefix ? `${prefix}${rawContent}` : rawContent;
+        if (el.id === 'academicYear' || el.fieldKey === 'academicYear') {
+          displayText = formatHijriYearDisplay(displayText);
+        }
 
         return (
           <div
@@ -328,7 +332,7 @@ const CoverCanvasEditor = ({
             {el.type === 'image' ? (
               <div className="w-full h-full flex items-center justify-center p-0.5 pointer-events-none">
                 <img
-                  src={resolveLogoUrl(el.source || coverData.logoUrl)}
+                  src={resolveLogoUrl(coverData?.logoUrl !== undefined ? coverData.logoUrl : el?.source)}
                   alt={el.label || 'شعار الجامعة'}
                   className="w-full h-full object-contain"
                   onError={(e) => {
@@ -338,19 +342,39 @@ const CoverCanvasEditor = ({
                   draggable={false}
                 />
               </div>
+            ) : el.type === 'badge' || el.type === 'shape' || el.id === 'title_badge' ? (
+              /* Render Badge Shape Element */
+              <div
+                className="w-full h-full rounded-full shadow-sm pointer-events-none"
+                style={{
+                  backgroundColor: el.badgeColor || coverData.badgeColor || '#38761d',
+                  width: '100%',
+                  height: '100%',
+                  boxSizing: 'border-box'
+                }}
+              />
             ) : el.type === 'pill' ? (
               /* Render Pill Element (Research Title) */
               <div
-                className="w-full h-full flex items-center justify-center rounded-xl shadow-sm px-4 py-1.5 pointer-events-none"
+                className="w-full h-full flex items-center justify-center rounded-full shadow-sm px-4 pointer-events-none"
                 style={{
-                  backgroundColor: el.badgeColor || coverData.badgeColor || '#f0ad7c'
+                  backgroundColor: el.badgeColor || coverData.badgeColor || '#38761d',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxSizing: 'border-box'
                 }}
               >
                 <span
-                  className="font-amiri font-bold text-center leading-normal text-slate-950"
+                  className="font-amiri font-bold text-center inline-block"
                   style={{
                     fontSize: el.fontSize ? `${el.fontSize}pt` : '20.5pt',
-                    direction: 'rtl'
+                    color: '#ffffff',
+                    direction: 'rtl',
+                    lineHeight: 1,
+                    margin: 0,
+                    padding: 0,
+                    transform: 'translateY(-2.2mm)'
                   }}
                 >
                   {displayText || ''}
@@ -372,9 +396,12 @@ const CoverCanvasEditor = ({
                 <span
                   className="font-amiri font-bold text-center leading-tight whitespace-normal text-slate-900"
                   style={{
-                    fontSize: el.fontSize ? `${el.fontSize}pt` : '20pt',
-                    color: el.color || '#0f172a',
-                    direction: 'rtl'
+                    fontSize: el.fontSize ? `${el.fontSize}pt` : (el.id === 'title' ? '20.5pt' : '20pt'),
+                    color: el.color || (el.id === 'title' ? '#ffffff' : '#0f172a'),
+                    direction: 'rtl',
+                    unicodeBidi: 'isolate',
+                    transform: el.id === 'title' ? 'translateY(-2.2mm)' : 'none',
+                    display: el.id === 'title' ? 'inline-block' : undefined
                   }}
                 >
                   {displayText}
@@ -388,7 +415,7 @@ const CoverCanvasEditor = ({
                 {/* Floating Micro-Toolbar */}
                 <div
                   onPointerDown={(e) => e.stopPropagation()}
-                  className="absolute -top-7 right-0 flex items-center gap-1 bg-slate-900 text-white rounded-md px-1.5 py-0.5 shadow-lg text-[10px] font-sans z-50 pointer-events-auto"
+                  className="absolute -top-7 right-0 flex items-center gap-1 bg-slate-900 text-white rounded-md px-2 py-0.5 shadow-lg text-xs font-cairo z-50 pointer-events-auto"
                 >
                   <span className="font-bold text-teal-400 font-cairo px-1">{el.label || el.id}</span>
                   <button
@@ -417,8 +444,8 @@ const CoverCanvasEditor = ({
                   </button>
                 </div>
 
-                {/* Corner Resize Handles for Logo (or Resizable Elements) */}
-                {el.type === 'image' && (
+                {/* Corner Resize Handles for Logo and Badge Shape */}
+                {(el.type === 'image' || el.type === 'badge' || el.type === 'shape' || el.id === 'title_badge') && (
                   <>
                     <div
                       onPointerDown={(e) => handleResizePointerDown(e, el, 'nw')}

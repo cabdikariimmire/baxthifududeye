@@ -262,8 +262,22 @@ const requireSuperAdmin = (req, res, next) => {
   return next();
 };
 
+/**
+ * Optional Authentication Middleware
+ * Populates req.user if valid credentials are provided, but allows unauthenticated requests to proceed.
+ */
+const optionalAuthenticate = async (req, res, next) => {
+  try {
+    await authenticate(req, res, () => next());
+  } catch (_) {
+    req.user = null;
+    return next();
+  }
+};
+
 module.exports = {
   authenticate,
+  optionalAuthenticate,
   requireAdmin,
   requireFullAdmin,
   requireSuperAdmin,

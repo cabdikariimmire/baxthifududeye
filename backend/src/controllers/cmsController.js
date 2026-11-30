@@ -303,6 +303,14 @@ const getPublicSettings = async (req, res, next) => {
             title: 'كيف تستخدم المنصة لإنشاء البحث',
             description: 'شرح طريقة استخدام المنصة وتحويل المعلومات التي تم جمعها إلى بحث أكاديمي.'
           }
+        },
+        supportSettings: settings.supportSettings || {
+          enabled: true,
+          amount: 2.00,
+          currency: 'USD',
+          allowCustomAmount: true,
+          title: 'ادعم استمرار وتطوير المنصة',
+          description: 'مساهمتك الرمزية تساعدنا في تغطية تكاليف الخوادم وتطوير أدوات البحث الأكاديمي لخدمة طلاب العلم.'
         }
       }
     });
@@ -426,6 +434,14 @@ const updateAdminSettings = async (req, res, next) => {
       } catch (cmsSyncErr) {
         console.warn('[updateAdminSettings] Sync to video CMS warning:', cmsSyncErr.message);
       }
+    }
+
+    if (updates.supportSettings) {
+      settings.supportSettings = {
+        ...settings.supportSettings,
+        ...updates.supportSettings,
+        amount: parseFloat(updates.supportSettings.amount !== undefined ? updates.supportSettings.amount : (settings.supportSettings?.amount || 2.00))
+      };
     }
 
     await settings.save();

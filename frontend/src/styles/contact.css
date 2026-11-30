@@ -1,0 +1,534 @@
+/* ==========================================================================
+   Contact Page Editorial Architecture — Strictly Scoped under .bax-contact
+   Unlayered rules ensure padding, margin, and layout beat index.css resets.
+   ========================================================================== */
+
+.bax-contact {
+  --ct-bg: #F6F7F9;
+  --ct-surface: #FFFFFF;
+  --ct-surface-soft: #F1F5F9;
+  --ct-ink: #0F172A;
+  --ct-ink-soft: #475569;
+  --ct-ink-muted: #64748B;
+  --ct-border: #E2E8F0;
+  --ct-border-strong: #CBD5E1;
+  --ct-teal: #0F766E;
+  --ct-teal-soft: rgba(15, 118, 110, 0.09);
+  --ct-blue: #2B6CB0;
+  --ct-blue-hover: #1E56A0;
+
+  font-family: var(--font-cairo), 'Cairo', sans-serif;
+  background-color: var(--ct-bg);
+  color: var(--ct-ink);
+  width: 100%;
+  min-height: calc(100vh - var(--navbar-height, 76px));
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+html.dark .bax-contact {
+  --ct-bg: #070D1A;
+  --ct-surface: #0F172A;
+  --ct-surface-soft: #162238;
+  --ct-ink: #F8FAFC;
+  --ct-ink-soft: #CBD5E1;
+  --ct-ink-muted: #94A3B8;
+  --ct-border: rgba(255, 255, 255, 0.12);
+  --ct-border-strong: rgba(255, 255, 255, 0.22);
+  --ct-teal-soft: rgba(20, 184, 166, 0.15);
+}
+
+/* ==========================================================================
+   1. Atmospheric Panoramic Campus Hero Banner
+   ========================================================================== */
+.bax-contact .bax-contact-hero {
+  position: relative;
+  width: 100%;
+  padding: 4rem 1.5rem 5rem;
+  overflow: hidden;
+  background-color: #0B192A;
+  color: #FFFFFF;
+}
+
+.bax-contact .bax-contact-hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.bax-contact .bax-contact-hero-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(11, 25, 42, 0.85) 0%,
+    rgba(13, 42, 54, 0.82) 55%,
+    rgba(7, 59, 53, 0.88) 100%
+  );
+}
+
+.bax-contact .bax-contact-hero-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 820px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.bax-contact .bax-contact-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 1rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #E2E8F0;
+  backdrop-filter: blur(8px);
+  margin-bottom: 1.4rem;
+}
+
+.bax-contact .bax-contact-breadcrumb a {
+  color: #5EEAD4;
+  text-decoration: none;
+}
+
+.bax-contact .bax-contact-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.bax-contact .bax-contact-emblem {
+  width: 58px;
+  height: 58px;
+  border-radius: 1.15rem;
+  background: linear-gradient(135deg, #0F766E 0%, #0D5C52 55%, #073B35 100%);
+  color: #CCFBF1;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  box-shadow: 0 16px 34px -8px rgba(7, 59, 53, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.2rem;
+}
+
+.bax-contact .bax-contact-title {
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 900;
+  color: #FFFFFF;
+  line-height: 1.28 !important;
+  margin-bottom: 0.85rem;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.bax-contact .bax-contact-subtitle {
+  font-family: var(--font-amiri), 'Amiri', serif;
+  font-size: clamp(1.02rem, 1.75vw, 1.25rem);
+  line-height: 1.8;
+  color: rgba(241, 245, 249, 0.92);
+  max-width: 680px;
+}
+
+/* ==========================================================================
+   2. Main 12-Column Asymmetric Container
+   ========================================================================== */
+.bax-contact .bax-contact-container {
+  width: 100%;
+  max-width: 1140px;
+  margin-inline: auto;
+  padding: 3rem 1.5rem 4.5rem;
+}
+
+.bax-contact .bax-contact-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .bax-contact .bax-contact-grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+
+/* ==========================================================================
+   3. Left / Start Column: Academic Support Info Card
+   ========================================================================== */
+.bax-contact .bax-contact-info-card {
+  position: relative;
+  background-color: var(--ct-surface);
+  border: 1px solid var(--ct-border);
+  border-radius: 1.5rem;
+  padding: 2rem;
+  overflow: hidden;
+  box-shadow: 0 12px 30px -14px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  text-align: start;
+}
+
+.bax-contact .bax-contact-accent-rail {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #0F766E, #14B8A6);
+}
+
+.bax-contact .bax-contact-info-head {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--ct-ink);
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--ct-border);
+}
+
+.bax-contact .bax-contact-info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.bax-contact .bax-contact-info-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.bax-contact .bax-contact-info-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 0.85rem;
+  background-color: var(--ct-teal-soft);
+  color: var(--ct-teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html.dark .bax-contact .bax-contact-info-icon {
+  color: #5EEAD4;
+}
+
+.bax-contact .bax-contact-info-title {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--ct-ink);
+  margin-bottom: 0.2rem;
+}
+
+.bax-contact .bax-contact-info-desc {
+  font-family: var(--font-amiri), 'Amiri', serif;
+  font-size: 0.96rem;
+  line-height: 1.7;
+  color: var(--ct-ink-soft);
+}
+
+.bax-contact .bax-contact-email-link {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ct-blue);
+  text-decoration: none;
+  direction: ltr;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.bax-contact .bax-contact-email-link:hover {
+  text-decoration: underline;
+}
+
+.bax-contact .bax-contact-faq-box {
+  background-color: var(--ct-surface-soft);
+  border: 1px solid var(--ct-border);
+  border-radius: 1.15rem;
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.bax-contact .bax-contact-faq-text {
+  font-family: var(--font-amiri), 'Amiri', serif;
+  font-size: 0.92rem;
+  line-height: 1.7;
+  color: var(--ct-ink-soft);
+}
+
+.bax-contact .bax-contact-faq-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ct-teal);
+  text-decoration: none;
+  width: fit-content;
+}
+
+html.dark .bax-contact .bax-contact-faq-link {
+  color: #5EEAD4;
+}
+
+.bax-contact .bax-contact-faq-link:hover {
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   4. Right / End Column: Spacious Contact Form Card
+   ========================================================================== */
+.bax-contact .bax-contact-form-card {
+  background-color: var(--ct-surface);
+  border: 1px solid var(--ct-border);
+  border-radius: 1.5rem;
+  padding: 2rem 1.5rem;
+  box-shadow: 0 14px 36px -14px rgba(15, 23, 42, 0.1);
+  text-align: start;
+}
+
+@media (min-width: 640px) {
+  .bax-contact .bax-contact-form-card {
+    padding: 2.25rem 2.35rem;
+  }
+}
+
+.bax-contact .bax-contact-form-head {
+  margin-bottom: 1.5rem;
+}
+
+.bax-contact .bax-contact-form-title {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--ct-ink);
+  margin-bottom: 0.25rem;
+}
+
+.bax-contact .bax-contact-form-sub {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ct-ink-soft);
+}
+
+/* Alerts */
+.bax-contact .bax-contact-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.95rem 1.15rem;
+  border-radius: 1rem;
+  margin-bottom: 1.35rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.bax-contact .bax-contact-alert.success {
+  background-color: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+}
+
+.bax-contact .bax-contact-alert.error {
+  background-color: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+}
+
+html.dark .bax-contact .bax-contact-alert.success {
+  background-color: rgba(16, 185, 129, 0.15);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #6EE7B7;
+}
+
+html.dark .bax-contact .bax-contact-alert.error {
+  background-color: rgba(239, 68, 68, 0.15);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #FCA5A5;
+}
+
+/* Form Layout & Guaranteed Padding */
+.bax-contact .bax-contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.bax-contact .bax-contact-row-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.15rem;
+}
+
+@media (min-width: 640px) {
+  .bax-contact .bax-contact-row-2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.bax-contact .bax-contact-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.bax-contact .bax-contact-label {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ct-ink);
+}
+
+.bax-contact .bax-contact-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.bax-contact .bax-contact-input-icon {
+  position: absolute;
+  inset-inline-start: 1rem;
+  color: var(--ct-ink-muted);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.bax-contact .bax-contact-input {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border-radius: 0.95rem;
+  background-color: var(--ct-surface-soft);
+  border: 1.5px solid var(--ct-border);
+  color: var(--ct-ink);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bax-contact .bax-contact-input.with-icon {
+  padding-inline-start: 2.85rem;
+}
+
+.bax-contact .bax-contact-input::placeholder {
+  color: var(--ct-ink-muted);
+  font-weight: 500;
+}
+
+.bax-contact .bax-contact-input:focus {
+  background-color: var(--ct-surface);
+  border-color: var(--ct-blue);
+  box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.16);
+}
+
+.bax-contact .bax-contact-textarea {
+  width: 100%;
+  min-height: 145px;
+  padding: 0.95rem 1.1rem;
+  border-radius: 0.95rem;
+  background-color: var(--ct-surface-soft);
+  border: 1.5px solid var(--ct-border);
+  color: var(--ct-ink);
+  font-family: var(--font-amiri), 'Amiri', serif;
+  font-size: 1rem;
+  line-height: 1.75;
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bax-contact .bax-contact-textarea::placeholder {
+  color: var(--ct-ink-muted);
+}
+
+.bax-contact .bax-contact-textarea:focus {
+  background-color: var(--ct-surface);
+  border-color: var(--ct-blue);
+  box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.16);
+}
+
+/* Primary Royal-Blue Rounded Pill Submit Button */
+.bax-contact .bax-contact-submit {
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.95rem 2rem;
+  border-radius: 9999px;
+  background-color: var(--ct-blue);
+  color: #FFFFFF;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  font-family: inherit;
+  font-size: 0.96rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  box-shadow: 0 12px 26px -6px rgba(30, 86, 160, 0.45);
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bax-contact .bax-contact-submit:hover:not(:disabled) {
+  background-color: var(--ct-blue-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 30px -6px rgba(30, 86, 160, 0.62);
+}
+
+.bax-contact .bax-contact-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   5. Mobile Responsiveness Refinements
+   ========================================================================== */
+.bax-contact .bax-contact-info-card,
+.bax-contact .bax-contact-form-card {
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .bax-contact .bax-contact-hero {
+    padding: 2.75rem 1rem 3.25rem;
+  }
+
+  .bax-contact .bax-contact-title {
+    font-size: 1.75rem;
+  }
+
+  .bax-contact .bax-contact-container {
+    padding: 2rem 1rem 3rem;
+  }
+
+  .bax-contact .bax-contact-grid {
+    gap: 1.25rem;
+  }
+
+  .bax-contact .bax-contact-info-card,
+  .bax-contact .bax-contact-form-card {
+    padding: 1.45rem 1.15rem;
+    border-radius: 1.25rem;
+  }
+}

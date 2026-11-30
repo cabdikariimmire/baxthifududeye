@@ -1,4 +1,4 @@
-const { describe, test } = require('node:test');
+ndconst { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   parsePlanTextToSemanticTree,

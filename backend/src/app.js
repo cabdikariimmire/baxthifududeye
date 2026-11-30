@@ -15,9 +15,14 @@ const researchRoutes = require('./routes/research.routes');
 const adminRoutes = require('./routes/admin.routes');
 const publicRoutes = require('./routes/public.routes');
 const chatRoutes = require('./routes/chat.routes');
+const aiRoutes = require('./routes/ai.routes');
 const defaultBorders = require('./services/document/defaultBorders');
 
 const app = express();
+
+// Trust reverse proxy (Namecheap Stellar / cPanel / LiteSpeed / Cloudflare)
+// Ensures req.ip accurately reflects the client IP instead of internal 127.0.0.1
+app.set('trust proxy', 1);
 
 const isProduction = config.nodeEnv === 'production';
 const allowedOrigins = [
@@ -89,6 +94,8 @@ app.use(helmet({
       // Frames: Clerk requires iframe for modal-based auth
       frameSrc: [
         "'self'",
+        'https://shamela.ws',
+        'https://www.shamela.ws',
         'https://clerk.accounts.dev',
         'https://*.clerk.accounts.dev',
         'https://accounts.google.com'         // Google OAuth popup frame
@@ -138,11 +145,6 @@ app.use(cors({
 // Cookie Parser Middleware
 app.use(cookieParser(config.cookieSecret));
 
-// Global API rate limiter — user-keyed (authenticated user ID preferred over IP).
-// Individual expensive routes apply their own stricter limits on top of this.
-// This baseline prevents raw API flooding by unauthenticated actors.
-app.use('/api', rateLimitNormal);
-
 // Logging & Parsing
 if (config.nodeEnv !== 'test') {
   app.use(morgan('dev'));
@@ -157,10 +159,12 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // =============================================================================
 // FIX 3: Clerk Authentication Middleware (server-side only, secret key never exposed)
-// CLERK_SECRET_KEY is loaded from environment variable only via config.clerkSecretKey.
-// The publishable key is the only Clerk value sent to the frontend via VITE_CLERK_PUBLISHABLE_KEY.
+// Executed early so user identity is available to downstream rate-limiters.
 // =============================================================================
 app.use(clerkMiddleware());
+
+// Global baseline API rate limiter (generous 5,000 req/15min for authenticated users; exempts autosaves)
+app.use('/api', rateLimitNormal);
 
 // Server-Side Maintenance Mode Enforcement (Permits admins, blocks public when active)
 const maintenanceMiddleware = require('./middleware/maintenanceMiddleware');
@@ -182,12 +186,16 @@ app.get('/api/borders/public', (req, res) => {
 const cmsController = require('./controllers/cmsController');
 app.get('/api/settings', cmsController.getPublicSettings);
 
+const paymentRoutes = require('./routes/payment.routes');
+
 // API Routes
 app.use('/api/public', publicRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/researches', researchRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/ai', aiRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

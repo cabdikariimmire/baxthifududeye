@@ -15,10 +15,11 @@ import {
   Calendar,
   Clock,
   RotateCcw,
-  Headphones
+  UserPlus
 } from 'lucide-react';
 import api from '../../../services/api';
 import { useAuth } from '../../auth/AuthContext';
+import { useAdminLang } from '../context/AdminLanguageContext';
 import AdminHeader from '../components/AdminHeader';
 import DataTable from '../components/DataTable';
 import RoleBadge from '../components/RoleBadge';
@@ -27,10 +28,10 @@ import Pagination from '../components/Pagination';
 import UserDetailsModal from '../components/UserDetailsModal';
 import RoleManagementModal from '../components/RoleManagementModal';
 import ConfirmationDialog from '../components/ConfirmationDialog';
-import AdminSupportSection from '../components/AdminSupportSection';
 
 const UsersPage = () => {
   const { user: currentUser, isSuperAdmin } = useAuth();
+  const { isRtl, t } = useAdminLang();
   const location = useLocation();
 
   // State
@@ -40,22 +41,17 @@ const UsersPage = () => {
   const [limit] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
-  // Sub-view: 'users' or 'support'
-  const [activeSubView, setActiveSubView] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get('tab') === 'support' ? 'support' : 'users';
-  });
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get('tab') === 'support') {
-      setActiveSubView('support');
-    }
-  }, [location.search]);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('role') === 'user') {
+      setRoleFilter('user');
+    }
+  }, [location.search]);
   const [statusFilter, setStatusFilter] = useState('');
 
   // Notifications
@@ -97,7 +93,7 @@ const UsersPage = () => {
       }
     } catch (err) {
       console.error('Failed to fetch users:', err);
-      showNotification('error', err.friendlyMessage || 'تعذر تحميل قائمة المستخدمين');
+      showNotification('error', err.friendlyMessage || t('Failed to load user list', 'تعذر تحميل قائمة المستخدمين'));
     } finally {
       setLoading(false);
     }
@@ -117,11 +113,10 @@ const UsersPage = () => {
   const formatDate = (dateString) => {
     if (!dateString) return '—';
     try {
-      return new Date(dateString).toLocaleDateString('ar-EG', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-      });
+      const d = new Date(dateString);
+      return isRtl
+        ? d.toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'short', day: 'numeric' })
+        : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     } catch (_) {
       return '—';
     }
@@ -145,13 +140,13 @@ const UsersPage = () => {
     try {
       const res = await api.patch(`/admin/users/${userId}/role`, { role: newRole });
       if (res.data?.success) {
-        showNotification('success', 'تم تعديل رتبة وصلاحية المستخدم بنجاح');
+        showNotification('success', t('User role and permissions updated successfully', 'تم تعديل رتبة وصلاحية المستخدم بنجاح'));
         setRoleModalOpen(false);
         setSelectedUserRole(null);
         fetchUsers();
       }
     } catch (err) {
-      showNotification('error', err.friendlyMessage || err.response?.data?.message || 'فشل تحديث الصلاحية');
+      showNotification('error', err.friendlyMessage || err.response?.data?.message || t('Failed to update user role', 'فشل تحديث الصلاحية'));
     } finally {
       setRoleSaving(false);
     }
@@ -174,14 +169,16 @@ const UsersPage = () => {
       if (res.data?.success) {
         showNotification(
           'success',
-          `تم ${newStatus === 'active' ? 'تنشيط' : 'تجميد'} حساب المستخدم بنجاح`
+          newStatus === 'active'
+            ? t('Account activated successfully', 'تم تنشيط حساب المستخدم بنجاح')
+            : t('Account suspended successfully', 'تم تجميد حساب المستخدم بنجاح')
         );
         setStatusDialogOpen(false);
         setStatusDialogUser(null);
         fetchUsers();
       }
     } catch (err) {
-      showNotification('error', err.friendlyMessage || err.response?.data?.message || 'فشل تغيير حالة الحساب');
+      showNotification('error', err.friendlyMessage || err.response?.data?.message || t('Failed to change account status', 'فشل تغيير حالة الحساب'));
     } finally {
       setStatusToggling(false);
     }
@@ -191,59 +188,50 @@ const UsersPage = () => {
   const columns = [
     {
       key: 'name',
-      label: 'المستخدم',
+      label: t('User', 'المستخدم'),
       render: (val, row) => (
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-slate-700 text-xs shrink-0">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#8B5CF6] to-[#7C3AED] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
             {val ? val.charAt(0).toUpperCase() : 'U'}
           </div>
           <div className="flex flex-col min-w-0">
-            <span className="font-bold text-slate-900 truncate max-w-[150px]">{val || 'باحث'}</span>
-            <span className="text-[11px] text-slate-400 font-tajawal truncate max-w-[150px]">{row.email}</span>
+            <span className="font-bold text-slate-900 truncate max-w-[170px]">{val || t('Researcher', 'باحث')}</span>
+            <span className="text-xs text-slate-400 truncate max-w-[170px]">{row.email}</span>
           </div>
         </div>
       )
     },
     {
       key: 'email',
-      label: 'البريد الإلكتروني',
+      label: t('Email Address', 'البريد الإلكتروني'),
       render: (val) => (
-        <span className="text-slate-600 font-tajawal select-all text-xs">
+        <span className="text-slate-600 select-all text-xs font-medium">
           {val}
         </span>
       )
     },
     {
       key: 'role',
-      label: 'الدور',
+      label: t('Role', 'الرتبة'),
       render: (val) => <RoleBadge role={val} size="xs" />
     },
     {
       key: 'status',
-      label: 'الحالة',
+      label: t('Status', 'الحالة'),
       render: (val) => <StatusBadge status={val} size="xs" />
     },
     {
       key: 'createdAt',
-      label: 'تاريخ التسجيل',
+      label: t('Joined Date', 'تاريخ التسجيل'),
       render: (val) => (
-        <span className="text-slate-500 font-tajawal text-xs">
+        <span className="text-slate-500 text-xs">
           {formatDate(val)}
         </span>
       )
     },
     {
-      key: 'updatedAt',
-      label: 'آخر نشاط',
-      render: (val, row) => (
-        <span className="text-slate-400 font-tajawal text-[11px]">
-          {formatDate(val || row.createdAt)}
-        </span>
-      )
-    },
-    {
       key: 'actions',
-      label: 'الإجراءات',
+      label: t('Actions', 'الإجراءات'),
       align: 'center',
       render: (_, row) => {
         const isSelf = currentUser?.id === row._id || currentUser?.clerkId === row.clerkId;
@@ -251,40 +239,38 @@ const UsersPage = () => {
 
         return (
           <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+            {/* View Details */}
             <button
               onClick={() => handleOpenDetails(row)}
-              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#0F8F83] hover:bg-slate-50 transition-colors cursor-pointer"
-              title="عرض التفاصيل والأبحاث"
-              aria-label="عرض التفاصيل والأبحاث"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-teal-700 hover:bg-teal-50 transition-colors cursor-pointer"
+              title={t('View Details', 'عرض التفاصيل')}
             >
               <Eye className="w-4 h-4" />
             </button>
 
-            <button
-              onClick={() => handleOpenRoleModal(row)}
-              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-indigo-600 hover:bg-indigo-50/50 transition-colors cursor-pointer"
-              title="تعديل الصلاحية والرتبة"
-              aria-label="تعديل الصلاحية والرتبة"
-            >
-              <ShieldCheck className="w-4 h-4" />
-            </button>
+            {/* Change Role (SuperAdmin only) */}
+            {isSuperAdmin && (
+              <button
+                onClick={() => handleOpenRoleModal(row)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer"
+                title={t('Change Role', 'تعديل الصلاحية')}
+              >
+                <ShieldCheck className="w-4 h-4" />
+              </button>
+            )}
 
-            {!isSelf && (
+            {/* Toggle Status (Active / Suspended) */}
+            {isSuperAdmin && !isSelf && (
               <button
                 onClick={() => handlePromptToggleStatus(row)}
-                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                   isTargetActive
-                    ? 'border-slate-200 text-slate-600 hover:text-rose-600 hover:bg-rose-50/50'
-                    : 'border-emerald-200 text-emerald-600 hover:bg-emerald-50'
+                    ? 'text-slate-500 hover:text-rose-700 hover:bg-rose-50'
+                    : 'text-slate-500 hover:text-emerald-700 hover:bg-emerald-50'
                 }`}
-                title={isTargetActive ? 'تجميد الحساب' : 'إعادة تنشيط الحساب'}
-                aria-label={isTargetActive ? 'تجميد الحساب' : 'إعادة تنشيط الحساب'}
+                title={isTargetActive ? t('Suspend Account', 'تجميد الحساب') : t('Activate Account', 'تنشيط الحساب')}
               >
-                {isTargetActive ? (
-                  <UserX className="w-4 h-4" />
-                ) : (
-                  <UserCheck className="w-4 h-4" />
-                )}
+                {isTargetActive ? <UserX className="w-4 h-4 text-rose-500" /> : <UserCheck className="w-4 h-4 text-emerald-600" />}
               </button>
             )}
           </div>
@@ -294,220 +280,179 @@ const UsersPage = () => {
   ];
 
   return (
-    <div className="space-y-6 font-cairo" dir="rtl">
-      {/* 1. Page Header */}
-      <AdminHeader
-        title="المستخدمين والإدارة"
-        subtitle="إدارة حسابات الباحثين، مراجعة الصلاحيات والأدوار، وحالة الحسابات"
-        badge={
-          <span className="text-xs bg-slate-100 text-slate-700 px-3 py-1 rounded-full font-bold">
-            {total} مستخدم مسجل
-          </span>
-        }
-        actions={
-          <button
-            onClick={fetchUsers}
-            disabled={loading}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#0F8F83] ${loading ? 'animate-spin' : ''}`} />
-            <span>تحديث القائمة</span>
-          </button>
-        }
-      />
-
-      {/* Notification Toast */}
+    <div className="space-y-6" dir={isRtl ? 'rtl' : 'ltr'}>
+      {/* Toast Notification */}
       {notification && (
         <div
-          className={`p-4 rounded-xl text-xs font-bold flex items-center gap-2.5 shadow-sm transition-all ${
+          className={`p-4 rounded-2xl shadow-lg border flex items-center gap-3 animate-in fade-in duration-200 ${
             notification.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-rose-50 text-rose-800 border border-rose-200'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
           }`}
         >
           {notification.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
           )}
-          <span>{notification.message}</span>
+          <span className="text-xs sm:text-sm font-bold">{notification.message}</span>
         </div>
       )}
 
-      {/* Sub-view Switcher: Users Management vs Support Conversations */}
-      <div className="flex items-center gap-3">
-        <button
-          onClick={() => setActiveSubView('users')}
-          className={`flex items-center gap-2.5 px-4 sm:px-5 py-3 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold transition-all duration-150 shrink-0 cursor-pointer select-none shadow-xs ${
-            activeSubView === 'users'
-              ? 'bg-[#E6F4F1] border border-[#0F8F83] text-[#0F8F83] font-black'
-              : 'bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>إدارة حسابات الباحثين</span>
-        </button>
+      {/* Page Header */}
+      <AdminHeader
+        title={t('Users & Researchers', 'المستخدمين والباحثين')}
+        subtitle={t('Manage user accounts, roles, and access permissions across the platform.', 'إدارة حسابات وصلاحيات الباحثين والطلاب عبر المنصة')}
+        badge={
+          <span className="px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800/80 text-xs font-bold text-[#0F8F83] dark:text-teal-400">
+            {total} {t('Scholars', 'باحث')}
+          </span>
+        }
+      />
 
-        <button
-          onClick={() => setActiveSubView('support')}
-          className={`flex items-center gap-2.5 px-4 sm:px-5 py-3 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold transition-all duration-150 shrink-0 cursor-pointer select-none shadow-xs ${
-            activeSubView === 'support'
-              ? 'bg-[#E6F4F1] border border-[#0F8F83] text-[#0F8F83] font-black'
-              : 'bg-white border border-slate-200/90 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <Headphones className="w-4 h-4" />
-          <span>محادثات الدعم وتصعيد المساعد</span>
-        </button>
-      </div>
+      <div className="space-y-6">
+          {/* Filter Bar Card */}
+          <div className="bg-white dark:bg-[#0B132B] rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+              {/* Search Box */}
+              <div className="relative flex-1 max-w-md">
+                <Search className={`w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 ${isRtl ? 'right-3.5' : 'left-3.5'}`} />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder={t('Search by name or email...', 'ابحث بالاسم أو البريد الإلكتروني...')}
+                  className={`w-full h-11 ${isRtl ? 'pr-10 pl-4' : 'pl-10 pr-4'} rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:border-teal-500 font-medium`}
+                />
+              </div>
 
-      {/* RENDER SUPPORT CONVERSATIONS VIEW */}
-      {activeSubView === 'support' && <AdminSupportSection />}
-
-      {/* RENDER USERS MANAGEMENT VIEW */}
-      {activeSubView === 'users' && (
-        <>
-          {/* 2. Search & Filter Bar */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-          {/* Search Input */}
-          <div className="sm:col-span-6 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="البحث بالاسم أو البريد الإلكتروني..."
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(1);
-              }}
-              className="w-full pr-10 pl-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-[#0F8F83] transition-colors"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              {/* Role Filter */}
+              <select
+                value={roleFilter}
+                onChange={(e) => {
+                  setRoleFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-teal-500 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <option value="">{t('All Roles', 'جميع الرتب')}</option>
+                <option value="user">{t('Researcher / Student', 'باحث / طالب')}</option>
+                <option value="editor">{t('Editor', 'محرر')}</option>
+                <option value="admin">{t('Administrator', 'مسؤول')}</option>
+                <option value="super_admin">{t('Super Admin', 'مدير عام')}</option>
+              </select>
+
+              {/* Status Filter */}
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-teal-500 cursor-pointer"
+              >
+                <option value="">{t('All Statuses', 'جميع الحالات')}</option>
+                <option value="active">{t('Active', 'نشط')}</option>
+                <option value="suspended">{t('Suspended', 'موقوف')}</option>
+              </select>
+            </div>
+
+            {/* Actions: Reset & Refresh */}
+            <div className="flex items-center gap-2 shrink-0">
+              {(searchQuery || roleFilter || statusFilter) && (
+                <button
+                  onClick={handleResetFilters}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{t('Reset', 'إعادة ضبط')}</span>
+                </button>
+              )}
+
+              <button
+                onClick={fetchUsers}
+                disabled={loading}
+                className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                title={t('Refresh', 'تحديث')}
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </button>
-            )}
+            </div>
           </div>
 
-          {/* Role Filter */}
-          <div className="sm:col-span-3">
-            <select
-              value={roleFilter}
-              onChange={(e) => {
-                setRoleFilter(e.target.value);
-                setPage(1);
-              }}
-              className="w-full py-2 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-bold focus:bg-white focus:outline-none focus:border-[#0F8F83] cursor-pointer"
-            >
-              <option value="">كافة الأدوار والصلاحيات</option>
-              <option value="super_admin">مدير عام (Super Admin)</option>
-              <option value="admin">مسؤول (Admin)</option>
-              <option value="editor">محرر (Editor)</option>
-              <option value="user">باحث / مستخدم عادي</option>
-            </select>
-          </div>
-
-          {/* Status Filter */}
-          <div className="sm:col-span-2">
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-              className="w-full py-2 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-bold focus:bg-white focus:outline-none focus:border-[#0F8F83] cursor-pointer"
-            >
-              <option value="">كافة الحالات</option>
-              <option value="active">نشط</option>
-              <option value="suspended">موقوف / مجمّد</option>
-            </select>
-          </div>
-
-          {/* Reset Filters */}
-          <div className="sm:col-span-1 flex justify-end">
-            <button
-              onClick={handleResetFilters}
-              disabled={!searchQuery && !roleFilter && !statusFilter}
-              className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              title="إعادة تعيين الفلاتر"
-              aria-label="إعادة تعيين الفلاتر"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Main Users Data Table */}
-      <DataTable
-        columns={columns}
-        data={users}
-        loading={loading}
-        emptyTitle="لم يتم العثور على أي مستخدمين"
-        emptyDescription="جرّب تعديل كلمات البحث أو تغيير محددات التصفية."
-        footer={
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            totalItems={total}
-            pageSize={limit}
-            onPageChange={(newPage) => setPage(newPage)}
+          {/* Data Table */}
+          <DataTable
+            columns={columns}
+            data={users}
+            loading={loading}
+            keyField="_id"
+            onRowClick={(row) => handleOpenDetails(row)}
+            footer={
+              <Pagination
+                page={page}
+                totalPages={totalPages}
+                totalItems={total}
+                pageSize={limit}
+                onPageChange={(p) => setPage(p)}
+              />
+            }
           />
-        }
-      />
+        </div>
 
-      {/* 4. User Details Modal */}
-      <UserDetailsModal
-        user={selectedUserDetails}
-        isOpen={detailsModalOpen}
-        onClose={() => {
-          setDetailsModalOpen(false);
-          setSelectedUserDetails(null);
-        }}
-      />
+      {/* User Details Modal */}
+      {detailsModalOpen && selectedUserDetails && (
+        <UserDetailsModal
+          user={selectedUserDetails}
+          isOpen={detailsModalOpen}
+          onClose={() => {
+            setDetailsModalOpen(false);
+            setSelectedUserDetails(null);
+          }}
+        />
+      )}
 
-      {/* 5. Role Management Modal */}
-      <RoleManagementModal
-        user={selectedUserRole}
-        isOpen={roleModalOpen}
-        onClose={() => {
-          setRoleModalOpen(false);
-          setSelectedUserRole(null);
-        }}
-        onSaveRole={handleSaveRole}
-        saving={roleSaving}
-      />
+      {/* Role Management Modal */}
+      {roleModalOpen && selectedUserRole && (
+        <RoleManagementModal
+          user={selectedUserRole}
+          isOpen={roleModalOpen}
+          onClose={() => {
+            setRoleModalOpen(false);
+            setSelectedUserRole(null);
+          }}
+          onSave={handleSaveRole}
+          saving={roleSaving}
+        />
+      )}
 
-      {/* 6. Status Confirmation Dialog (Custom Modal) */}
-      <ConfirmationDialog
-        isOpen={statusDialogOpen}
-        onClose={() => {
-          setStatusDialogOpen(false);
-          setStatusDialogUser(null);
-        }}
-        onConfirm={handleConfirmToggleStatus}
-        title={
-          statusDialogUser?.status === 'active'
-            ? 'تأكيد تجميد حساب المستخدم'
-            : 'تأكيد تنشيط حساب المستخدم'
-        }
-        message={
-          statusDialogUser?.status === 'active'
-            ? `هل أنت متأكد من تجميد حساب (${statusDialogUser?.name})؟ سيتم منع المستخدم من تسجيل الدخول أو تصدير الأبحاث حتى يتم إعادة التنشيط.`
-            : `هل أنت متأكد من إعادة تنشيط حساب (${statusDialogUser?.name})؟ سيستعيد المستخدم القدرة الكاملة على الدخول للمنصة.`
-        }
-        confirmText={
-          statusDialogUser?.status === 'active' ? 'تجميد الحساب' : 'إعادة التنشيط'
-        }
-        cancelText="إلغاء الأمر"
-        type={statusDialogUser?.status === 'active' ? 'danger' : 'primary'}
-        loading={statusToggling}
-      />
-        </>
+      {/* Status Confirmation Dialog */}
+      {statusDialogOpen && statusDialogUser && (
+        <ConfirmationDialog
+          isOpen={statusDialogOpen}
+          onClose={() => {
+            setStatusDialogOpen(false);
+            setStatusDialogUser(null);
+          }}
+          onConfirm={handleConfirmToggleStatus}
+          loading={statusToggling}
+          title={statusDialogUser.status === 'active' ? t('Suspend User Account', 'تجميد حساب المستخدم') : t('Activate User Account', 'تنشيط حساب المستخدم')}
+          message={
+            statusDialogUser.status === 'active'
+              ? t(
+                  `Are you sure you want to suspend account for (${statusDialogUser.name})? The user will be prevented from accessing the platform.`,
+                  `هل أنت متأكد من تجميد حساب (${statusDialogUser.name})؟ سيتم منع المستخدم من الدخول للمنصة.`
+                )
+              : t(
+                  `Are you sure you want to activate account for (${statusDialogUser.name})?`,
+                  `هل أنت متأكد من تنشيط حساب (${statusDialogUser.name})؟`
+                )
+          }
+          confirmText={statusDialogUser.status === 'active' ? t('Suspend Account', 'تجميد الحساب') : t('Activate Account', 'تنشيط الحساب')}
+          confirmVariant={statusDialogUser.status === 'active' ? 'danger' : 'primary'}
+        />
       )}
     </div>
   );

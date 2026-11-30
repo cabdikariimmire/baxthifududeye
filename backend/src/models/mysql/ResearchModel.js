@@ -119,9 +119,13 @@ class ResearchModel {
     this.updatedAt = data.updated_at ? new Date(data.updated_at) : (data.updatedAt || new Date());
   }
 
-  static async _hydrate(row) {
+  static async _hydrate(row, options = {}) {
     if (!row) return null;
     const research = new ResearchModel(row);
+    if (options.skipTopics) {
+      research.topics = [];
+      return research;
+    }
     research.topics = await TopicModel.findByResearch(research.id);
     // Topic rows intentionally keep the editable body in their own table while
     // the canonical hierarchy lives in structure.tree. Reattach the structural
@@ -134,14 +138,30 @@ class ResearchModel {
     });
     const treeEntries = flatten(tree);
     research.topics = research.topics.map((topic) => {
-      const entry = treeEntries.find(({ node }) =>
-        String(node.id || '') === String(topic.topicId) || String(node.structureNodeId || '') === String(topic.topicId)
-      );
+      const entry = treeEntries.find(({ node, parent }) => {
+        const nodeId = String(node.id || '');
+        const nodeStructId = String(node.structureNodeId || '');
+        const topId = String(topic.topicId || '');
+        const topStructId = String(topic.structureNodeId || '');
+        const compositeId = parent?.id ? `${parent.id}-${nodeId}` : nodeId;
+        return (
+          nodeId === topId ||
+          nodeStructId === topId ||
+          nodeId === topStructId ||
+          compositeId === topId ||
+          compositeId === topStructId
+        );
+      });
       if (!entry) return topic;
       const node = entry.node;
       const parent = entry.parent;
       const mabhath = node.type === 'mabhath' ? node : (parent?.type === 'mabhath' ? parent : null);
-      topic.structureNodeId = topic.structureNodeId || node.id || topic.topicId;
+      const compositeId = parent?.id && !String(node.id || '').includes(String(parent.id))
+        ? `${parent.id}-${node.id}`
+        : (node.id || topic.topicId);
+
+      topic.structureNodeId = compositeId;
+      topic.topicId = compositeId;
       topic.nodeType = topic.nodeType || node.type || 'matlab';
       topic.mabhathId = topic.mabhathId || mabhath?.id || null;
       topic.mabhathTitle = topic.mabhathTitle || mabhath?.title || null;
@@ -297,6 +317,34 @@ class ResearchModel {
   static async countDocuments(queryObj = {}) {
     const qb = new QueryBuilder(ResearchModel, { tableName: 'researches', where: queryObj });
     return qb.count();
+  }
+
+  static async aggregate(pipeline = []) {
+    try {
+      const matchStage = pipeline.find(s => s.$match);
+      const groupStage = pipeline.find(s => s.$group);
+      if (groupStage && groupStage._id === '$userId') {
+        let sql = 'SELECT user_id as _id, COUNT(*) as count FROM researches';
+        const params = [];
+        if (matchStage && matchStage.$match && matchStage.$match.userId) {
+          const userCondition = matchStage.$match.userId;
+          if (userCondition.$in && Array.isArray(userCondition.$in)) {
+            const placeholders = userCondition.$in.map(() => '?').join(',');
+            sql += ` WHERE user_id IN (${placeholders})`;
+            params.push(...userCondition.$in);
+          } else {
+            sql += ' WHERE user_id = ?';
+            params.push(userCondition);
+          }
+        }
+        sql += ' GROUP BY user_id';
+        const [rows] = await pool.query(sql, params);
+        return rows;
+      }
+      return [];
+    } catch (_) {
+      return [];
+    }
   }
 
   static async distinct(field, query = {}) {

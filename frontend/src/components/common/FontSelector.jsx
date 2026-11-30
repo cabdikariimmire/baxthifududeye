@@ -17,19 +17,23 @@ const FontSelector = ({
   onChange,
   className = '',
   disabled = false,
-  showDescription = true
+  showDescription = true,
+  showLabel = true,
+  compact = false
 }) => {
   const currentFontId = value || DEFAULT_FONT_ID;
 
   return (
-    <div className={`space-y-2.5 ${className}`} dir="rtl">
-      <label
-        htmlFor="research-font-select"
-        className="form-label font-bold text-slate-800 flex items-center gap-2 text-base"
-      >
-        <Type className="w-5 h-5 text-teal-700" />
-        <span>نوع خط متن البحث الأكاديمي</span>
-      </label>
+    <div className={`${compact ? 'space-y-1' : 'space-y-2.5'} ${className}`} dir="rtl">
+      {showLabel && (
+        <label
+          htmlFor="research-font-select"
+          className={`form-label font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 ${compact ? 'text-xs mb-0.5' : 'text-base'}`}
+        >
+          <Type className={`${compact ? 'w-3.5 h-3.5' : 'w-5 h-5'} text-teal-700 dark:text-teal-400`} />
+          <span>نوع خط البحث الأكاديمي</span>
+        </label>
+      )}
 
       <select
         id="research-font-select"
@@ -37,7 +41,7 @@ const FontSelector = ({
         value={currentFontId}
         disabled={disabled}
         onChange={(e) => onChange && onChange(e.target.value)}
-        className="input-field font-bold text-base text-slate-900 bg-slate-50 border-slate-300 focus:bg-white cursor-pointer py-2.5 px-3 w-full transition-all"
+        className={`input-field font-bold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 cursor-pointer w-full transition-all ${compact ? 'py-1.5 px-2.5 text-xs rounded-xl' : 'py-2.5 px-3 text-base'}`}
         style={{ direction: 'rtl' }}
       >
         {RESEARCH_FONTS.map((font) => (
@@ -46,12 +50,6 @@ const FontSelector = ({
           </option>
         ))}
       </select>
-
-      {showDescription && (
-        <p className="text-xs text-slate-500 font-amiri leading-relaxed">
-          * يبدأ تطبيق نوع الخط المختار من <span className="font-bold text-slate-700">المقدمة والخطة</span> مروراً بكافة فصول ومطالب البحث والخاتمة والمصادر والفهرس، مع الإبقاء على تصميم صفحة الغلاف دون أي تغيير.
-        </p>
-      )}
     </div>
   );
 };

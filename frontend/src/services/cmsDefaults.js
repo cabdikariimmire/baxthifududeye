@@ -3,18 +3,36 @@
  * Mirrors backend defaultCMS structure for 100% offline resilience and fast initial rendering
  */
 
+export const defaultGalleryCards = [
+  { id: 1, src: '/images/hero-gallery/card-1.png', alt: 'طالب يبحث في المكتبة', tag: 'أبحاث ومراجع' },
+  { id: 2, src: '/images/hero-gallery/card-7.jpg', alt: 'جلسات استذكار وبحث علمي', tag: 'دراسات معمقة' },
+  { id: 3, src: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&auto=format&fit=crop&q=80', alt: 'مؤتمرات وندوات أكاديمية', tag: 'مؤتمرات علمية' },
+  { id: 4, src: '/images/hero-gallery/card-2.png', alt: 'محاضرة وندوة أكاديمية', tag: 'ندوات وورش' },
+  { id: 5, src: '/images/hero-gallery/card-8.jpg', alt: 'خريجون يحتفلون بإنجازهم الأكاديمي', tag: 'اعتماد وتخرج' },
+  { id: 6, src: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=600&auto=format&fit=crop&q=80', alt: 'قاعات المحاضرات الجامعية', tag: 'قاعات جامعية' },
+  { id: 7, src: '/images/hero-gallery/card-3.png', alt: 'كتب أبحاث وقبعة تخرج', tag: 'إعداد الأطروحة' },
+  { id: 8, src: '/images/hero-gallery/card-9.jpg', alt: 'باحثة تدون الملاحظات والمراجع', tag: 'صياغة وتوثيق' },
+  { id: 9, src: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=600&auto=format&fit=crop&q=80', alt: 'نقاش طلابي وأكاديمي', tag: 'نقاشات بحثية' },
+  { id: 10, src: '/images/hero-gallery/card-4.png', alt: 'فريق بحث جامعي متكامل', tag: 'تعاون أكاديمي' },
+  { id: 11, src: 'https://images.unsplash.com/photo-1531058020387-3be344556be6?w=600&auto=format&fit=crop&q=80', alt: 'حضور وفعاليات جامعية', tag: 'ندوات التخرج' },
+  { id: 12, src: '/images/hero-gallery/card-5.png', alt: 'الحرم الجامعي والمدينة الأكاديمية', tag: 'جامعات معتمدة' },
+  { id: 13, src: '/images/hero-gallery/card-6.png', alt: 'تدوين وصياغة الملاحظات والنتائج', tag: 'نتائج دقيقة' },
+  { id: 14, src: 'https://images.unsplash.com/photo-1591115765373-5207764f72e7?w=600&auto=format&fit=crop&q=80', alt: 'عرض النتائج والرسائل', tag: 'مناقشة علمية' }
+];
+
 export const defaultCMS = {
   home: {
     hero: {
+      galleryCards: defaultGalleryCards,
       label: {
         ar: 'المنصة الأكاديمية الذكية للبحوث الجامعية',
         so: 'Madasha Caqliga Badan ee Cilmi-baarisyada Jaamacadda',
         en: 'The Smart Academic Platform for University Researches'
       },
       title: {
-        ar: 'أنشئ بحثك الأكاديمي بسهولة',
-        so: 'U diyaari cilmi-baaristaada si fudud',
-        en: 'Create Your Academic Research Effortlessly'
+        ar: 'أنشئ بحثك الأكاديمي',
+        so: 'U diyaari cilmi-baaristaada',
+        en: 'Create Your Academic Research'
       },
       highlightedTitle: {
         ar: 'بسهولة',

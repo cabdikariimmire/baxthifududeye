@@ -2,11 +2,29 @@
  * Cover Layout Helper for Document Engine & DOCX Generation (A4: 210mm x 297mm)
  */
 
+const { formatHijriYearDisplay } = require('../../utils/academicYear');
+
 const A4_WIDTH_MM = 210;
 const A4_HEIGHT_MM = 297;
 
+function formatCoverPrefix(label, fallbackPrefix) {
+  if (!label || !label.trim()) return fallbackPrefix;
+  const t = label.trim();
+  if (t === 'المادة / المقرر') return 'المادة : ';
+  if (t === 'إعداد الطالب / الباحث') return 'إعداد الطالب : ';
+  if (t === 'إشراف الدكتور / المشرف العلمي') return 'إشراف الدكتور : ';
+  if (t.endsWith(':') || t.endsWith(' :')) {
+    return t.endsWith(' ') ? t : `${t} `;
+  }
+  return `${t} : `;
+}
+
 function getDefaultCoverElements(coverData = {}) {
   const d = coverData || {};
+
+  const subjectPrefix = d.subjectPrefix || formatCoverPrefix(d.subjectLabel, 'المادة : ');
+  const studentPrefix = d.studentPrefix || formatCoverPrefix(d.studentLabel, 'إعداد الطالب : ');
+  const supervisorPrefix = d.supervisorPrefix || formatCoverPrefix(d.supervisorLabel, 'إشراف الدكتور : ');
 
   return [
     {
@@ -74,8 +92,8 @@ function getDefaultCoverElements(coverData = {}) {
       id: 'subject',
       type: 'text',
       fieldKey: 'subject',
-      label: 'المادة',
-      prefix: 'المادة : ',
+      label: d.subjectLabel || 'المادة',
+      prefix: subjectPrefix,
       content: d.subject || '',
       x: 25,
       y: 103,
@@ -88,12 +106,23 @@ function getDefaultCoverElements(coverData = {}) {
       zIndex: 1
     },
     {
-      id: 'title',
-      type: 'pill',
-      fieldKey: 'title',
-      label: 'عنوان البحث',
-      content: d.title || '',
+      id: 'title_badge',
+      type: 'badge',
+      fieldKey: 'title_badge',
+      label: 'شارة العنوان (الشكل)',
       badgeColor: d.badgeColor || '#38761d',
+      x: 35,
+      y: 121,
+      width: 140,
+      height: 16,
+      zIndex: 2
+    },
+    {
+      id: 'title',
+      type: 'text',
+      fieldKey: 'title',
+      label: 'عنوان البحث (النص)',
+      content: d.title || '',
       x: 35,
       y: 121,
       width: 140,
@@ -101,15 +130,15 @@ function getDefaultCoverElements(coverData = {}) {
       fontSize: 20.5,
       fontWeight: 'bold',
       textAlign: 'center',
-      color: '#0f172a',
+      color: '#ffffff',
       zIndex: 3
     },
     {
       id: 'studentName',
       type: 'text',
       fieldKey: 'studentName',
-      label: 'اسم الطالب',
-      prefix: 'إعداد الطالب : ',
+      label: d.studentLabel || 'اسم الطالب',
+      prefix: studentPrefix,
       content: d.studentName || '',
       x: 25,
       y: 148,
@@ -141,8 +170,8 @@ function getDefaultCoverElements(coverData = {}) {
       id: 'supervisor',
       type: 'text',
       fieldKey: 'supervisor',
-      label: 'المشرف العلمي',
-      prefix: 'إشراف الدكتور : ',
+      label: d.supervisorLabel || 'المشرف العلمي',
+      prefix: supervisorPrefix,
       content: d.supervisor || '',
       x: 25,
       y: 177,
@@ -190,7 +219,7 @@ function getDefaultCoverElements(coverData = {}) {
       type: 'text',
       fieldKey: 'academicYear',
       label: 'العام الهجري',
-      content: d.academicYear || '',
+      content: formatHijriYearDisplay(d.academicYear) || '',
       x: 25,
       y: 223,
       width: 160,
@@ -254,15 +283,29 @@ function mergeCoverDataWithLayout(existingLayout, coverData = {}) {
   }
 
   const mergedElements = defaultEls.map((defaultEl) => {
-    const customEl = existingLayout.elements.find((e) => e.id === defaultEl.id);
+    let customEl = existingLayout.elements.find((e) => e.id === defaultEl.id);
+    if (!customEl && defaultEl.id === 'title_badge') {
+      const oldTitle = existingLayout.elements.find((e) => e.id === 'title');
+      if (oldTitle) {
+        customEl = {
+          ...oldTitle,
+          id: 'title_badge',
+          type: 'badge',
+          badgeColor: oldTitle.badgeColor || coverData.badgeColor || '#38761d'
+        };
+      }
+    }
     if (!customEl) return defaultEl;
 
     return {
       ...defaultEl,
       ...customEl,
+      id: defaultEl.id,
+      type: defaultEl.type,
       content: defaultEl.content,
       source: defaultEl.source,
-      badgeColor: defaultEl.badgeColor || customEl.badgeColor
+      badgeColor: defaultEl.badgeColor || customEl.badgeColor,
+      color: defaultEl.id === 'title' ? (customEl.color || '#ffffff') : (customEl.color || defaultEl.color)
     };
   });
 

@@ -27,7 +27,11 @@ export function isCustomLogo(logoUrl) {
  */
 export function resolveLogoUrl(logoUrl) {
   if (isCustomLogo(logoUrl)) {
-    return logoUrl.trim();
+    const clean = logoUrl.trim();
+    if (clean.startsWith('/uploads/')) {
+      return `/api${clean}`;
+    }
+    return clean;
   }
   return DEFAULT_LOGO_BASE64;
 }

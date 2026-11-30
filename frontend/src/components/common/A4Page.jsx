@@ -10,6 +10,13 @@ import {
 } from '../../utils/academicHierarchy';
 import CoverCanvasEditor from '../cover/CoverCanvasEditor';
 import { getFontConfig } from '../../utils/researchFonts';
+import { renderInlineFormatting } from '../../utils/editorFormatting';
+
+const ARABIC_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+const toArabicIndicDigits = (num) => {
+  if (num === null || num === undefined) return '';
+  return String(num).replace(/\d/g, (d) => ARABIC_INDIC_DIGITS[parseInt(d, 10)]);
+};
 
 const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily }) => {
   if (!page) return null;
@@ -35,44 +42,151 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
 
       case 'introduction': {
         const d = page.data || {};
-        let paragraphs = [];
+        const isContinuation = page.isContinuation;
+
+        let blocks = [];
         if (page.blocks && page.blocks.length > 0) {
-          paragraphs = page.blocks
-            .filter((b) => b.type === 'paragraph')
-            .map((b) => b.text)
-            .filter(Boolean);
+          // If page.blocks contains h1, skip it here since the main h1 is rendered in the header container
+          blocks = page.blocks.filter((b) => b.type !== 'h1');
         } else if (d.paragraphs && d.paragraphs.length > 0) {
-          paragraphs = d.paragraphs;
+          blocks = d.paragraphs.map((p) => {
+            const clean = p.replace(/^#{1,6}\s*/, '').trim();
+            const isMdHeading = /^#{1,6}\s+/.test(p);
+            const isMatlab = /^(المطلب|مطلب)(\s+|[:：\-–—.]\s*)/.test(clean);
+            const isBranch = /^(الفرع|فرع)(\s+|[:：\-–—.]\s*)/.test(clean);
+            if (isMdHeading || isMatlab) return { type: 'h2', text: clean };
+            if (isBranch) return { type: 'h3', text: clean };
+            return { type: 'paragraph', text: clean };
+          });
         } else {
           let rawContent = d.content || d.text || '';
           if (d.opening && !rawContent.includes('الحمد لله رب العالمين')) {
             rawContent = `${d.opening}\n\n${rawContent}`;
           }
-          paragraphs = rawContent
-            .split('\n')
-            .map((p) => p.trim())
-            .filter(Boolean);
+          const rawLines = rawContent.split('\n').map((p) => p.trim()).filter(Boolean);
+          blocks = rawLines.map((line) => {
+            const clean = line.replace(/^#{1,6}\s*/, '').trim();
+            const isMdHeading = /^#{1,6}\s+/.test(line);
+            const isMatlab = /^(المطلب|مطلب)(\s+|[:：\-–—.]\s*)/.test(clean);
+            const isBranch = /^(الفرع|فرع)(\s+|[:：\-–—.]\s*)/.test(clean);
+            if (isMdHeading || isMatlab) return { type: 'h2', text: clean };
+            if (isBranch) return { type: 'h3', text: clean };
+            return { type: 'paragraph', text: clean };
+          });
         }
 
-        const isContinuation = page.isContinuation;
-
         return (
-          <div className="flex flex-col h-full" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', fontFamily: researchFontFamily }}>
+          <div className="flex flex-col h-full min-h-0" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', fontFamily: researchFontFamily }}>
             {!isContinuation ? (
-              <h1 className="main-heading page-h1-heading mb-3" dir="rtl" style={{ direction: 'rtl', textAlign: 'center', fontFamily: researchFontFamily }}>
+              <h1
+                className="main-heading page-h1-heading"
+                dir="rtl"
+                style={{
+                  direction: 'rtl',
+                  textAlign: 'center',
+                  fontFamily: researchFontFamily,
+                  fontSize: '18pt',
+                  fontWeight: 'bold',
+                  marginTop: '0',
+                  marginBottom: '8pt',
+                  color: '#0f172a'
+                }}
+              >
                 {page.title || 'المقدمة وخطة البحث'}
               </h1>
             ) : (
-              <div className="text-xs font-bold text-slate-400 mb-2 font-cairo text-right" dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>
-                {page.title || 'المقدمة وخطة البحث'}
+              <div
+                className="text-xs font-bold text-slate-400 mb-2 font-cairo text-right"
+                dir="rtl"
+                style={{ direction: 'rtl', textAlign: 'right' }}
+              >
+                {page.title || 'المقدمة وخطة البحث (تابع)'}
               </div>
             )}
-            <div className="flex flex-col gap-1.5" dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>
-              {paragraphs.map((para, idx) => (
-                <p key={idx} className="page-body-p research-body leading-[1.5] text-slate-900 mb-1" dir="rtl" style={{ direction: 'rtl', textAlign: 'justify' }}>
-                  {para}
-                </p>
-              ))}
+            <div className="flex flex-col" dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>
+              {blocks.map((block, idx) => {
+                const cleanText = (block.text || '').replace(/^#{1,6}\s*/, '').trim();
+                if (!cleanText) return null;
+
+                if (block.type === 'h2' || block.type === 'matlab') {
+                  return (
+                    <h2
+                      key={idx}
+                      className="sub-heading page-h2-subheading"
+                      dir="rtl"
+                      style={{
+                        fontSize: '17pt',
+                        fontWeight: 'bold',
+                        textAlign: 'right',
+                        fontFamily: researchFontFamily,
+                        color: '#0f172a',
+                        marginTop: '2pt',
+                        marginBottom: '8pt',
+                        direction: 'rtl'
+                      }}
+                    >
+                      {renderInlineFormatting(cleanText)}
+                    </h2>
+                  );
+                }
+
+                if (block.type === 'h3' || block.type === 'branch') {
+                  return (
+                    <h3
+                      key={idx}
+                      className="topic-h3"
+                      dir="rtl"
+                      style={{
+                        fontSize: '16pt',
+                        fontWeight: 'bold',
+                        textAlign: 'right',
+                        fontFamily: researchFontFamily,
+                        color: '#0f172a',
+                        marginTop: '8pt',
+                        marginBottom: '6pt',
+                        direction: 'rtl'
+                      }}
+                    >
+                      {renderInlineFormatting(cleanText)}
+                    </h3>
+                  );
+                }
+
+                if (block.type === 'spacer') {
+                  return (
+                    <div
+                      key={idx}
+                      className="spacer-line"
+                      aria-hidden="true"
+                      style={{
+                        height: '24pt',
+                        width: '100%',
+                        pointerEvents: 'none'
+                      }}
+                    />
+                  );
+                }
+
+                return (
+                  <p
+                    key={idx}
+                    className="page-body-p research-body"
+                    dir="rtl"
+                    style={{
+                      fontFamily: researchFontFamily,
+                      fontSize: '16pt',
+                      lineHeight: '1.5',
+                      textAlign: 'justify',
+                      color: '#0f172a',
+                      marginTop: '0',
+                      marginBottom: '6pt',
+                      direction: 'rtl'
+                    }}
+                  >
+                    {renderInlineFormatting(cleanText)}
+                  </p>
+                );
+              })}
             </div>
           </div>
         );
@@ -88,7 +202,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
             if (!line.match(re)) {
               return (
                 <React.Fragment key={lIdx}>
-                  <span>{line}</span>
+                  <span>{renderInlineFormatting(line)}</span>
                   {lIdx < lines.length - 1 && <br />}
                 </React.Fragment>
               );
@@ -120,7 +234,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
               <React.Fragment key={lIdx}>
                 {segments.map((seg, sIdx) => (
                   <React.Fragment key={sIdx}>
-                    {seg.textBefore && <span>{seg.textBefore}</span>}
+                    {seg.textBefore && <span>{renderInlineFormatting(seg.textBefore)}</span>}
                     {seg.marker && (
                       <span
                         className="inline-footnote-marker"
@@ -139,7 +253,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                           unicodeBidi: 'isolate'
                         }}
                       >
-                        {seg.marker}
+                        {toArabicIndicDigits(seg.marker)}
                       </span>
                     )}
                   </React.Fragment>
@@ -159,7 +273,12 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
         // Extract normalized elements from blocks, handling embedded branches/mataleeb/mabahith within paragraphs
         const normalizedElements = [];
         (page.blocks || []).forEach((block) => {
-          if (!block || !block.text) return;
+          if (!block) return;
+          if (block.type === 'spacer') {
+            normalizedElements.push({ type: 'spacer' });
+            return;
+          }
+          if (!block.text) return;
           const textTrim = block.text.trim();
           if (!textTrim) return;
 
@@ -215,7 +334,16 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
 
         return (
           <div className="flex flex-col h-full min-h-0" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', fontFamily: researchFontFamily }}>
-            <div className="flex-1 min-h-0" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', minHeight: 0 }}>
+            <div
+              className="flex-1 min-h-0"
+              dir="rtl"
+              style={{
+                direction: 'rtl',
+                textAlign: 'right',
+                minHeight: 0,
+                paddingBottom: (page.footnotes && page.footnotes.length > 0) ? '12pt' : '0'
+              }}
+            >
               {normalizedElements.map((el, idx) => {
                 const elLevel = detectAcademicLevel(el);
                 const displayTitle = el.text;
@@ -240,7 +368,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                         width: '100%',
                         marginLeft: 'auto',
                         marginRight: 'auto',
-                        marginTop: '8pt',
+                        marginTop: '0',
                         marginBottom: '8pt'
                       }}
                     >
@@ -266,7 +394,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                         direction: 'rtl',
                         display: 'block',
                         width: '100%',
-                        marginTop: '10pt',
+                        marginTop: '2pt',
                         marginBottom: '8pt'
                       }}
                     >
@@ -292,7 +420,8 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                         display: 'block',
                         width: '100%',
                         marginTop: '4pt',
-                        marginBottom: '8pt'
+                        marginBottom: '8pt',
+                        lineHeight: '1.5'
                       }}
                     >
                       {el.text}
@@ -304,10 +433,11 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                   return (
                     <blockquote
                       key={idx}
-                      className="border-r-4 border-teal-800 bg-amber-50/50 p-2 pr-4 my-2 italic leading-relaxed"
+                      className="border-r-4 border-teal-800 bg-amber-50/50 p-2 pr-4 my-2 italic leading-[1.5]"
                       dir="rtl"
                       style={{
                         fontSize: '16pt',
+                        lineHeight: '1.5',
                         fontFamily: researchFontFamily,
                         direction: 'rtl',
                         textAlign: 'right'
@@ -315,6 +445,21 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                     >
                       {renderFormattedTopicText(el.text)}
                     </blockquote>
+                  );
+                }
+
+                if (el.type === 'spacer') {
+                  return (
+                    <div
+                      key={idx}
+                      className="spacer-line"
+                      aria-hidden="true"
+                      style={{
+                        height: '24pt',
+                        width: '100%',
+                        pointerEvents: 'none'
+                      }}
+                    />
                   );
                 }
 
@@ -330,7 +475,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                       textAlign: 'justify',
                       fontFamily: researchFontFamily,
                       color: '#0f172a',
-                      lineHeight: '1.55',
+                      lineHeight: '1.5',
                       direction: 'rtl',
                       marginTop: '0',
                       marginBottom: '6pt'
@@ -344,7 +489,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
 
             {/* Page-Based Footnotes Section with Short Separator */}
             {page.footnotes && page.footnotes.length > 0 && (
-              <div className="page-footnotes-container mt-3 pt-1" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', width: '100%', alignSelf: 'flex-start', marginTop: 'auto', flexShrink: 0 }}>
+              <div className="page-footnotes-container mt-3 pt-1" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', width: '100%', alignSelf: 'flex-start', marginTop: 'auto', flexShrink: 0, position: 'relative' }}>
                 <div className="page-footnotes-separator" style={{ marginRight: 0, marginLeft: 'auto', display: 'block' }}></div>
                 <div className="flex flex-col gap-1 w-full" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', width: '100%', alignSelf: 'flex-start' }}>
                   {page.footnotes.map((fn, idx) => (
@@ -368,7 +513,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                         dir="rtl"
                         style={{ color: '#000000', fontWeight: 'bold', direction: 'rtl', unicodeBidi: 'isolate' }}
                       >
-                        {fn.marker || `(${fn.numberAr || fn.number})`}
+                        {toArabicIndicDigits(fn.marker || `(${fn.numberAr || fn.number})`)}
                       </span>
                       <span dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>{fn.text}</span>
                     </div>
@@ -410,7 +555,7 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
 
             {/* Unnumbered Introductory Paragraph (16pt Amiri, exact normal paragraph style) */}
             {!isContinuation && openingParagraph && (
-              <p className="page-body-p mb-3 text-slate-900" dir="rtl" style={{ direction: 'rtl', textAlign: 'justify' }}>
+              <p className="page-body-p mb-3 text-slate-900" dir="rtl" style={{ direction: 'rtl', textAlign: 'justify', lineHeight: '1.5', fontSize: '16pt', fontFamily: researchFontFamily }}>
                 {openingParagraph}
               </p>
             )}
@@ -418,11 +563,11 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
             {/* Structurally Numbered Results List (16pt Amiri) */}
             <div className="flex flex-col gap-2.5 mt-1" dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>
               {points.map((pt, idx) => (
-                <div key={idx} className="page-body-p flex gap-2 items-start text-slate-900" dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>
-                  <span className="font-bold text-teal-800 flex-shrink-0" dir="rtl" style={{ direction: 'rtl' }}>
-                    .{idx + 1}
+                <div key={idx} className="page-body-p flex gap-2 items-start text-slate-900" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', lineHeight: '1.5', fontSize: '16pt', fontFamily: researchFontFamily }}>
+                  <span className="font-bold text-black flex-shrink-0" dir="rtl" style={{ direction: 'rtl', color: '#000000', lineHeight: '1.5' }}>
+                    {toArabicIndicDigits(idx + 1)}.
                   </span>
-                  <span className="flex-1 text-right" dir="rtl" style={{ direction: 'rtl', textAlign: 'right' }}>
+                  <span className="flex-1 text-right" dir="rtl" style={{ direction: 'rtl', textAlign: 'right', lineHeight: '1.5' }}>
                     {pt}
                   </span>
                 </div>
@@ -452,19 +597,19 @@ const A4Page = ({ page, borderSvg, borderId = 'none', onTOCLinkClick, fontFamily
                   key={idx}
                   className="page-body-p flex gap-2 items-baseline text-right"
                   dir="rtl"
-                  style={{ direction: 'rtl', textAlign: 'right' }}
+                  style={{ direction: 'rtl', textAlign: 'right', lineHeight: '1.5', fontSize: '16pt', fontFamily: researchFontFamily }}
                 >
                   <span
                     className="font-bold flex-shrink-0"
                     dir="rtl"
-                    style={{ direction: 'rtl', minWidth: '24px', textAlign: 'right', color: '#000000' }}
+                    style={{ direction: 'rtl', minWidth: '24px', textAlign: 'right', color: '#000000', lineHeight: '1.5' }}
                   >
                     {ref.orderAr || ref.order}.
                   </span>
                   <span
                     className="flex-1 text-right"
                     dir="rtl"
-                    style={{ direction: 'rtl', textAlign: 'right' }}
+                    style={{ direction: 'rtl', textAlign: 'right', lineHeight: '1.5' }}
                   >
                     {ref.displayText || ref.book}
                   </span>

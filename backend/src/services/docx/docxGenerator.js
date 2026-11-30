@@ -240,38 +240,96 @@ class DocxGenerator {
           isFirstOnPage = false;
         }
 
-        // Render paragraphs only when not a continuation page
-        let paragraphs = [];
-        if (!isContinuation) {
-          if (page.blocks && page.blocks.length > 0) {
-            paragraphs = page.blocks.filter(b => b.type === 'paragraph').map(b => b.text).filter(Boolean);
-          } else if (d.paragraphs && d.paragraphs.length > 0) {
-            paragraphs = d.paragraphs;
-          } else {
-            let rawContent = d.content || d.text || '';
-            if (d.opening && !rawContent.includes('الحمد لله رب العالمين')) {
-              rawContent = `${d.opening}\n\n${rawContent}`;
-            }
-            paragraphs = rawContent.split('\n').map(p => p.trim()).filter(Boolean);
-          }
+        let introBlocks = [];
+        if (page.blocks && page.blocks.length > 0) {
+          introBlocks = page.blocks.filter((b) => b.type !== 'h1');
+        } else if (d.paragraphs && d.paragraphs.length > 0) {
+          introBlocks = d.paragraphs.map((p) => {
+            const clean = p.replace(/^#{1,6}\s*/, '').trim();
+            const isMd = /^#{1,6}\s+/.test(p);
+            const isMatlab = /^(المطلب|مطلب)(\s+|[:：\-–—.]\s*)/.test(clean);
+            const isBranch = /^(الفرع|فرع)(\s+|[:：\-–—.]\s*)/.test(clean);
+            if (isMd || isMatlab) return { type: 'h2', text: clean };
+            if (isBranch) return { type: 'h3', text: clean };
+            return { type: 'paragraph', text: clean };
+          });
         } else {
-          // Continuation page: render only blocks if present
-          if (page.blocks && page.blocks.length > 0) {
-            paragraphs = page.blocks.filter(b => b.type === 'paragraph').map(b => b.text).filter(Boolean);
+          let rawContent = d.content || d.text || '';
+          if (d.opening && !rawContent.includes('الحمد لله رب العالمين')) {
+            rawContent = `${d.opening}\n\n${rawContent}`;
           }
+          const rawLines = rawContent.split('\n').map((p) => p.trim()).filter(Boolean);
+          introBlocks = rawLines.map((line) => {
+            const clean = line.replace(/^#{1,6}\s*/, '').trim();
+            const isMd = /^#{1,6}\s+/.test(line);
+            const isMatlab = /^(المطلب|مطلب)(\s+|[:：\-–—.]\s*)/.test(clean);
+            const isBranch = /^(الفرع|فرع)(\s+|[:：\-–—.]\s*)/.test(clean);
+            if (isMd || isMatlab) return { type: 'h2', text: clean };
+            if (isBranch) return { type: 'h3', text: clean };
+            return { type: 'paragraph', text: clean };
+          });
         }
 
-        paragraphs.forEach((p) => {
-          innerChildren.push(
-            new Paragraph({
-              alignment: AlignmentType.JUSTIFIED,
-              bidirectional: true,
-              pageBreakBefore: !isFirstInnerPage && isFirstOnPage,
-              spacing: { before: 60, after: 100, line: 360 },
-              children: parseParagraphIntoRuns(p, page.footnotes || [], footnoteCollector)
-            })
-          );
-          isFirstOnPage = false;
+        introBlocks.forEach((b) => {
+          const cleanText = (b.text || '').replace(/^#{1,6}\s*/, '').trim();
+          if (!cleanText) return;
+
+          if (b.type === 'h2' || b.type === 'matlab') {
+            innerChildren.push(
+              new Paragraph({
+                heading: HeadingLevel.HEADING_2,
+                alignment: AlignmentType.RIGHT,
+                bidirectional: true,
+                keepWithNext: true,
+                pageBreakBefore: !isFirstInnerPage && isFirstOnPage,
+                spacing: { before: 160, after: 120 },
+                children: [
+                  new TextRun({
+                    text: cleanText,
+                    bold: true,
+                    font: docxStyles.fonts.headings,
+                    size: docxStyles.sizes.subheading,
+                    color: '000000',
+                    rightToLeft: true
+                  })
+                ]
+              })
+            );
+            isFirstOnPage = false;
+          } else if (b.type === 'h3' || b.type === 'branch') {
+            innerChildren.push(
+              new Paragraph({
+                heading: HeadingLevel.HEADING_3,
+                alignment: AlignmentType.RIGHT,
+                bidirectional: true,
+                keepWithNext: true,
+                pageBreakBefore: !isFirstInnerPage && isFirstOnPage,
+                spacing: { before: 120, after: 100 },
+                children: [
+                  new TextRun({
+                    text: cleanText,
+                    bold: true,
+                    font: docxStyles.fonts.headings,
+                    size: docxStyles.sizes.subheading - 2,
+                    color: '000000',
+                    rightToLeft: true
+                  })
+                ]
+              })
+            );
+            isFirstOnPage = false;
+          } else {
+            innerChildren.push(
+              new Paragraph({
+                alignment: AlignmentType.JUSTIFIED,
+                bidirectional: true,
+                pageBreakBefore: !isFirstInnerPage && isFirstOnPage,
+                spacing: { before: 60, after: 100, line: 360 },
+                children: parseParagraphIntoRuns(cleanText, page.footnotes || [], footnoteCollector)
+              })
+            );
+            isFirstOnPage = false;
+          }
         });
 
       } else if (page.pageType === 'topic') {

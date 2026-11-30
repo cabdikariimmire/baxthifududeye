@@ -289,9 +289,10 @@ function buildCoverChildren(coverData = {}) {
             })
           );
         }
-      } else if (el.type === 'pill') {
+      } else if (el.type === 'pill' || el.id === 'title_badge') {
         const badgeHex = (el.badgeColor || coverData.badgeColor || '#38761d').replace('#', '').toUpperCase().padEnd(6, '0');
-        const titleText = el.content || coverData.title || '';
+        const titleEl = customElements.find(e => e.id === 'title');
+        const titleText = (titleEl && titleEl.content) || el.content || coverData.title || '';
         children.push(
           new Table({
             width: { size: Math.min(Math.max(Math.round(((el.width || 140) / 210) * 100), 40), 90), type: WidthType.PERCENTAGE },
@@ -331,6 +332,9 @@ function buildCoverChildren(coverData = {}) {
           })
         );
       } else {
+        if (el.id === 'title' && customElements.some(e => e.id === 'title_badge')) {
+          return; // Already rendered in title_badge table
+        }
         const prefix = el.prefix || '';
         const rawContent = el.content || '';
         const displayText = prefix ? `${prefix}${rawContent}` : rawContent;

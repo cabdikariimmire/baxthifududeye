@@ -1,265 +1,468 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { useSignIn, useClerk } from '@clerk/react';
-import { GraduationCap, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { useSignIn } from '@clerk/react';
+import { useTranslation } from 'react-i18next';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Eye,
+  EyeOff,
+  Check,
+  Mail,
+  Lock,
+  AlertCircle,
+  Loader2,
+  ArrowLeft,
+  ArrowRight,
+  GraduationCap
+} from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
-import api from '../../services/api';
+import { useCMSContent } from '../../hooks/useCMSContent';
+import '../../styles/auth.css';
+
+const GoogleLogo = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+    />
+  </svg>
+);
 
 const LoginPage = () => {
+  const { t, i18n } = useTranslation();
+  const isRtl = i18n.language === 'ar';
+  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
   const navigate = useNavigate();
   const location = useLocation();
-  const { isLoaded: isClerkLoaded, signIn, setActive } = useSignIn();
-  const { openSignIn } = useClerk();
-  const { isAuthenticated, refreshCurrentUser } = useAuth();
+  const [searchParams] = useSearchParams();
+  const { isAuthenticated } = useAuth();
+  const { signIn, errors: clerkErrors, fetchStatus } = useSignIn();
+  const { content: navContent, tField } = useCMSContent('navigation');
+
+  const websiteName =
+    tField(navContent?.websiteName) ||
+    t('common.appName', 'مساعد البحث الأكاديمي');
+  const subtitle =
+    tField(navContent?.subtitle) ||
+    t('common.appSubtitle', 'من الفكرة إلى البحث المتكامل');
+
+  const rawRedirect = searchParams.get('redirect') || location.state?.from?.pathname || '/dashboard';
+  const redirectTo = rawRedirect.startsWith('/') ? rawRedirect : '/dashboard';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [step, setStep] = useState('credentials'); // 'credentials' | 'otp'
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [oauthLoading, setOauthLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const fromLocation = location.state?.from?.pathname || '/dashboard';
-
-  // If already authenticated, redirect immediately
   useEffect(() => {
     if (isAuthenticated) {
-      navigate('/dashboard', { replace: true });
+      navigate(redirectTo, { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, redirectTo]);
 
-  // Handle email/password login
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setErrorMessage('');
+  const toggleLanguage = () => {
+    const nextLang = isRtl ? 'en' : 'ar';
+    i18n.changeLanguage(nextLang);
+    document.documentElement.dir = nextLang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.lang = nextLang;
+  };
 
-    const cleanEmail = email.trim();
-    if (!cleanEmail || !password) {
-      setErrorMessage('يرجى إدخال البريد الإلكتروني وكلمة المرور');
+  const extractClerkError = (err) => {
+    if (!err) return '';
+    return (
+      err.longMessage ||
+      err.message ||
+      err.errors?.[0]?.longMessage ||
+      err.errors?.[0]?.message ||
+      ''
+    );
+  };
+
+  const finalizeSession = async () => {
+    await signIn.finalize({
+      navigate: ({ session, decorateUrl }) => {
+        if (session?.currentTask) {
+          navigate('/dashboard', { replace: true });
+          return;
+        }
+        const url = decorateUrl(redirectTo);
+        if (url.startsWith('http')) {
+          window.location.href = url;
+        } else {
+          navigate(url, { replace: true });
+        }
+      }
+    });
+  };
+
+  const handleGoogleLogin = async () => {
+    setErrorMsg('');
+    if (!signIn) {
+      setErrorMsg('جاري تهيئة بوابة الدخول، يرجى المحاولة بعد لحظة.');
       return;
     }
 
-    setLoading(true);
-
+    setGoogleLoading(true);
     try {
-      // Try Clerk Sign-In
-      if (isClerkLoaded && signIn) {
-        try {
-          const result = await signIn.create({
-            identifier: cleanEmail,
-            password
-          });
+      const { error } = await signIn.sso({
+        strategy: 'oauth_google',
+        redirectUrl: redirectTo,
+        redirectCallbackUrl: '/sso-callback'
+      });
 
-          if (result.status === 'complete') {
-            await setActive({ session: result.createdSessionId });
-            if (refreshCurrentUser) {
-              await refreshCurrentUser();
-            }
-            navigate(fromLocation, { replace: true });
-            return;
-          }
-        } catch (clerkErr) {
-          const clerkMsg = clerkErr.errors?.[0]?.longMessage || clerkErr.errors?.[0]?.message;
-          console.warn('Clerk sign in attempt:', clerkMsg || clerkErr.message);
-
-          if (clerkMsg && (clerkMsg.includes('password') || clerkMsg.includes('identifier') || clerkMsg.includes('credentials'))) {
-            setErrorMessage('البريد الإلكتروني أو كلمة المرور غير صحيحة');
-            return;
-          }
-        }
+      if (error) {
+        setErrorMsg(extractClerkError(error) || 'تعذر الاتصال بحساب Google.');
+        setGoogleLoading(false);
       }
-
-      throw new Error('تعذر تسجيل الدخول');
     } catch (err) {
-      console.error('Login error:', err);
-      const msg =
-        err.friendlyMessage ||
-        err.response?.data?.message ||
-        err.message ||
-        'البريد الإلكتروني أو كلمة المرور غير صحيحة';
-      setErrorMessage(msg);
-    } finally {
-      setLoading(false);
+      setErrorMsg(extractClerkError(err) || 'تعذر تسجيل الدخول عبر Google.');
+      setGoogleLoading(false);
     }
   };
 
-  // Handle Google OAuth
-  const handleGoogleSignIn = async () => {
-    setOauthLoading(true);
-    setErrorMessage('');
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (!email.trim() || !password) {
+      setErrorMsg('يرجى إدخال البريد الإلكتروني وكلمة المرور.');
+      return;
+    }
+
+    if (!signIn) {
+      setErrorMsg('خدمة المصادقة قيد التحميل، يرجى الانتظار لحظة.');
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      if (isClerkLoaded && signIn) {
-        await signIn.authenticateWithRedirect({
-          strategy: 'oauth_google',
-          redirectUrl: '/sso-callback',
-          redirectUrlComplete: '/dashboard'
-        });
-      } else if (openSignIn) {
-        openSignIn();
-      } else {
-        setErrorMessage('جاري تجهيز المصادقة، يرجى المحاولة بعد لحظات');
+      const { error } = await signIn.password({
+        emailAddress: email.trim(),
+        password
+      });
+
+      if (error) {
+        setErrorMsg(extractClerkError(error) || 'بيانات الدخول غير صحيحة.');
+        return;
       }
+
+      if (signIn.status === 'complete') {
+        await finalizeSession();
+        return;
+      }
+
+      if (signIn.status === 'needs_second_factor' || signIn.status === 'needs_client_trust') {
+        await signIn.mfa.sendEmailCode();
+        setStep('otp');
+        return;
+      }
+
+      setErrorMsg('يرجى إكمال التحقق الأمني للمتابعة.');
     } catch (err) {
-      console.error('Google sign-in error:', err);
-      setErrorMessage('تعذر تسجيل الدخول بواسطة Google، يرجى المحاولة مجدداً');
+      setErrorMsg(extractClerkError(err) || 'حدث خطأ أثناء تسجيل الدخول.');
     } finally {
-      setOauthLoading(false);
+      setSubmitting(false);
     }
   };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (!otpCode.trim()) {
+      setErrorMsg('يرجى إدخال رمز التحقق المرسل إلى بريدك.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const { error } = await signIn.mfa.verifyEmailCode({ code: otpCode.trim() });
+      if (error) {
+        setErrorMsg(extractClerkError(error) || 'رمز التحقق غير صحيح.');
+        return;
+      }
+      if (signIn.status === 'complete') {
+        await finalizeSession();
+      }
+    } catch (err) {
+      setErrorMsg(extractClerkError(err) || 'تعذر التحقق من الرمز.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const isBusy = submitting || fetchStatus === 'fetching';
+  const activeError =
+    errorMsg ||
+    clerkErrors?.fields?.identifier?.message ||
+    clerkErrors?.fields?.password?.message ||
+    clerkErrors?.fields?.code?.message ||
+    clerkErrors?.global?.[0]?.message ||
+    '';
 
   return (
-    <div className="min-h-[calc(100vh-72px)] bg-[#F8FAFC] flex flex-col items-center justify-center px-4 py-8 sm:py-14 font-cairo relative overflow-hidden" dir="rtl">
-      {/* Subtle Background Mint/Teal Decorative Circles */}
-      <div className="absolute top-12 -right-20 w-80 h-80 bg-teal-300/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-12 -left-20 w-80 h-80 bg-emerald-300/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="bax-auth" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="bax-auth-canvas">
+        <img
+          src="/images/campus-hero-panorama.jpg"
+          alt={isRtl ? 'الحرم الجامعي — تسجيل الدخول' : 'University Campus — Sign In'}
+          className="bax-auth-bg-img"
+        />
+        <div className="bax-auth-overlay" aria-hidden="true" />
 
-      {/* Delicate Curved Lines Accent */}
-      <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-20" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="10%" cy="15%" r="180" fill="none" stroke="#0F8F83" strokeWidth="1" strokeDasharray="4 8" />
-        <circle cx="90%" cy="85%" r="220" fill="none" stroke="#0F8F83" strokeWidth="1" strokeDasharray="4 8" />
-      </svg>
-
-      {/* Centered Authentication Form Container */}
-      <div className="w-full max-w-[450px] relative z-10 flex flex-col items-center">
-        {/* Academic Header */}
-        <div className="flex flex-col items-center text-center mb-5">
-          <div className="w-13 h-13 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#0F8F83] shadow-2xs mb-3">
-            <GraduationCap className="w-7 h-7 text-[#0F8F83]" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0F2747] tracking-tight">
-            تسجيل الدخول
-          </h1>
-          <p className="text-xs sm:text-sm text-[#64748B] font-tajawal mt-1">
-            مرحباً بك مجدداً في مساعد البحث الأكاديمي
-          </p>
-        </div>
-
-        {/* Immediate Static Card Form — Renders Instantly With Zero Blocking Delay */}
-        <div className="w-full bg-white rounded-[20px] border border-[#E5E7EB] shadow-xs p-6 sm:p-8 box-border">
-          {/* Google OAuth Button */}
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={oauthLoading || loading}
-            className="w-full border border-[#E5E7EB] hover:border-[#0F8F83] hover:bg-teal-50/40 py-2.5 px-4 rounded-xl transition-all text-[#0F2747] font-cairo font-bold text-sm flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
-          >
-            {oauthLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin text-[#0F8F83]" />
-            ) : (
-              <svg className="w-4 h-4" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.98 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-                />
-              </svg>
-            )}
-            <span>المتابعة باستخدام Google</span>
-          </button>
-
-          {/* Divider */}
-          <div className="my-4 flex items-center">
-            <div className="flex-1 h-px bg-[#E5E7EB]" />
-            <span className="font-cairo text-xs text-[#64748B] px-3 font-medium">أو</span>
-            <div className="flex-1 h-px bg-[#E5E7EB]" />
-          </div>
-
-          {/* Localized Error Alert */}
-          {errorMessage && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-bold text-red-700 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
-          {/* Email / Password Form */}
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-            <div>
-              <label className="font-cairo text-xs font-bold text-[#0F2747] mb-1.5 text-right block">
-                البريد الإلكتروني
-              </label>
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="أدخل بريدك الإلكتروني"
-                className="w-full py-2.5 px-3.5 rounded-xl border border-[#E5E7EB] focus:border-[#0F8F83] focus:ring-2 focus:ring-[#0F8F83]/20 text-[#0F2747] text-sm font-tajawal text-right transition-all outline-none"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="font-cairo text-xs font-bold text-[#0F2747] text-right block">
-                  كلمة المرور
-                </label>
-                <Link
-                  to="/forgot-password"
-                  className="font-cairo text-xs font-medium text-[#0F8F83] hover:underline"
-                >
-                  نسيت كلمة المرور؟
-                </Link>
+        {/* Matching Transparent Top Header */}
+        <header className="bax-auth-nav">
+          <div className="bax-auth-nav-inner">
+            <Link to="/" className="bax-auth-brand">
+              <div className="bax-auth-logo-badge">
+                <GraduationCap className="w-5 h-5" />
               </div>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="أدخل كلمة المرور"
-                  className="w-full py-2.5 px-3.5 pl-10 rounded-xl border border-[#E5E7EB] focus:border-[#0F8F83] focus:ring-2 focus:ring-[#0F8F83]/20 text-[#0F2747] text-sm font-tajawal text-right transition-all outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
-                  tabIndex={-1}
-                  aria-label="Toggle password visibility"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+              <div className="bax-auth-brand-text">
+                <span className="bax-auth-brand-title">{websiteName}</span>
+                <span className="bax-auth-brand-sub">{subtitle}</span>
               </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="mt-2 btn btn-primary bg-[#0F8F83] hover:bg-[#0d7b70] text-white font-bold py-3 px-4 rounded-xl transition-all shadow-none w-full text-sm font-cairo cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
-            >
-              {loading && <Loader2 className="w-4 h-4 animate-spin text-white" />}
-              <span>{loading ? 'جاري تسجيل الدخول...' : 'تسجيل الدخول'}</span>
-            </button>
-          </form>
-
-          {/* Card Footer: Register Link */}
-          <div className="mt-4 pt-4 border-t border-[#E5E7EB] text-center font-cairo text-xs text-[#64748B]">
-            <span>ليس لديك حساب؟</span>
-            <Link
-              to="/register"
-              className="text-[#0F8F83] hover:text-[#0d7b70] font-bold font-cairo underline mr-1.5"
-            >
-              إنشاء حساب
             </Link>
-          </div>
-        </div>
 
-        {/* Small Bottom Whitespace Note */}
-        <p className="text-[11px] text-[#94A3B8] font-tajawal mt-6 text-center">
-          مساعد البحث الأكاديمي • المنصة الذكية للبحوث الجامعية
-        </p>
+            <div className="bax-auth-nav-actions">
+              <button type="button" onClick={toggleLanguage} className="bax-auth-pill-link">
+                {isRtl ? 'English' : 'العربية'}
+              </button>
+              <Link to="/" className="bax-auth-pill-link">
+                <span>{isRtl ? 'العودة للرئيسية' : 'Back to Home'}</span>
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        {/* Centered Floating Frosted Auth Card */}
+        <main className="bax-auth-stage">
+          <motion.div
+            className="bax-auth-card"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+            <div className="bax-auth-card-head">
+              <div className="bax-auth-card-emblem">
+                <GraduationCap className="w-6 h-6" />
+              </div>
+              <h1 className="bax-auth-title">
+                {step === 'otp'
+                  ? (isRtl ? 'التحقق من البريد' : 'Verify Your Email')
+                  : (isRtl ? 'تسجيل الدخول' : 'Sign In')}
+              </h1>
+              <p className="bax-auth-subtitle">
+                {step === 'otp'
+                  ? (isRtl ? `أدخل رمز التحقق المرسل إلى ${email}` : `Enter the code sent to ${email}`)
+                  : (isRtl ? 'مرحباً بك مجدداً في مساعد البحث الأكاديمي' : 'Welcome back to your academic research workspace')}
+              </p>
+            </div>
+
+            {/* Segmented Mode Switcher */}
+            <div className="bax-auth-switcher" role="tablist">
+              <Link to="/login" className="bax-auth-switch-tab active" aria-current="page">
+                {isRtl ? 'تسجيل الدخول' : 'Sign In'}
+              </Link>
+              <Link to="/register" className="bax-auth-switch-tab">
+                {isRtl ? 'حساب جديد' : 'Create Account'}
+              </Link>
+            </div>
+
+            {activeError && (
+              <div className="bax-error-box" role="alert">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{activeError}</span>
+              </div>
+            )}
+
+            <AnimatePresence mode="wait">
+              {step === 'credentials' ? (
+                <motion.div
+                  key="credentials"
+                  initial={{ opacity: 0, x: 8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -8 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  {/* Working Clerk v6 Google SSO Button */}
+                  <button
+                    type="button"
+                    onClick={handleGoogleLogin}
+                    disabled={googleLoading || isBusy}
+                    className="bax-google-btn"
+                  >
+                    {googleLoading ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <GoogleLogo />
+                    )}
+                    <span>{isRtl ? 'المتابعة باستخدام Google' : 'Continue with Google'}</span>
+                  </button>
+
+                  <div className="bax-divider">
+                    <span>{isRtl ? 'أو عبر البريد الإلكتروني' : 'or with email'}</span>
+                  </div>
+
+                  <form onSubmit={handleSubmit} className="bax-form" noValidate>
+                    <div className="bax-field">
+                      <label htmlFor="login-email" className="bax-label">
+                        {isRtl ? 'البريد الإلكتروني' : 'Email Address'}
+                      </label>
+                      <div className="bax-input-wrap">
+                        <span className="bax-input-icon">
+                          <Mail className="w-4 h-4" />
+                        </span>
+                        <input
+                          id="login-email"
+                          type="email"
+                          autoComplete="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="researcher@university.edu"
+                          className="bax-input"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="bax-field">
+                      <label htmlFor="login-password" className="bax-label">
+                        {isRtl ? 'كلمة المرور' : 'Password'}
+                      </label>
+                      <div className="bax-input-wrap">
+                        <span className="bax-input-icon">
+                          <Lock className="w-4 h-4" />
+                        </span>
+                        <input
+                          id="login-password"
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          required
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="••••••••••••"
+                          className="bax-input"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="bax-eye-btn"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="bax-meta-row">
+                      <button
+                        type="button"
+                        onClick={() => setRememberMe(!rememberMe)}
+                        className="bax-remember-btn"
+                      >
+                        <span className={`bax-checkbox-dot ${rememberMe ? 'checked' : ''}`}>
+                          {rememberMe && <Check className="w-3 h-3 stroke-[3]" />}
+                        </span>
+                        <span>{isRtl ? 'حفظ تسجيل الدخول' : 'Remember me'}</span>
+                      </button>
+
+                      <Link to="/forgot-password" className="bax-forgot-link">
+                        {isRtl ? 'نسيت كلمة المرور؟' : 'Forgot password?'}
+                      </Link>
+                    </div>
+
+                    <button type="submit" disabled={isBusy} className="bax-submit-btn">
+                      {isBusy ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : (
+                        <>
+                          <span>{isRtl ? 'تسجيل الدخول' : 'Sign In'}</span>
+                          <ArrowIcon className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+                  </form>
+                </motion.div>
+              ) : (
+                <motion.form
+                  key="otp"
+                  onSubmit={handleVerifyOtp}
+                  className="bax-form"
+                  initial={{ opacity: 0, x: 8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -8 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <div className="bax-field">
+                    <label htmlFor="login-otp" className="bax-label">
+                      {isRtl ? 'رمز التحقق (٦ أرقام)' : 'Verification Code (6 digits)'}
+                    </label>
+                    <input
+                      id="login-otp"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value)}
+                      placeholder="123456"
+                      className="bax-input bax-input-otp"
+                    />
+                  </div>
+
+                  <button type="submit" disabled={isBusy} className="bax-submit-btn">
+                    {isBusy ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <span>{isRtl ? 'تأكيد والدخول' : 'Verify & Sign In'}</span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      signIn?.reset();
+                      setStep('credentials');
+                      setOtpCode('');
+                      setErrorMsg('');
+                    }}
+                    className="bax-back-btn"
+                  >
+                    {isRtl ? 'العودة لتغيير البريد' : 'Back to email'}
+                  </button>
+                </motion.form>
+              )}
+            </AnimatePresence>
+
+            <div id="clerk-captcha" className="bax-captcha-slot" />
+
+            <div className="bax-auth-card-foot">
+              <span>{isRtl ? 'ليس لديك حساب؟' : "Don't have an account?"}</span>
+              <Link to="/register" className="bax-auth-foot-link">
+                {isRtl ? 'أنشئ حساباً جديداً' : 'Create one'}
+              </Link>
+            </div>
+          </motion.div>
+        </main>
+
+        <div className="bax-auth-bottom-bar">
+          {websiteName} • baxthifududeye.online
+        </div>
       </div>
     </div>
   );

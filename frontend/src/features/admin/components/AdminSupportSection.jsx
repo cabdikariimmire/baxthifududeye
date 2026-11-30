@@ -164,28 +164,28 @@ const AdminSupportSection = () => {
     switch (status) {
       case 'waiting_admin':
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg">
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg">
             <Clock className="w-3 h-3 text-amber-600" />
             بانتظار الرد
           </span>
         );
       case 'active':
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-lg">
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-lg">
             <MessageSquare className="w-3 h-3 text-teal-600" />
             جارية
           </span>
         );
       case 'resolved':
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg">
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg">
             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
             محلولة
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-lg">
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-lg">
             مفتوحة
           </span>
         );
@@ -307,7 +307,7 @@ const AdminSupportSection = () => {
                           <h4 className="text-xs sm:text-sm font-black text-slate-900 truncate">
                             {conv.userName || 'باحث'}
                           </h4>
-                          <span className="text-[11px] text-slate-400 font-medium truncate block">
+                          <span className="text-xs text-slate-400 font-medium truncate block">
                             {conv.userEmail || 'غير مسجل'}
                           </span>
                         </div>
@@ -318,7 +318,7 @@ const AdminSupportSection = () => {
                     {/* Step Context Pill */}
                     {conv.currentStep && (
                       <div className="my-2">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md truncate max-w-full">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md truncate max-w-full">
                           <BookOpen className="w-3 h-3 text-slate-500 shrink-0" />
                           <span className="truncate">{conv.currentStep}</span>
                         </span>
@@ -330,7 +330,7 @@ const AdminSupportSection = () => {
                       {conv.lastMessagePreview || 'بدء محادثة جديدة'}
                     </p>
 
-                    <div className="flex items-center justify-between pt-2 mt-2 border-t border-slate-100 text-[10px] text-slate-400 font-medium">
+                    <div className="flex items-center justify-between pt-2 mt-2 border-t border-slate-100 text-xs text-slate-400 font-medium">
                       <span>
                         {conv.updatedAt
                           ? new Date(conv.updatedAt).toLocaleDateString('ar-SA', {
@@ -404,12 +404,12 @@ const AdminSupportSection = () => {
                     </span>
                   )}
                   {selectedConv.currentContext?.mabhath && (
-                    <span className="text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md font-bold text-[11px]">
+                    <span className="text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md font-bold text-xs">
                       {selectedConv.currentContext.mabhath}
                     </span>
                   )}
                   {selectedConv.currentContext?.matlab && (
-                    <span className="text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
+                    <span className="text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md text-xs">
                       {selectedConv.currentContext.matlab}
                     </span>
                   )}
@@ -418,10 +418,10 @@ const AdminSupportSection = () => {
                       href={`/research/${selectedConv.researchId}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mr-auto inline-flex items-center gap-1 text-[11px] font-bold text-[#0F8F83] hover:underline"
+                      className="mr-auto inline-flex items-center gap-1 text-xs font-bold text-[#0F8F83] hover:underline"
                     >
                       <span>معاينة مشروع البحث</span>
-                      <ExternalLink className="w-3 h-3" />
+                      <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   )}
                 </div>
@@ -440,7 +440,7 @@ const AdminSupportSection = () => {
                         isUser ? 'items-start' : 'items-end'
                       } space-y-1`}
                     >
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 pr-1">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 pr-1">
                         {isUser ? (
                           <span className="text-slate-600">{selectedConv.userName || 'الباحث'}</span>
                         ) : isAdmin ? (
@@ -454,7 +454,7 @@ const AdminSupportSection = () => {
                             مساعد البحث الذكي
                           </span>
                         )}
-                        <span className="text-[10px]">
+                        <span className="text-xs">
                           {msg.timestamp
                             ? new Date(msg.timestamp).toLocaleTimeString('ar-SA', {
                                 hour: '2-digit',

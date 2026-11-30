@@ -156,6 +156,15 @@ async function renderCoverPageToPngBuffer(coverData = {}, border = null) {
         `;
       }
 
+      if (el.type === 'badge' || el.type === 'shape' || el.id === 'title_badge') {
+        const bg = (el.badgeColor || coverData.badgeColor || '#38761d').trim();
+        return `
+          <div class="pdf-cover-element" style="position: absolute; left: ${el.x}mm; top: ${el.y}mm; width: ${el.width}mm; height: ${el.height ? el.height + 'mm' : '16mm'}; z-index: ${el.zIndex || 2}; box-sizing: border-box;">
+            <div style="background-color: ${bg}; border-radius: 9999px; width: 100%; height: 100%; box-shadow: 0 2px 4px rgba(0,0,0,0.08); box-sizing: border-box;"></div>
+          </div>
+        `;
+      }
+
       if (el.type === 'pill') {
         const titleText = displayText || coverData.title || '';
         if (!titleText) return '';
@@ -172,10 +181,12 @@ async function renderCoverPageToPngBuffer(coverData = {}, border = null) {
       if (!displayText) return '';
       const align = el.textAlign === 'right' ? 'right' : (el.textAlign === 'left' ? 'left' : 'center');
       const justify = el.textAlign === 'right' ? 'flex-start' : (el.textAlign === 'left' ? 'flex-end' : 'center');
+      const textColor = el.color || (el.id === 'title' ? '#ffffff' : '#0f172a');
+      const fontSize = el.fontSize || (el.id === 'title' ? 20.5 : 20);
 
       return `
-        <div class="pdf-cover-element" style="position: absolute; left: ${el.x}mm; top: ${el.y}mm; width: ${el.width}mm; height: ${el.height ? el.height + 'mm' : 'auto'}; z-index: ${el.zIndex || 1}; display: flex; align-items: center; justify-content: ${justify}; text-align: ${align}; box-sizing: border-box;">
-          <span style="font-family: 'Amiri', serif; font-size: ${el.fontSize || 20}pt; font-weight: ${el.fontWeight || 'bold'}; color: ${el.color || '#0f172a'}; width: 100%; direction: rtl; line-height: 1.2;">${displayText}</span>
+        <div class="pdf-cover-element" style="position: absolute; left: ${el.x}mm; top: ${el.y}mm; width: ${el.width}mm; height: ${el.height ? el.height + 'mm' : 'auto'}; z-index: ${el.zIndex || (el.id === 'title' ? 3 : 1)}; display: flex; align-items: center; justify-content: ${justify}; text-align: ${align}; box-sizing: border-box;">
+          <span style="font-family: 'Amiri', serif; font-size: ${fontSize}pt; font-weight: ${el.fontWeight || 'bold'}; color: ${textColor}; width: 100%; direction: rtl; line-height: 1.2;">${displayText}</span>
         </div>
       `;
     }).join('');

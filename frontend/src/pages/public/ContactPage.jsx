@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import api from '../../services/api';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { motion } from 'framer-motion';
 import {
   Mail,
   User,
@@ -9,10 +11,20 @@ import {
   AlertCircle,
   Loader2,
   Clock,
-  Shield
+  Shield,
+  HelpCircle,
+  ArrowLeft,
+  ArrowRight
 } from 'lucide-react';
+import api from '../../services/api';
+import Footer from '../../components/common/Footer';
+import '../../styles/contact.css';
 
 const ContactPage = () => {
+  const { i18n } = useTranslation();
+  const isRtl = i18n.language === 'ar';
+  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
@@ -60,169 +72,234 @@ const ContactPage = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 font-cairo" dir="rtl">
-      
-      {/* Header */}
-      <div className="text-center max-w-2xl mx-auto space-y-4 mb-14">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-teal-100/70 text-teal-900">
-          تواصل معنا
-        </span>
-        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-950 tracking-tight">
-          يسعدنا الاستماع إليك
-        </h1>
-        <p className="text-base text-slate-600 font-amiri leading-relaxed">
-          لديك استفسار حول استخدام المنصة، اقتراح لتطوير الأدوات، أو ترغب في تنسيق شراكة أكاديمية؟ لا تتردد في مراسلتنا.
-        </p>
-      </div>
+    <div className="bax-contact" dir={isRtl ? 'rtl' : 'ltr'}>
+      {/* 1. Panoramic Campus Hero Header */}
+      <section className="bax-contact-hero">
+        <img
+          src="/images/campus-hero-panorama.jpg"
+          alt="الحرم الجامعي — تواصل معنا"
+          className="bax-contact-hero-bg"
+        />
+        <div className="bax-contact-hero-overlay" aria-hidden="true" />
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-        
-        {/* Contact Info / Side Notes (5 cols) */}
-        <div className="md:col-span-5 space-y-6">
-          <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-xs space-y-6">
-            <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">
-              معلومات الدعم الأكاديمي
-            </h3>
-
-            <div className="space-y-4 text-xs sm:text-sm text-slate-600 font-amiri">
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-800 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Clock className="w-4 h-4" />
-                </div>
-                <div>
-                  <strong className="block text-slate-900 font-cairo font-bold">أوقات المراجعة والرد</strong>
-                  <span>يتم الرد على كافة الاستفسارات الأكاديمية والتقنية خلال ٢٤ إلى ٤٨ ساعة عمل.</span>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-800 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Shield className="w-4 h-4" />
-                </div>
-                <div>
-                  <strong className="block text-slate-900 font-cairo font-bold">خصوصية الباحثين</strong>
-                  <span>بياناتك ومحتوى استفسارك محمية بالكامل ولا يتم مشاركتها مع أي جهة خارجية.</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-xs text-slate-500 font-amiri leading-relaxed">
-              إذا كان لديك استفسار عاجل متعلق بتفعيل الحساب أو استعادة كلمة المرور، يرجى مراجعة صفحة الأسئلة الشائعة أولاً.
-            </div>
+        <motion.div
+          className="bax-contact-hero-inner"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45 }}
+        >
+          <div className="bax-contact-breadcrumb">
+            <Link to="/">الرئيسية</Link>
+            <span>/</span>
+            <span>تواصل معنا</span>
           </div>
-        </div>
 
-        {/* Form Box (7 cols) */}
-        <div className="md:col-span-7 bg-white rounded-3xl p-7 sm:p-8 border border-slate-200/90 shadow-sm">
-          {successMessage && (
-            <div className="mb-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-              <span>{successMessage}</span>
-            </div>
-          )}
+          <div className="bax-contact-emblem">
+            <MessageSquare className="w-7 h-7" />
+          </div>
 
-          {errorMessage && (
-            <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
+          <h1 className="bax-contact-title">يسعدنا الاستماع إليك</h1>
+          <p className="bax-contact-subtitle">
+            لديك استفسار حول استخدام المنصة، اقتراح لتطوير الأدوات، أو ترغب في تنسيق شراكة أكاديمية؟ لا تتردد في مراسلتنا.
+          </p>
+        </motion.div>
+      </section>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Name */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                الاسم الكريم
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
-                  <User className="w-4 h-4" />
+      {/* 2. Main 12-Column Asymmetric Content */}
+      <main className="bax-contact-container">
+        <div className="bax-contact-grid">
+          {/* Start Column: Support Info Card (5 cols) */}
+          <motion.aside
+            className="bax-contact-info-card"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.05 }}
+          >
+            <div className="bax-contact-accent-rail" />
+            <h2 className="bax-contact-info-head">معلومات الدعم الأكاديمي</h2>
+
+            <div className="bax-contact-info-list">
+              <div className="bax-contact-info-row">
+                <div className="bax-contact-info-icon">
+                  <Clock className="w-5 h-5" />
                 </div>
+                <div>
+                  <strong className="bax-contact-info-title">أوقات المراجعة والرد</strong>
+                  <p className="bax-contact-info-desc">
+                    يتم الرد على كافة الاستفسارات الأكاديمية والتقنية خلال ٢٤ إلى ٤٨ ساعة عمل.
+                  </p>
+                </div>
+              </div>
+
+              <div className="bax-contact-info-row">
+                <div className="bax-contact-info-icon">
+                  <Shield className="w-5 h-5" />
+                </div>
+                <div>
+                  <strong className="bax-contact-info-title">خصوصية الباحثين</strong>
+                  <p className="bax-contact-info-desc">
+                    بياناتك ومحتوى استفسارك محمية بالكامل ولا يتم مشاركتها مع أي جهة خارجية.
+                  </p>
+                </div>
+              </div>
+
+              <div className="bax-contact-info-row">
+                <div className="bax-contact-info-icon">
+                  <Mail className="w-5 h-5" />
+                </div>
+                <div>
+                  <strong className="bax-contact-info-title">البريد الرسمي للدعم</strong>
+                  <a
+                    href="mailto:support@baxthifududeye.online"
+                    className="bax-contact-email-link"
+                  >
+                    support@baxthifududeye.online
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div className="bax-contact-faq-box">
+              <p className="bax-contact-faq-text">
+                إذا كان لديك استفسار عاجل متعلق بتفعيل الحساب أو استخدام المنصة، يمكنك مراجعة الأسئلة الشائعة أولاً.
+              </p>
+              <Link to="/faq" className="bax-contact-faq-link">
+                <HelpCircle className="w-4 h-4" />
+                <span>تصفح الأسئلة الشائعة</span>
+                <ArrowIcon className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </motion.aside>
+
+          {/* End Column: Spacious Contact Form Card (7 cols) */}
+          <motion.section
+            className="bax-contact-form-card"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.12 }}
+          >
+            <div className="bax-contact-form-head">
+              <h2 className="bax-contact-form-title">أرسل لنا رسالتك</h2>
+              <p className="bax-contact-form-sub">
+                املأ النموذج التالي وسيتواصل معك فريق الدعم في أقرب وقت
+              </p>
+            </div>
+
+            {successMessage && (
+              <div className="bax-contact-alert success" role="status">
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
+                <span>{successMessage}</span>
+              </div>
+            )}
+
+            {errorMessage && (
+              <div className="bax-contact-alert error" role="alert">
+                <AlertCircle className="w-5 h-5 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="bax-contact-form" noValidate>
+              <div className="bax-contact-row-2">
+                {/* Name */}
+                <div className="bax-contact-field">
+                  <label htmlFor="contact-name" className="bax-contact-label">
+                    الاسم الكريم
+                  </label>
+                  <div className="bax-contact-input-wrap">
+                    <span className="bax-contact-input-icon">
+                      <User className="w-4 h-4" />
+                    </span>
+                    <input
+                      id="contact-name"
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="محمد عبد الله"
+                      required
+                      className="bax-contact-input with-icon"
+                    />
+                  </div>
+                </div>
+
+                {/* Email */}
+                <div className="bax-contact-field">
+                  <label htmlFor="contact-email" className="bax-contact-label">
+                    البريد الإلكتروني للرد
+                  </label>
+                  <div className="bax-contact-input-wrap">
+                    <span className="bax-contact-input-icon">
+                      <Mail className="w-4 h-4" />
+                    </span>
+                    <input
+                      id="contact-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="scholar@university.edu"
+                      required
+                      className="bax-contact-input with-icon"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Subject */}
+              <div className="bax-contact-field">
+                <label htmlFor="contact-subject" className="bax-contact-label">
+                  موضوع الرسالة
+                </label>
                 <input
+                  id="contact-subject"
                   type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="محمد عبد الله"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="مثال: استفسار عن تنسيق الحواشي / اقتراح ميزة"
                   required
-                  className="w-full pr-10 pl-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20 text-slate-900 text-sm outline-none transition-all placeholder:text-slate-400"
+                  className="bax-contact-input"
                 />
               </div>
-            </div>
 
-            {/* Email */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                البريد الإلكتروني للرد
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Mail className="w-4 h-4" />
-                </div>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="scholar@university.edu"
+              {/* Message */}
+              <div className="bax-contact-field">
+                <label htmlFor="contact-message" className="bax-contact-label">
+                  تفاصيل الرسالة
+                </label>
+                <textarea
+                  id="contact-message"
+                  rows={5}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="اكتب تفاصيل استفسارك أو ملاحظاتك هنا..."
                   required
-                  dir="ltr"
-                  className="w-full pr-10 pl-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20 text-slate-900 text-sm outline-none transition-all placeholder:text-slate-400 placeholder:text-right"
+                  className="bax-contact-textarea"
                 />
               </div>
-            </div>
 
-            {/* Subject */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                موضوع الرسالة
-              </label>
-              <input
-                type="text"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="مثال: استفسار عن تنسيق الحواشي / اقتراح ميزة"
-                required
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20 text-slate-900 text-sm outline-none transition-all placeholder:text-slate-400"
-              />
-            </div>
-
-            {/* Message */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                تفاصيل الرسالة
-              </label>
-              <textarea
-                rows={5}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="اكتب تفاصيل استفسارك أو ملاحظاتك هنا..."
-                required
-                className="w-full p-3.5 rounded-xl border border-slate-300 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20 text-slate-900 text-sm outline-none transition-all placeholder:text-slate-400 font-amiri leading-relaxed"
-              ></textarea>
-            </div>
-
-            {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full btn btn-primary py-3.5 text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-teal-700/20"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>جاري إرسال الرسالة...</span>
-                </>
-              ) : (
-                <>
-                  <Send className="w-4 h-4" />
-                  <span>إرسال الرسالة</span>
-                </>
-              )}
-            </button>
-          </form>
+              {/* Submit Button */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="bax-contact-submit"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>جاري إرسال الرسالة...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    <span>إرسال الرسالة</span>
+                  </>
+                )}
+              </button>
+            </form>
+          </motion.section>
         </div>
+      </main>
 
-      </div>
-
+      <Footer />
     </div>
   );
 };

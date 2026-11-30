@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'r
 import { ClerkProvider } from '@clerk/react';
 import { arSA } from '@clerk/localizations';
 import { AuthProvider } from './features/auth/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/common/Navbar';
 import ProtectedRoute from './components/common/ProtectedRoute';
 
@@ -14,10 +15,13 @@ import HowItWorksPage from './pages/public/HowItWorksPage';
 import PricingPage from './pages/public/PricingPage';
 import FAQPage from './pages/public/FAQPage';
 import ContactPage from './pages/public/ContactPage';
+import PrivacyPolicyPage from './pages/public/PrivacyPolicyPage';
+import TermsOfServicePage from './pages/public/TermsOfServicePage';
 
 // Authentication Pages
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
+import SSOCallbackPage from './pages/auth/SSOCallbackPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 import VerifyEmailPage from './pages/auth/VerifyEmailPage';
@@ -31,10 +35,13 @@ import AccountPage from './pages/account/AccountPage';
 import AdminRoute from './components/common/AdminRoute';
 import AdminLayout from './features/admin/layouts/AdminLayout';
 import AdminDashboardPage from './features/admin/pages/DashboardPage';
+import AdminReportsPage from './features/admin/pages/ReportsPage';
 import AdminUsersPage from './features/admin/pages/UsersPage';
 import AdminSettingsPage from './features/admin/pages/SettingsPage';
 import MaintenancePage from './pages/public/MaintenancePage';
 import FloatingChatbot from './components/chat/FloatingChatbot';
+import { PWAOfflineIndicator, PWAUpdateNotification } from './components/common/PWAStatusIndicators';
+import PWAFloatingBanner from './components/common/PWAFloatingBanner';
 import api from './services/api';
 import { useAuth } from './features/auth/AuthContext';
 
@@ -95,24 +102,24 @@ const clerkAppearance = {
     fontFamily: 'Cairo, sans-serif'
   },
   elements: {
-    rootBox: 'w-full flex justify-center',
-    card: 'w-full max-w-[450px] bg-white rounded-[20px] border border-[#E5E7EB] shadow-xs p-6 sm:p-8 box-border',
+    rootBox: 'inline-flex justify-center',
+    card: 'w-full max-w-[420px] bg-white rounded-[28px] border border-slate-200/80 shadow-[0_10px_35px_-5px_rgba(0,0,0,0.06),0_0_1px_rgba(0,0,0,0.08)] p-6 sm:p-7 box-border',
     header: 'hidden',
     headerTitle: 'hidden',
     headerSubtitle: 'hidden',
     main: 'gap-3.5',
     socialButtons: 'w-full flex flex-col gap-2',
-    socialButtonsBlockButton: 'w-full border border-[#E5E7EB] hover:border-[#0F8F83] hover:bg-teal-50/40 py-2.5 px-4 rounded-xl transition-all text-[#0F2747] font-cairo font-bold text-sm flex items-center justify-center gap-2.5',
+    socialButtonsBlockButton: 'w-full border border-slate-200 hover:border-slate-300 hover:bg-slate-50/60 py-3 px-4 rounded-2xl transition-all text-[#0F2747] font-cairo font-bold text-sm flex items-center justify-center gap-2.5 shadow-2xs',
     socialButtonsBlockButtonText: 'font-cairo font-bold text-sm text-[#0F2747]',
     dividerRow: 'my-3.5 flex items-center',
-    dividerLine: 'bg-[#E5E7EB]',
-    dividerText: 'font-cairo text-xs text-[#64748B] px-3 bg-white font-medium',
+    dividerLine: 'bg-slate-200',
+    dividerText: 'font-cairo text-xs text-slate-400 px-3 bg-white font-medium',
     form: 'flex flex-col gap-3',
     formFieldLabel: 'font-cairo text-xs font-bold text-[#0F2747] mb-1.5 text-right block',
-    formFieldInput: 'w-full py-2.5 px-3.5 rounded-xl border border-[#E5E7EB] focus:border-[#0F8F83] focus:ring-2 focus:ring-[#0F8F83]/20 text-[#0F2747] text-sm font-tajawal text-right transition-all',
-    formButtonPrimary: 'btn btn-primary bg-[#0F8F83] hover:bg-[#0d7b70] text-white font-bold py-3 px-4 rounded-xl transition-all shadow-none w-full text-sm font-cairo cursor-pointer',
-    footerAction: 'mt-4 pt-4 border-t border-[#E5E7EB] text-center font-cairo text-xs text-[#64748B]',
-    footerActionText: 'text-[#64748B] font-cairo text-xs',
+    formFieldInput: 'w-full py-2.5 px-4 rounded-2xl border border-slate-200 focus:border-[#0F8F83] focus:ring-2 focus:ring-[#0F8F83]/20 text-[#0F2747] text-sm font-tajawal text-right transition-all',
+    formButtonPrimary: 'btn btn-primary bg-[#0F8F83] hover:bg-[#0d7b70] text-white font-bold py-3 px-4 rounded-2xl transition-all shadow-none w-full text-sm font-cairo cursor-pointer',
+    footerAction: 'mt-4 pt-4 border-t border-slate-100 text-center font-cairo text-xs text-slate-500',
+    footerActionText: 'text-slate-500 font-cairo text-xs',
     footerActionLink: 'text-[#0F8F83] hover:text-[#0d7b70] font-bold font-cairo underline mr-1'
   }
 };
@@ -137,9 +144,15 @@ const AppContent = () => {
   const isMaintenanceOn = siteSettings?.system?.maintenanceMode === true;
   const isElevated = isAdmin || isSuperAdmin || user?.role === 'editor';
   const isAdminPath = location.pathname.startsWith('/admin');
+  const isOverlayHeaderPath =
+    location.pathname === '/' ||
+    location.pathname.startsWith('/login') ||
+    location.pathname.startsWith('/register') ||
+    location.pathname.startsWith('/sso-callback');
   const isExplicitMaintenancePath = location.pathname === '/maintenance';
   const isAuthPath = location.pathname.startsWith('/login') ||
                      location.pathname.startsWith('/register') ||
+                     location.pathname.startsWith('/sso-callback') ||
                      location.pathname.startsWith('/forgot-password') ||
                      location.pathname.startsWith('/reset-password') ||
                      location.pathname.startsWith('/verify-email');
@@ -158,7 +171,10 @@ const AppContent = () => {
 
   return (
     <div className="app-container">
-      {!isAdminPath && !isExplicitMaintenancePath && <Navbar />}
+      {/* PWA Network Offline Status Banner */}
+      <PWAOfflineIndicator />
+
+      {!isAdminPath && !isExplicitMaintenancePath && !isOverlayHeaderPath && <Navbar />}
       <main className={isAdminPath ? 'admin-main-content' : 'main-content'}>
         <Routes>
           {/* Public Marketing Routes */}
@@ -169,10 +185,15 @@ const AppContent = () => {
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/faq" element={<FAQPage />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+          <Route path="/terms" element={<TermsOfServicePage />} />
+          <Route path="/terms-of-service" element={<TermsOfServicePage />} />
 
           {/* Authentication Routes */}
           <Route path="/login/*" element={<LoginPage />} />
           <Route path="/register/*" element={<RegisterPage />} />
+          <Route path="/sso-callback" element={<SSOCallbackPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -231,6 +252,16 @@ const AppContent = () => {
             }
           />
           <Route
+            path="/admin/reports"
+            element={
+              <AdminRoute>
+                <AdminLayout maintenanceActive={isMaintenanceOn}>
+                  <AdminReportsPage />
+                </AdminLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
             path="/admin/users"
             element={
               <AdminRoute>
@@ -269,8 +300,14 @@ const AppContent = () => {
         </Routes>
       </main>
 
-      {/* Floating AI Chatbot Assistant */}
-      {!isExplicitMaintenancePath && <FloatingChatbot />}
+      {/* Floating WhatsApp Contact Assistant - only on Home page */}
+      {!isExplicitMaintenancePath && location.pathname === '/' && <FloatingChatbot />}
+
+      {/* PWA Version Update Notification */}
+      <PWAUpdateNotification />
+
+      {/* Floating PWA Install Banner (MadalHub Style) */}
+      <PWAFloatingBanner />
     </div>
   );
 };
@@ -284,7 +321,9 @@ const App = () => {
     >
       <Router>
         <AuthProvider>
-          <AppContent />
+          <ThemeProvider>
+            <AppContent />
+          </ThemeProvider>
         </AuthProvider>
       </Router>
     </ClerkProvider>

@@ -35,7 +35,7 @@ class DocumentBuilder {
     const pages = [];
     const paginationDiagnostics = [];
     let currentPageNumber = 1;
-    const paginationEngine = new PaginationEngine(documentSpec);
+    const paginationEngine = new PaginationEngine({ ...documentSpec, ...options });
 
     // 1. Resolve Border (Default is 'none')
     const borderId = options.borderId || res.borderId || 'none';
@@ -82,15 +82,37 @@ class DocumentBuilder {
       introFullText = introOpening;
     }
 
-    const introParagraphs = introFullText
+    const rawIntroLines = introFullText
       .split('\n')
       .map((p) => p.trim())
       .filter(Boolean);
 
     const introBlocks = [
-      { type: 'h1', text: 'المقدمة وخطة البحث' },
-      ...introParagraphs.map((p) => ({ type: 'paragraph', text: p }))
+      { type: 'h1', text: 'المقدمة وخطة البحث' }
     ];
+
+    rawIntroLines.forEach((line) => {
+      const cleanLine = line.replace(/^#{1,6}\s*/, '').trim();
+      if (!cleanLine) return;
+
+      const isMarkdownHeading = /^#{1,6}\s+/.test(line);
+      const isAcademicMatlab = /^(المطلب|مطلب)(\s+|[:：\-–—.]\s*)/.test(cleanLine);
+      const isAcademicMabhath = /^(المبحث|مبحث)(\s+|[:：\-–—.]\s*)/.test(cleanLine);
+      const isAcademicBranch = /^(الفرع|فرع)(\s+|[:：\-–—.]\s*)/.test(cleanLine);
+      const isPlanHeading = /^(خطة البحث|هيكل البحث|خطة الدراسة)(\s*[:：\-–—.]?\s*)$/.test(cleanLine);
+
+      if (isPlanHeading) {
+        introBlocks.push({ type: 'h2', text: cleanLine });
+      } else if (isAcademicMabhath || isAcademicMatlab || isAcademicBranch) {
+        // In the introduction, Mabhath/Matlab/Branch mentions belong to the research outline/plan,
+        // not chapter headings. Rendering them as full H2 headings inflates spacing and triggers blank pages.
+        introBlocks.push({ type: 'paragraph', text: cleanLine });
+      } else if (isMarkdownHeading) {
+        introBlocks.push({ type: 'h2', text: cleanLine });
+      } else {
+        introBlocks.push({ type: 'paragraph', text: cleanLine });
+      }
+    });
 
     const paginatedIntro = paginationEngine.paginateSection({
       sectionType: 'introduction',
@@ -107,7 +129,9 @@ class DocumentBuilder {
         title: 'المقدمة وخطة البحث',
         text: introFullText,
         content: introFullText,
-        paragraphs: (p.blocks || []).filter((b) => b.type === 'paragraph').map((b) => b.text)
+        paragraphs: (p.blocks || [])
+          .filter((b) => b.type === 'paragraph' || b.type === 'h2' || b.type === 'h3')
+          .map((b) => b.text)
       };
       p.isContinuation = idx > 0;
     });
@@ -369,6 +393,10 @@ class DocumentBuilder {
         }
 
         topicBlocks = finalNormalizedBlocks;
+        const currentTopicId = topic.structureNodeId || topic.topicId || `topic-${topicIdx + 1}`;
+        topicBlocks.forEach((b) => {
+          b.topicId = b.topicId || currentTopicId;
+        });
 
         if (hasMabhath) {
           allAcademicBlocks.push(...topicBlocks);

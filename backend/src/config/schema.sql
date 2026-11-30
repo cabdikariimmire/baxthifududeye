@@ -256,3 +256,25 @@ CREATE TABLE IF NOT EXISTS templates (
   created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 15. PAYMENTS
+CREATE TABLE IF NOT EXISTS payments (
+  id              CHAR(36) PRIMARY KEY,
+  user_id         CHAR(36),
+  research_id     CHAR(36),
+  amount          DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  currency        VARCHAR(10) DEFAULT 'USD',
+  payment_method  VARCHAR(50) DEFAULT 'EVC',
+  customer_phone  VARCHAR(50) DEFAULT '',
+  reference       VARCHAR(255) UNIQUE,
+  provider_ref    VARCHAR(255) DEFAULT '',
+  gateway         VARCHAR(50) DEFAULT 'SOOMARPAY',
+  status          VARCHAR(50) DEFAULT 'COMPLETED',
+  mode            VARCHAR(50) DEFAULT 'SANDBOX',
+  metadata        LONGTEXT,
+  created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_user (user_id),
+  INDEX idx_status (status),
+  INDEX idx_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

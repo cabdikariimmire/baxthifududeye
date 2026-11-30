@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { AlertTriangle, Info, CheckCircle2, X } from 'lucide-react';
+import { useAdminLang } from '../context/AdminLanguageContext';
 
 const ConfirmationDialog = ({
   isOpen,
@@ -7,11 +8,13 @@ const ConfirmationDialog = ({
   onConfirm,
   title,
   message,
-  confirmText = 'تأكيد',
-  cancelText = 'إلغاء',
+  confirmText,
+  cancelText,
   type = 'danger', // 'danger' | 'warning' | 'primary'
   loading = false
 }) => {
+  const { isRtl, t } = useAdminLang();
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen && !loading) {
@@ -30,6 +33,9 @@ const ConfirmationDialog = ({
 
   if (!isOpen) return null;
 
+  const defaultConfirmText = confirmText || t('Confirm', 'تأكيد');
+  const defaultCancelText = cancelText || t('Cancel', 'إلغاء');
+
   const typeConfig = {
     danger: {
       icon: AlertTriangle,
@@ -45,9 +51,9 @@ const ConfirmationDialog = ({
     },
     primary: {
       icon: Info,
-      iconColor: 'text-[#0F8F83]',
+      iconColor: 'text-[#0F9F92]',
       iconBg: 'bg-teal-50 border-teal-100',
-      confirmBtn: 'bg-[#0F8F83] hover:bg-[#0d7b70] text-white shadow-[#0F8F83]/20'
+      confirmBtn: 'bg-gradient-to-r from-[#0F9F92] to-[#12B8A6] text-white shadow-[#0F9F92]/20'
     }
   }[type] || {
     icon: Info,
@@ -60,46 +66,46 @@ const ConfirmationDialog = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs font-cairo animate-fadeIn"
-      dir="rtl"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
+      dir={isRtl ? 'rtl' : 'ltr'}
     >
       <div
-        className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 transform transition-all duration-200"
+        className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 transform transition-all duration-200"
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-title"
       >
         <div className="flex items-start justify-between mb-4">
           <div className="flex items-center gap-3">
-            <div className={`w-11 h-11 rounded-xl flex items-center justify-center border shrink-0 ${typeConfig.iconBg} ${typeConfig.iconColor}`}>
-              <Icon className="w-6 h-6" />
+            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center border shrink-0 ${typeConfig.iconBg} ${typeConfig.iconColor}`}>
+              <Icon className="w-5 h-5" />
             </div>
-            <h3 id="dialog-title" className="text-lg font-black text-slate-900">
+            <h3 id="dialog-title" className="text-base sm:text-lg font-bold text-slate-900">
               {title}
             </h3>
           </div>
           <button
             onClick={onClose}
             disabled={loading}
-            className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-            aria-label="إغلاق النافذة"
+            className="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+            aria-label={t('Close dialog', 'إغلاق النافذة')}
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <p className="text-sm text-slate-600 font-tajawal leading-relaxed mb-6">
+        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-6 font-medium">
           {message}
         </p>
 
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
             className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
           >
-            {cancelText}
+            {defaultCancelText}
           </button>
           <button
             type="button"
@@ -109,11 +115,11 @@ const ConfirmationDialog = ({
           >
             {loading ? (
               <>
-                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>جاري التنفيذ...</span>
+                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <span>{t('Processing...', 'جاري التنفيذ...')}</span>
               </>
             ) : (
-              <span>{confirmText}</span>
+              <span>{defaultConfirmText}</span>
             )}
           </button>
         </div>

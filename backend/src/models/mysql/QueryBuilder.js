@@ -56,7 +56,13 @@ class QueryBuilder {
   }
 
   select(fields) {
-    // We allow full row select so model can hydrate completely
+    if (fields && typeof fields === 'string') {
+      const fieldList = fields.split(/\s+/).filter(Boolean);
+      this.selectedFieldList = fieldList;
+      if (!fieldList.includes('topics')) {
+        this.skipTopics = true;
+      }
+    }
     return this;
   }
 
@@ -207,7 +213,9 @@ class QueryBuilder {
     }
 
     let results = [];
-    if (this.modelClass._hydrate) {
+    if (this.skipTopics) {
+      results = rows.map(r => new this.modelClass(r));
+    } else if (this.modelClass._hydrate) {
       for (const row of rows) {
         results.push(await this.modelClass._hydrate(row));
       }

@@ -14,6 +14,7 @@ const config = require('../config/env');
 
 const {
   rateLimitNormal,
+  rateLimitResearchCreation,
   rateLimitAI,
   rateLimitFullDocumentAI,
   rateLimitPDF,
@@ -36,25 +37,46 @@ const upload = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
   fileFilter: (req, file, cb) => {
-    const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'];
-    if (allowed.includes(file.mimetype) || file.originalname.match(/\.(png|jpe?g|svg)$/i)) {
+    const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml', 'image/webp'];
+    if (allowed.includes(file.mimetype) || file.originalname.match(/\.(png|jpe?g|svg|webp)$/i)) {
       cb(null, true);
     } else {
-      cb(new Error('نوع الملف غير مدعوم. يرجى رفع صورة بصيغة PNG أو JPG أو SVG'));
+      cb(new Error('نوع الملف غير مدعوم. يرجى رفع صورة بصيغة PNG أو JPG أو SVG أو WEBP'));
     }
   }
 });
+
+// Safe multer wrapper to gracefully handle size/format errors without crashing
+const handleLogoUpload = (req, res, next) => {
+  upload.single('logo')(req, res, (err) => {
+    if (err instanceof multer.MulterError) {
+      return res.status(400).json({
+        success: false,
+        message: `خطأ في رفع الملف: ${err.code === 'LIMIT_FILE_SIZE' ? 'حجم الملف يتجاوز الحد المسموح (5MB)' : err.message}`
+      });
+    } else if (err) {
+      return res.status(400).json({
+        success: false,
+        message: err.message || 'حدث خطأ أثناء رفع الشعار'
+      });
+    }
+    next();
+  });
+};
 
 // Protect all research routes with authentication
 router.use(authenticate);
 
 // ─── Normal Research Operations ────────────────────────────────────────────────
 // These must NEVER block autosave, typing, navigation, or content editing.
-// rateLimitNormal is very generous (200 req / 15 min per user).
 
-router.post('/', rateLimitNormal, validate(createResearchSchema), researchController.createResearch);
+router.post('/', rateLimitResearchCreation, validate(createResearchSchema), researchController.createResearch);
 router.get('/', rateLimitNormal, researchController.listResearches);
 router.get('/fonts', researchController.getResearchFonts); // No limit needed — static data
+
+// Standalone Cover Logo Upload (supports new/draft researches before saving)
+router.post('/upload-logo', rateLimitNormal, handleLogoUpload, researchController.uploadLogo);
+
 router.get('/:id', rateLimitNormal, researchController.getResearchById);
 router.patch('/:id/structure', rateLimitNormal, researchController.updateStructure); // Step 3 structure confirmation
 router.put('/:id/structure', rateLimitNormal, researchController.updateStructure);
@@ -66,13 +88,16 @@ router.patch('/:id', rateLimitNormal, researchController.updateResearch);       
 router.put('/:id', rateLimitNormal, researchController.updateResearch);
 router.delete('/:id', rateLimitNormal, researchController.deleteResearch);
 
-// Cover Logo Upload / Remove
-router.post('/:id/logo', rateLimitNormal, upload.single('logo'), researchController.uploadLogo);
+// Cover Logo Upload / Remove for existing research
+router.post('/:id/logo', rateLimitNormal, handleLogoUpload, researchController.uploadLogo);
 
-// ─── AI Operations ─────────────────────────────────────────────────────────────
-// rateLimitAI: 10 per 15 min per user
-// concurrencyGuard('ai'): prevents duplicate simultaneous AI operations per user+research
+// ─── Local Deterministic Builders (Fast & Non-AI) ──────────────────────────────
+// Bibliography extraction from existing footnotes and page numbering/TOC
+// do NOT consume AI quotas and run instantly.
+router.post('/:id/references/generate', rateLimitNormal, researchController.generateReferences);
+router.post('/:id/toc/generate', rateLimitNormal, researchController.generateTOC);
 
+// ─── AI Operations (Actual LLM Invocations) ────────────────────────────────────
 router.post(
   '/:id/introduction/generate',
   rateLimitAI,
@@ -88,24 +113,8 @@ router.post(
   researchController.analyzeIntroduction
 );
 
-router.post(
-  '/:id/references/generate',
-  rateLimitAI,
-  concurrencyGuard('ai'),
-  researchController.generateReferences
-);
-
-router.post(
-  '/:id/toc/generate',
-  rateLimitAI,
-  concurrencyGuard('ai'),
-  researchController.generateTOC
-);
-
 // ─── Full-Document AI ───────────────────────────────────────────────────────────
-// rateLimitFullDocumentAI: 3 per 15 min per user (most expensive LLM call)
-// concurrencyGuard('ai_full'): one full-doc AI per user+research at a time
-
+// rateLimitFullDocumentAI: one full-doc AI per user+research at a time
 router.post(
   '/:id/ai/full-document',
   rateLimitFullDocumentAI,
@@ -119,8 +128,24 @@ router.post(
   researchController.applyFullDocument
 );
 
-// ─── Preview (read-only, no expensive resource usage) ─────────────────────────
+// ─── Maktaba Shamela AI Assistant ──────────────────────────────────────────────
+router.post(
+  '/:id/shamela-assistant',
+  rateLimitAI,
+  concurrencyGuard('ai'),
+  researchController.queryShamela
+);
+
+router.post(
+  '/shamela-assistant',
+  rateLimitAI,
+  concurrencyGuard('ai'),
+  researchController.queryShamela
+);
+
+// ─── Preview & PDF ─────────────────────────────────────────────────────────────
 router.get('/:id/preview', rateLimitNormal, researchController.getPreview);
+router.get('/:id/pdf/status', rateLimitNormal, researchController.getPDFStatus);
 
 // ─── PDF Generation ────────────────────────────────────────────────────────────
 // rateLimitPDF: 5 per 15 min per user

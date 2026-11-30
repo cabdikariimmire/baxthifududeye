@@ -120,6 +120,23 @@ const fullDocumentAnalysisSchema = z.object({
   references: z.array(referenceItemSchema).default([])
 });
 
+// Schema for Maktaba Shamela AI Assistant Response
+const shamelaResponseSchema = z.object({
+  content: z.string().min(1, 'يجب أن يحتوي الرد على نص أكاديمي محرر'),
+  source: z.string().min(1, 'يجب تحديد المصدر وفق معيار توثيق المكتبة الشاملة'),
+  fullTextWithFootnote: z.string().min(1, 'يجب أن يحتوي الرد على النص مع الهامش'),
+  keyPoints: z.array(z.string()).default([]),
+  suggestedBranches: z.array(z.string()).default([])
+});
+
+// Schema for Maktaba Shamela AI Assistant Query Request
+const shamelaQuerySchema = z.object({
+  query: z.string().min(2, 'يرجى إدخال نص السؤال أو المسألة المراد البحث عنها'),
+  context: z.union([z.string(), z.record(z.any())]).optional(),
+  model: z.string().optional(),
+  researchId: z.string().optional()
+});
+
 module.exports = {
   branchSchema,
   matlabSchema,
@@ -129,5 +146,7 @@ module.exports = {
   introductionGenerationSchema,
   topicStructureSchema,
   bibliographySchema,
-  fullDocumentAnalysisSchema
+  fullDocumentAnalysisSchema,
+  shamelaResponseSchema,
+  shamelaQuerySchema
 };

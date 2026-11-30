@@ -11,8 +11,9 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const researchId = research?._id || research?.id;
+
   const fetchPreview = async () => {
-    const researchId = research?._id;
     if (!researchId || researchId === 'new') return;
 
     setLoading(true);
@@ -34,7 +35,7 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
 
   useEffect(() => {
     fetchPreview();
-  }, [research?._id]);
+  }, [researchId]);
 
   useEffect(() => {
     if (targetPageNumber && targetPageNumber > 0) {
@@ -43,7 +44,6 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
   }, [targetPageNumber]);
 
   const handleFontChange = async (newFont) => {
-    const researchId = research?._id;
     if (!researchId) return;
     try {
       await api.patch(`/researches/${researchId}`, { fontFamily: newFont });
@@ -113,61 +113,59 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* Top Action & Navigation Bar */}
-      <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
-            <Eye className="w-5 h-5" />
+    <div className="max-w-7xl mx-auto space-y-3">
+      {/* Unified Compact Action & Font Settings Bar */}
+      <div className="studio-panel bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-3.5 border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        {/* Right side: Title & Pages Count */}
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-[#0F8F83] dark:text-teal-400 flex items-center justify-center shrink-0">
+            <Eye className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-900 font-cairo">
-              ٨. معاينة البحث كاملاً بدقة الطباعة A4
+            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white font-cairo flex items-center gap-2">
+              <span>٨. معاينة البحث كاملاً بدقة الطباعة A4</span>
+              <span className="text-[11px] font-bold text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200/60 dark:border-teal-800 px-2 py-0.5 rounded-full">
+                {pages.length} صفحات
+              </span>
             </h2>
-            <div className="text-xs text-slate-500">
-              المستند الكامل يتكون من <span className="font-bold text-teal-800">{pages.length}</span> صفحات A4 مصممة ومطبوعة بالترتيب الأكاديمي المعتمد
-            </div>
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 hidden md:block">
+              معاينة صفحات المستند وتدفق الفقرات قبل التصدير النهائي
+            </p>
           </div>
         </div>
 
-        {/* Quick Jump Buttons */}
-        <div className="flex items-center gap-2 self-center">
-          <span className="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg">
-            إجمالي {pages.length} صفحات A4
-          </span>
-        </div>
+        {/* Center / Left: Font Selector & Export Action Button */}
+        <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+          <div className="w-44 sm:w-52">
+            <FontSelector
+              value={documentModel?.fontFamily || research?.fontFamily || 'default'}
+              onChange={handleFontChange}
+              showDescription={false}
+              showLabel={false}
+              compact={true}
+            />
+          </div>
 
-        {/* Action button to export */}
-        <button
-          onClick={onNext}
-          className="btn btn-primary text-sm shadow-md shadow-teal-700/20"
-        >
-          <span>المتابعة للتصدير والتحميل</span>
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* Document Settings Bar in Preview */}
-      <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="w-full sm:w-80">
-          <FontSelector
-            value={documentModel?.fontFamily || research?.fontFamily || 'default'}
-            onChange={handleFontChange}
-            showDescription={false}
-          />
+          <button
+            onClick={onNext}
+            className="btn btn-primary text-xs sm:text-sm px-4 py-2 rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <span>المتابعة للتصدير والتحميل</span>
+            <ArrowLeft className="w-4 h-4" />
+          </button>
         </div>
-        <p className="text-xs text-slate-500 font-amiri text-right flex-1">
-          * يمكنك تغيير نوع خط البحث ومعاينة صفحات المستند وتدفق الفقرات فوراً. (يبقى الغلاف دون تغيير).
-        </p>
       </div>
 
       {/* Main Reader View with Sticky Sidebar Thumbnails and Full Vertically Stacked A4 Sheets */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Thumbnails Sidebar (lg: 3 cols) - Sticky */}
-        <div className="lg:col-span-3 bg-white rounded-xl p-4 border border-slate-200 shadow-sm max-h-[800px] overflow-y-auto space-y-3 sticky top-24">
+        <div
+          className="lg:col-span-3 bg-white rounded-xl p-4 border border-slate-200 shadow-sm max-h-[800px] overflow-y-auto space-y-3 sticky top-[140px]"
+          style={{ top: 'calc(var(--navbar-height, 75px) + 64px)' }}
+        >
           <div className="font-bold text-xs text-slate-500 font-cairo uppercase mb-2 flex items-center justify-between">
             <span>فهرس صفحات البحث</span>
-            <span className="badge badge-primary text-[10px]">{pages.length} صفحات</span>
+            <span className="badge badge-primary text-xs">{pages.length} صفحات</span>
           </div>
 
           {pages.map((p, idx) => {
@@ -183,12 +181,12 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
-                  <span className="w-5 h-5 rounded bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center flex-shrink-0">
+                  <span className="w-5 h-5 rounded bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center flex-shrink-0">
                     {p.pageNumberAr || pNum}
                   </span>
                   <span className="truncate">{p.title}</span>
                 </div>
-                <span className="text-[10px] text-slate-400 font-mono uppercase">{p.pageType}</span>
+                <span className="text-xs text-slate-400 font-mono uppercase">{p.pageType}</span>
               </div>
             );
           })}
@@ -214,7 +212,7 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
                         {pageItem.title}
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono text-slate-500 uppercase bg-slate-200/90 px-2 py-0.5 rounded border border-slate-300">
+                    <span className="text-xs font-mono text-slate-500 uppercase bg-slate-200/90 px-2 py-0.5 rounded border border-slate-300">
                       {pageItem.pageType}
                     </span>
                   </div>
@@ -236,7 +234,7 @@ const Step9Preview = ({ research, onSave, onNext, onPrev, targetPageNumber }) =>
       </div>
 
       {/* Bottom Actions */}
-      <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="studio-panel bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onPrev}

@@ -15,28 +15,30 @@ import {
 import RoleBadge from './RoleBadge';
 import StatusBadge from './StatusBadge';
 import api from '../../../services/api';
+import { useAdminLang } from '../context/AdminLanguageContext';
 
 const UserDetailsModal = ({
   user,
   isOpen,
   onClose
 }) => {
+  const { isRtl, t } = useAdminLang();
   const [researches, setResearches] = useState([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const fetchUserResearches = async () => {
-      if (!user?._id) return;
+      if (!user?._id && !user?.id) return;
       setLoading(true);
       try {
-        const res = await api.get(`/admin/users/${user._id}`);
+        const uid = user._id || user.id;
+        const res = await api.get(`/admin/users/${uid}`);
         if (res.data?.success && res.data.data?.researches) {
           setResearches(res.data.data.researches);
         } else {
           setResearches(user.userResearches || []);
         }
       } catch (err) {
-        // Fallback to preloaded researches if any
         setResearches(user.userResearches || []);
       } finally {
         setLoading(false);
@@ -53,11 +55,10 @@ const UserDetailsModal = ({
   const formatDate = (d) => {
     if (!d) return '—';
     try {
-      return new Date(d).toLocaleDateString('ar-EG', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-      });
+      const dateObj = new Date(d);
+      return isRtl
+        ? dateObj.toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'short', day: 'numeric' })
+        : dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     } catch (_) {
       return '—';
     }
@@ -65,24 +66,24 @@ const UserDetailsModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs font-cairo animate-fadeIn"
-      dir="rtl"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150"
+      dir={isRtl ? 'rtl' : 'ltr'}
     >
       <div
-        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden"
+        className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden animate-in zoom-in-95 duration-150"
         role="dialog"
         aria-modal="true"
         aria-labelledby="user-details-title"
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50/50 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#0F8F83] font-black text-lg">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#8B5CF6] to-[#7C3AED] text-white flex items-center justify-center font-bold text-lg shadow-md shadow-purple-500/20">
               {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
             </div>
             <div>
-              <h2 id="user-details-title" className="text-base font-black text-slate-900">
-                {user.name || 'مستخدم غير مسمى'}
+              <h2 id="user-details-title" className="text-base font-bold text-slate-900">
+                {user.name || t('Unnamed User', 'مستخدم غير مسمى')}
               </h2>
               <div className="flex items-center gap-2 mt-1">
                 <RoleBadge role={user.role} size="xs" />
@@ -93,8 +94,8 @@ const UserDetailsModal = ({
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-            aria-label="إغلاق النافذة"
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            aria-label={t('Close', 'إغلاق')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -103,97 +104,103 @@ const UserDetailsModal = ({
         {/* Modal Body */}
         <div className="p-6 overflow-y-auto space-y-6">
           {/* Basic User Information Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50/70 border border-slate-100 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs">
             <div className="flex items-center gap-2 text-slate-600">
               <Mail className="w-4 h-4 text-slate-400 shrink-0" />
-              <span className="font-tajawal text-slate-500">البريد الإلكتروني:</span>
+              <span className="text-slate-500">{t('Email:', 'البريد الإلكتروني:')}</span>
               <span className="font-bold text-slate-800 truncate select-all">{user.email}</span>
             </div>
 
             <div className="flex items-center gap-2 text-slate-600">
               <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
-              <span className="font-tajawal text-slate-500">تاريخ الانضمام:</span>
+              <span className="text-slate-500">{t('Joined:', 'تاريخ الانضمام:')}</span>
               <span className="font-bold text-slate-800">{formatDate(user.createdAt)}</span>
             </div>
 
             <div className="flex items-center gap-2 text-slate-600">
               <Clock className="w-4 h-4 text-slate-400 shrink-0" />
-              <span className="font-tajawal text-slate-500">آخر نشاط:</span>
+              <span className="text-slate-500">{t('Last Activity:', 'آخر نشاط:')}</span>
               <span className="font-bold text-slate-800">{formatDate(user.updatedAt || user.createdAt)}</span>
             </div>
 
             <div className="flex items-center gap-2 text-slate-600">
               <BookOpen className="w-4 h-4 text-slate-400 shrink-0" />
-              <span className="font-tajawal text-slate-500">إجمالي الأبحاث:</span>
-              <span className="font-bold text-[#0F8F83]">{user.researchCount ?? researches.length} بحثاً</span>
+              <span className="text-slate-500">{t('Total Researches:', 'إجمالي الأبحاث:')}</span>
+              <span className="font-bold text-slate-800">
+                {researches.length || user.researchCount || 0} {t('projects', 'أبحاث')}
+              </span>
             </div>
           </div>
 
-          {/* Academic Researches Section */}
+          {/* User's Researches List */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                <FileText className="w-4 h-4 text-[#0F8F83]" />
-                <span>الأبحاث الأكاديمية الخاصة بالمستخدم</span>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <FileText className="w-4 h-4 text-teal-600" />
+                <span>{t('Research Projects by Scholar', 'أبحاث ومسودات الباحث')}</span>
               </h3>
-              <span className="text-[11px] text-slate-400 font-tajawal">
-                ({researches.length}) أبحاث مسجلة
+              <span className="text-xs text-slate-400">
+                ({researches.length}) {t('documents', 'وثيقة')}
               </span>
             </div>
 
             {loading ? (
-              <div className="py-8 text-center text-slate-400 flex items-center justify-center gap-2 text-xs">
-                <Loader2 className="w-4 h-4 animate-spin text-[#0F8F83]" />
-                <span>جاري تحميل قائمة الأبحاث...</span>
+              <div className="flex items-center justify-center p-8 bg-slate-50 rounded-2xl border border-slate-100">
+                <Loader2 className="w-6 h-6 animate-spin text-teal-600" />
+                <span className="text-xs font-bold text-slate-500 mr-2 ml-2">
+                  {t('Loading research records...', 'جاري جلب أبحاث الباحث...')}
+                </span>
               </div>
             ) : researches.length === 0 ? (
-              <div className="py-8 text-center bg-slate-50/50 rounded-xl border border-dashed border-slate-200 p-4">
-                <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                <p className="text-xs font-bold text-slate-600">لم يبدأ هذا الباحث أي بحث أكاديمي بعد</p>
-                <p className="text-[11px] text-slate-400 font-tajawal mt-0.5">ستظهر هنا تفاصيل الأبحاث المنشأة فور بدئها.</p>
+              <div className="text-center py-8 bg-slate-50 rounded-2xl border border-slate-100 text-xs text-slate-400">
+                {t('This user has not created any research projects yet.', 'لم يقم هذا المستخدم بإنشاء أي أبحاث حتى الآن.')}
               </div>
             ) : (
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {researches.map((r, idx) => (
-                  <div
-                    key={r._id || idx}
-                    className="p-3.5 rounded-xl border border-slate-100 hover:border-slate-200 bg-white transition-all flex items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <h4 className="font-bold text-slate-800 truncate mb-1">
-                        {r.title || r.topic || 'بحث أكاديمي بدون عنوان'}
-                      </h4>
-                      <div className="flex items-center gap-3 text-[11px] text-slate-400 font-tajawal">
-                        <span>{formatDate(r.createdAt)}</span>
-                        <span>•</span>
-                        <span>الخطوة: {r.currentStep || '1'}</span>
-                        {r.academicLevel && (
-                          <>
-                            <span>•</span>
-                            <span>{r.academicLevel}</span>
-                          </>
-                        )}
+              <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-2xl overflow-hidden bg-white">
+                {researches.map((r) => {
+                  const title = r.title || r.cover?.title || t('Untitled Research', 'بحث غير معنون');
+                  return (
+                    <div
+                      key={r._id || r.id}
+                      className="p-3.5 hover:bg-slate-50/80 transition-colors flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0 flex items-center gap-2.5">
+                        <FileText className="w-4 h-4 text-amber-500 shrink-0" />
+                        <span className="font-bold text-slate-800 truncate max-w-xs" title={title}>
+                          {title}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <StatusBadge status={r.status || 'draft'} size="xs" />
+                        <span className="text-slate-400 text-[11px] whitespace-nowrap">
+                          {formatDate(r.createdAt)}
+                        </span>
+                        <a
+                          href={`/research/${r._id || r.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1 rounded-md text-slate-400 hover:text-teal-600 hover:bg-slate-100 transition-colors"
+                          title={t('Open Research in Editor', 'فتح البحث في المحرر')}
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
                       </div>
                     </div>
-
-                    <StatusBadge
-                      status={r.status === 'completed' ? 'completed' : 'in_progress'}
-                      size="xs"
-                    />
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50/70 flex justify-end shrink-0">
+        <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end shrink-0">
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition-colors cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition-colors cursor-pointer"
           >
-            إغلاق
+            {t('Close', 'إغلاق')}
           </button>
         </div>
       </div>
