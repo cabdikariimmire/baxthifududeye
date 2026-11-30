@@ -100,9 +100,9 @@ const COPY = {
  */
 const PWAFloatingBanner = () => {
   const { i18n } = useTranslation();
-  const lang = COPY[i18n.language] ? i18n.language : 'ar';
+  const lang = i18n.language === 'en' ? 'en' : 'so';
   const copy = COPY[lang];
-  const isRtl = lang === 'ar';
+  const isRtl = false;
   const isIOS = isIOSBrowser();
 
   const [isInstalled, setIsInstalled] = useState(() => isPWAInstalled());
@@ -356,10 +356,10 @@ const PWAFloatingBanner = () => {
               <span className="block text-[10px] font-extrabold text-[#ecd29a] tracking-wide">
                 {copy.notifTag}
               </span>
-              <h4 className="text-xs sm:text-sm font-extrabold text-white truncate">
+              <h4 className="text-xs sm:text-sm font-extrabold text-white leading-snug">
                 {copy.notifTitle}
               </h4>
-              <p className="text-[11px] text-[#b9cbc4] line-clamp-1">
+              <p className="text-[11px] text-[#b9cbc4] leading-snug mt-0.5">
                 {copy.notifDesc}
               </p>
             </div>
