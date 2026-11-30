@@ -30,6 +30,7 @@ const Hero = ({ copy, startUrl, onOpenHowItWorks }) => {
       <a href="#features" onClick={closeMenu}>{copy.nav.features}</a>
       <a href="#steps" onClick={closeMenu}>{copy.nav.steps}</a>
       <Link to="/about" onClick={closeMenu}>{copy.nav.about}</Link>
+      <Link to="/contact" onClick={closeMenu}>{copy.nav.contact}</Link>
     </>
   );
 

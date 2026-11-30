@@ -1,7 +1,7 @@
 // Landing page text. Arabic is the primary language; `en` and `so` follow the same shape.
 const landingCopy = {
   ar: {
-    nav: { features: 'المميزات', steps: 'خطوات العمل', about: 'من نحن', login: 'تسجيل الدخول', dashboard: 'لوحة التحكم', admin: 'لوحة الإدارة', menu: 'القائمة', language: 'English' },
+    nav: { features: 'المميزات', steps: 'خطوات العمل', about: 'من نحن', contact: 'تواصل معنا', login: 'تسجيل الدخول', dashboard: 'لوحة التحكم', admin: 'لوحة الإدارة', menu: 'القائمة', language: 'English' },
     hero: {
       eyebrow: 'للطلاب والباحثين',
       title: 'من الفكرة إلى بحث منسّق',
@@ -50,10 +50,19 @@ const landingCopy = {
       signedInButton: 'ابدأ بحثاً أكاديمياً جديداً',
       demoButton: 'شاهد الفيديو التوضيحي',
       perks: ['يعمل بسلاسة على الجوال والحاسوب', 'حفظ سحابي فوري لكل حرف', 'تصدير A4 PDF فائق السرعة']
+    },
+    contactSection: {
+      title: 'تواصل مباشر مع فريق التأسيس',
+      subtitle: 'للاستفسارات، الدعم الفني، أو الشراكات الأكاديمية',
+      formLink: 'أرسل رسالة عبر نموذج التواصل',
+      founders: [
+        { role: 'المؤسس المشارك (Co-Founder)', phone: '+252618277158', email: 'abdikrimmireahmd@gmail.com' },
+        { role: 'صاحب الفكرة والمؤسس (Founder & Idea)', phone: '+252610487294', email: 'hassanabdulahiahmed@gmail.com' }
+      ]
     }
   },
   en: {
-    nav: { features: 'Features', steps: 'How it works', about: 'About', login: 'Sign in', dashboard: 'Dashboard', admin: 'Admin', menu: 'Menu', language: 'عربي' },
+    nav: { features: 'Features', steps: 'How it works', about: 'About', contact: 'Contact', login: 'Sign in', dashboard: 'Dashboard', admin: 'Admin', menu: 'Menu', language: 'عربي' },
     hero: {
       eyebrow: 'For students and researchers',
       title: 'From first idea to a formatted paper,',
@@ -102,10 +111,19 @@ const landingCopy = {
       signedInButton: 'Start New Research',
       demoButton: 'Watch Walkthrough',
       perks: ['Works on Mobile & Desktop', 'Instant Cloud Auto-Save', 'Sub-Second Vector PDF']
+    },
+    contactSection: {
+      title: 'Direct Contact With the Founders',
+      subtitle: 'Reach out anytime for support, feedback, or academic partnerships',
+      formLink: 'Open Contact Form',
+      founders: [
+        { role: 'Co-Founder', phone: '+252618277158', email: 'abdikrimmireahmd@gmail.com' },
+        { role: 'Founder & Idea Creator', phone: '+252610487294', email: 'hassanabdulahiahmed@gmail.com' }
+      ]
     }
   },
   so: {
-    nav: { features: 'Astaamaha', steps: 'Sida ay u shaqeyso', about: 'Nagu saabsan', login: 'Gal', dashboard: 'Dashboard', admin: 'Maamulka', menu: 'Liiska', language: 'عربي' },
+    nav: { features: 'Astaamaha', steps: 'Sida ay u shaqeyso', about: 'Nagu saabsan', contact: 'Nala soo xiriir', login: 'Gal', dashboard: 'Dashboard', admin: 'Maamulka', menu: 'Liiska', language: 'عربي' },
     hero: {
       eyebrow: 'Ardayda iyo cilmi-baarayaasha',
       title: 'Fikradda ilaa cilmi-baaris habaysan,',
@@ -154,6 +172,15 @@ const landingCopy = {
       signedInButton: 'Bilow Cilmi-baaris Cusub',
       demoButton: 'Daawo Sharaxaadda',
       perks: ['Moobayl & Kombiyuutar', 'Keydin Daruureed Toos ah', 'PDF ku Soo Dega 1 Ilbiriqsi']
+    },
+    contactSection: {
+      title: 'Xiriirka Tooska ah ee Aasaasayaasha',
+      subtitle: 'Nagala soo xiriir wixii talo, caawimaad, ama iskaashi jaamacadeed ah',
+      formLink: 'Fariin Toos ah Dir',
+      founders: [
+        { role: 'Co-Founder', phone: '+252618277158', email: 'abdikrimmireahmd@gmail.com' },
+        { role: 'Idea & Founder', phone: '+252610487294', email: 'hassanabdulahiahmed@gmail.com' }
+      ]
     }
   }
 };

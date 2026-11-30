@@ -14,7 +14,8 @@ import {
   Shield,
   HelpCircle,
   ArrowLeft,
-  ArrowRight
+  ArrowRight,
+  Phone
 } from 'lucide-react';
 import api from '../../services/api';
 import Footer from '../../components/common/Footer';
@@ -155,6 +156,27 @@ const ContactPage = () => {
                   >
                     support@baxthifududeye.online
                   </a>
+                </div>
+              </div>
+
+              <div className="bax-contact-info-row">
+                <div className="bax-contact-info-icon">
+                  <Phone className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <strong className="bax-contact-info-title">فريق التأسيس والتواصل المباشر</strong>
+                  <div className="mt-2 space-y-2 text-xs">
+                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                      <span className="block font-bold text-[#0F5C4F] mb-1">المؤسس المشارك (Co-Founder)</span>
+                      <a href="https://wa.me/252618277158" target="_blank" rel="noopener noreferrer" className="block font-bold text-slate-800 hover:text-[#0F5C4F]" dir="ltr">+252618277158</a>
+                      <a href="mailto:abdikrimmireahmd@gmail.com" className="block text-slate-600 hover:text-[#0F5C4F] truncate" dir="ltr">abdikrimmireahmd@gmail.com</a>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                      <span className="block font-bold text-[#0F5C4F] mb-1">صاحب الفكرة والمؤسس (Founder &amp; Idea)</span>
+                      <a href="https://wa.me/252610487294" target="_blank" rel="noopener noreferrer" className="block font-bold text-slate-800 hover:text-[#0F5C4F]" dir="ltr">+252610487294</a>
+                      <a href="mailto:hassanabdulahiahmed@gmail.com" className="block text-slate-600 hover:text-[#0F5C4F] truncate" dir="ltr">hassanabdulahiahmed@gmail.com</a>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

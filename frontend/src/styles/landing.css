@@ -1107,6 +1107,72 @@
   flex-shrink: 0;
 }
 
+/* Direct Founders Contact Strip (2-col side-by-side on mobile & desktop) */
+.ra-contact-strip {
+  padding-block: 10px 56px;
+}
+.ra-founders-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 780px;
+  margin-inline: auto;
+}
+.ra-founder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 13px 10px;
+  border-radius: 16px;
+  border: 1px solid var(--lp-line);
+  background: var(--lp-card);
+  box-shadow: 0 6px 18px rgba(16, 35, 31, .04);
+}
+.ra-founder-role {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 92, 79, .1);
+  color: var(--lp-accent);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ra-founder-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--lp-ink);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  overflow: hidden;
+}
+.ra-founder-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ra-founder-link svg {
+  color: var(--lp-accent);
+  flex-shrink: 0;
+}
+.ra-founder-link:hover {
+  color: var(--lp-accent);
+}
+@media (min-width: 640px) {
+  .ra-founders-grid { gap: 16px; }
+  .ra-founder-card { padding: 20px; border-radius: 20px; gap: 10px; }
+  .ra-founder-role { font-size: 12px; padding: 4px 12px; }
+  .ra-founder-link { font-size: 14px; gap: 8px; }
+}
+
 .ra-lp :is(a, button, .ra-lp-sheets):focus-visible { outline: 3px solid var(--lp-gold); outline-offset: 2px; }
 
 @media (max-width: 340px) {

@@ -8,6 +8,9 @@ import {
   Compass,
   Crown,
   FileCheck2,
+  Mail,
+  MessageSquare,
+  Phone,
   Play,
   Sparkles
 } from 'lucide-react';
@@ -122,6 +125,45 @@ const LandingPage = () => {
             </div>
           </div>
         </section>
+
+        {/* Direct Founders Contact Section (Side-by-Side on Mobile & Desktop) */}
+        {copy.contactSection && (
+          <section className="ra-contact-strip" id="contact">
+            <div className="ra-lp-container">
+              <div className="ra-lp-heading">
+                <h2>{copy.contactSection.title}</h2>
+                <p>{copy.contactSection.subtitle}</p>
+              </div>
+
+              <div className="ra-founders-grid">
+                {copy.contactSection.founders.map((f) => {
+                  const waNum = f.phone.replace(/\+/g, '');
+                  return (
+                    <article key={f.email} className="ra-founder-card">
+                      <span className="ra-founder-role">{f.role}</span>
+                      <a href={`https://wa.me/${waNum}`} target="_blank" rel="noopener noreferrer" className="ra-founder-link" dir="ltr">
+                        <Phone size={14} />
+                        <span>{f.phone}</span>
+                      </a>
+                      <a href={`mailto:${f.email}`} className="ra-founder-link email" dir="ltr">
+                        <Mail size={14} />
+                        <span>{f.email}</span>
+                      </a>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="ra-journey-footer">
+                <Link to="/contact" className="ra-lp-more-pill">
+                  <MessageSquare size={15} />
+                  <span>{copy.contactSection.formLink}</span>
+                  <Arrow size={15} />
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
       </main>
 
       <HowItWorksModal isOpen={isHowItWorksOpen} onClose={() => setIsHowItWorksOpen(false)} />
