@@ -71,14 +71,14 @@ const COPY = {
     namePlaceholder: 'Tusaale: Axmed Maxamed Cali',
     phoneLabel: 'Lambarka WhatsApp-ka',
     phonePlaceholder: '+25261xxxxxxx',
-    sendOtp: 'Dir Koodhka OTP (WhatsApp)',
+    sendOtp: 'Submit',
     otpTitle: 'Geli Koodhka Xaqiijinta (OTP)',
     otpSub: 'Waxaan koodh 6-lambar ah u dirnay WhatsApp-kaaga:',
     otpLabel: 'Koodhka OTP',
-    verifyBtn: 'Xaqiiji oo Dhammaystir',
+    verifyBtn: 'Xaqiiji & Gudub',
     resendBtn: 'Dib u Dir Koodhka',
     changePhone: 'Beddel Lambarka',
-    laterBtn: 'I Xasuusi Hadhow',
+    laterBtn: 'Dib i xasuusi',
     successMsg: 'Lambarka WhatsApp-ka si guul leh ayaa loo xaqiijiyay!'
   }
 };
