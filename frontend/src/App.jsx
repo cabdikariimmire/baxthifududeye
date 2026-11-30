@@ -124,7 +124,9 @@ const clerkAppearance = {
     formButtonPrimary: 'btn btn-primary bg-[#0F8F83] hover:bg-[#0d7b70] text-white font-bold py-3 px-4 rounded-2xl transition-all shadow-none w-full text-sm font-cairo cursor-pointer',
     footerAction: 'mt-4 pt-4 border-t border-slate-100 text-center font-cairo text-xs text-slate-500',
     footerActionText: 'text-slate-500 font-cairo text-xs',
-    footerActionLink: 'text-[#0F8F83] hover:text-[#0d7b70] font-bold font-cairo underline mr-1'
+    footerActionLink: 'text-[#0F8F83] hover:text-[#0d7b70] font-bold font-cairo underline mr-1',
+    userButtonPopoverFooter: 'hidden',
+    footer: 'hidden'
   }
 };
 

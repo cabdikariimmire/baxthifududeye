@@ -44,7 +44,7 @@ const Hero = ({ copy, startUrl, onOpenHowItWorks }) => {
           </Link>
           <nav className="ra-lp-nav-links">{links}</nav>
           <div className="ra-lp-nav-actions">
-            <button type="button" className="ra-lp-language" onClick={toggleLanguage}>{copy.nav.language}</button>
+            <button type="button" className="ra-lp-language ra-lp-language-desktop" onClick={toggleLanguage}>{copy.nav.language}</button>
             <Show when="signed-in">
               {canAccessAdmin && (
                 <Link to="/admin" className="ra-lp-nav-admin">
@@ -66,6 +66,16 @@ const Hero = ({ copy, startUrl, onOpenHowItWorks }) => {
         {mobileOpen && (
           <nav className="ra-lp-mobile-nav">
             {links}
+            <button
+              type="button"
+              className="ra-lp-mobile-lang"
+              onClick={() => {
+                toggleLanguage();
+                closeMenu();
+              }}
+            >
+              {copy.nav.language}
+            </button>
             {isAuthenticated && canAccessAdmin && (
               <Link to="/admin" onClick={closeMenu}>{copy.nav.admin || 'لوحة الإدارة'}</Link>
             )}
