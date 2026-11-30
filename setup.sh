@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
 
-# Clear screen
-clear
+# Clear screen if interactive
+clear || true
 
 echo "=========================================================="
 echo "    Baxthi Academic Research Assistant - Linux VPS Setup  "
@@ -12,9 +12,10 @@ echo "=========================================================="
 echo "[1/6] Updating system and installing dependencies..."
 export DEBIAN_FRONTEND=noninteractive
 apt update -y
-apt install -y curl wget git gnupg nginx certbot python3-certbot-nginx fonts-amiri \
+apt install -y curl wget git gnupg nginx certbot python3-certbot-nginx \
   libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
   libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2 build-essential
+apt install -y fonts-hosny-amiri 2>/dev/null || true
 
 # 2. Install Node.js 20 LTS & PM2
 echo "[2/6] Installing Node.js 20 LTS and PM2..."
