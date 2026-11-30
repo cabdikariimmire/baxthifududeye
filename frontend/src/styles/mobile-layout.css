@@ -105,107 +105,86 @@
     justify-content: center;
   }
 
-  /* ── Step 4 (Topic Content): Symmetric 2-Column Side-by-Side Matalib & Action Controls ── */
-  .research-studio .topic-mobile-layout > div:first-child > div:first-child { padding: 12px; }
-  .research-studio .topic-mobile-layout > div:first-child > div:first-child h2 { font-size: 21px; }
-  .research-studio .topic-mobile-layout .topic-structure-body { padding: 12px; gap: 10px; }
-  .research-studio .topic-mobile-layout .topic-structure-body > .flex.justify-center > div { width: 180px; max-width: 100%; }
-  .research-studio .topic-mobile-layout .topic-structure-body > .flex.justify-center input { padding: 5px 10px; }
+  /* ── Step 4 (Topic Content): Compact Side-by-Side (Right: Matalib, Left: Action Buttons) ── */
+  .research-studio .topic-mobile-layout > div:first-child > div:first-child { padding: 10px 12px 8px; }
+  .research-studio .topic-mobile-layout > div:first-child > div:first-child h2 { font-size: 19px; }
+  .research-studio .topic-mobile-layout .topic-structure-body { padding: 10px 12px 12px; gap: 8px; }
+  .research-studio .topic-mobile-layout .topic-structure-body > .flex.justify-center > div { width: 170px; max-width: 100%; }
+  .research-studio .topic-mobile-layout .topic-structure-body > .flex.justify-center input { padding: 4px 8px; font-size: 14px !important; }
   .research-studio .topic-mobile-layout .topic-structure-controls {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) auto;
+    align-items: start;
     gap: 8px;
     width: 100%;
     padding-top: 2px;
   }
+  /* RIGHT SIDE: Matalib pills */
   .research-studio .topic-mobile-layout .topic-choice-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
     width: 100%;
+    min-width: 0;
   }
   .research-studio .topic-mobile-layout .topic-choice-grid > button {
     min-width: 0;
     width: 100%;
-    min-height: 42px;
-    padding: 7px 9px;
-    font-size: 11.5px;
-    line-height: 1.4;
-    border-width: 1.5px;
-    border-radius: 10px;
-  }
-  .research-studio .topic-mobile-layout .topic-action-grid {
-    display: flex;
-    flex-wrap: wrap;
-    direction: rtl;
-    width: 100%;
-    gap: 5px;
-    align-items: center;
-    justify-content: center;
-  }
-  .research-studio .topic-mobile-layout .topic-action-grid > div.flex { display: contents; }
-  /* Compact اضافه هامش & اضافه فرع buttons */
-  .research-studio .topic-mobile-layout .topic-action-grid > .flex:first-child > button:first-child {
-    order: 1;
-    width: auto;
-    min-height: 32px;
-    padding: 4px 10px;
+    min-height: 34px;
+    padding: 5px 9px;
     font-size: 11px;
+    line-height: 1.35;
+    border-width: 1.5px;
     border-radius: 9px;
   }
-  .research-studio .topic-mobile-layout .topic-action-grid > .flex:nth-child(2) > .relative {
-    order: 2;
+  /* LEFT SIDE: Compact Action Buttons (اضافه هامش, اضافه فرع, Undo/B/Redo, الشاملة) */
+  .research-studio .topic-mobile-layout .topic-action-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
     width: auto;
     min-width: 0;
   }
+  .research-studio .topic-mobile-layout .topic-action-grid > div.flex {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+  .research-studio .topic-mobile-layout .topic-action-grid > .flex:first-child > button:first-child,
   .research-studio .topic-mobile-layout .topic-action-grid > .flex:nth-child(2) > .relative > button {
-    width: auto;
-    min-height: 32px;
-    padding: 4px 10px;
-    font-size: 11px;
-    border-radius: 9px;
+    width: 86px;
+    min-height: 30px;
+    padding: 4px 6px;
+    font-size: 10.5px;
+    border-radius: 8px;
+    white-space: nowrap;
   }
-  /* Compact [Undo | Bold | Redo] right beside them */
-  .research-studio .topic-mobile-layout .topic-action-grid > .flex:first-child > button:nth-child(2) {
-    order: 3;
-    width: 32px;
-    height: 32px;
-    border-width: 1.5px;
-    border-radius: 9px;
-  }
-  .research-studio .topic-mobile-layout .topic-action-grid > .flex:first-child > button:nth-child(3) {
-    order: 4;
-    width: 32px;
-    height: 32px;
-    border-width: 1.5px;
-    border-radius: 9px;
-  }
+  .research-studio .topic-mobile-layout .topic-action-grid > .flex:first-child > button:nth-child(2),
+  .research-studio .topic-mobile-layout .topic-action-grid > .flex:first-child > button:nth-child(3),
   .research-studio .topic-mobile-layout .topic-action-grid > .flex:nth-child(2) > button {
-    order: 5;
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 30px;
     border-width: 1.5px;
-    border-radius: 9px;
+    border-radius: 8px;
   }
-  /* Compact Shamela button */
   .research-studio .topic-mobile-layout .topic-action-grid > button {
-    order: 6;
-    width: auto;
-    min-height: 32px;
-    padding: 4px 11px;
-    font-size: 11px;
-    line-height: 1.3;
-    border-radius: 9px;
+    width: 100%;
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 10px;
+    line-height: 1.25;
+    border-radius: 8px;
   }
   .research-studio .topic-mobile-layout .topic-action-grid > div:not(.flex) {
-    order: 7;
-    width: 100%;
-    max-width: 100%;
+    max-width: 152px;
   }
   .research-studio .topic-mobile-layout .topic-action-grid .absolute {
     right: auto;
     left: 0;
-    width: min(260px, calc(100vw - 40px));
+    width: min(240px, calc(100vw - 40px));
   }
 }
 
