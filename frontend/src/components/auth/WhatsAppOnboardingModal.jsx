@@ -88,9 +88,9 @@ const WhatsAppOnboardingModal = () => {
   const location = useLocation();
   const { user, mongoUser, isAuthenticated, isAdmin, isSuperAdmin, refreshCurrentUser } = useAuth();
 
-  const lang = COPY[i18n.language] ? i18n.language : 'ar';
+  const lang = i18n.language === 'en' ? 'en' : 'so';
   const copy = COPY[lang];
-  const isRtl = lang === 'ar';
+  const isRtl = false;
 
   const [step, setStep] = useState('form'); // 'form' | 'otp' | 'done'
   const [fullName, setFullName] = useState('');
@@ -155,7 +155,7 @@ const WhatsAppOnboardingModal = () => {
         setStep('otp');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'تعذر إرسال رمز التحقق عبر واتساب');
+      setError(err.response?.data?.message || 'Koodhka OTP lama diri karin, fadlan hubi lambarkaaga');
     } finally {
       setLoading(false);
     }
@@ -176,7 +176,7 @@ const WhatsAppOnboardingModal = () => {
         await refreshCurrentUser();
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'رمز التحقق غير صحيح');
+      setError(err.response?.data?.message || 'Koodhka OTP waa khalad, fadlan isku day mar kale');
     } finally {
       setLoading(false);
     }
