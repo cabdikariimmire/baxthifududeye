@@ -184,19 +184,33 @@ async function connect(slotName = 'primary', options = {}) {
 
       const baileys = await import('@whiskeysockets/baileys');
       const makeWASocket = baileys.default?.default || baileys.default || baileys.makeWASocket;
-      const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
+      const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion } = baileys;
 
       const { state, saveCreds } = await useMultiFileAuthState(slot.authDir);
 
       let version;
       try {
-        const latest = await Promise.race([
-          fetchLatestBaileysVersion(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Version fetch timeout')), 4500))
-        ]);
-        version = latest?.version;
-      } catch (_) {
-        version = undefined;
+        const waWeb = typeof fetchLatestWaWebVersion === 'function'
+          ? await Promise.race([
+              fetchLatestWaWebVersion(),
+              new Promise((_, reject) => setTimeout(() => reject(new Error('WA Web version timeout')), 4500))
+            ])
+          : null;
+        if (waWeb?.version && Array.isArray(waWeb.version)) {
+          version = waWeb.version;
+        }
+      } catch (_) {}
+
+      if (!version && typeof fetchLatestBaileysVersion === 'function') {
+        try {
+          const latest = await Promise.race([
+            fetchLatestBaileysVersion(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Baileys version timeout')), 4500))
+          ]);
+          version = latest?.version;
+        } catch (_) {
+          version = undefined;
+        }
       }
 
       teardownSocket(slot);
