@@ -155,7 +155,16 @@ const WhatsAppOnboardingModal = () => {
         setStep('otp');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Koodhka OTP lama diri karin, fadlan hubi lambarkaaga');
+      const code = err.response?.data?.code;
+      if (code === 'WHATSAPP_NOT_READY') {
+        setError(
+          lang === 'en'
+            ? 'WhatsApp OTP service is currently reconnecting. Please try again in a moment or contact support.'
+            : 'Adeegga WhatsApp OTP hadda wuu soo xirmayaa ama ma diyaarsana. Fadlan wax yar kadib isku day ama la xiriir maamulka.'
+        );
+      } else {
+        setError(err.response?.data?.message || 'Koodhka OTP lama diri karin, fadlan hubi lambarkaaga');
+      }
     } finally {
       setLoading(false);
     }

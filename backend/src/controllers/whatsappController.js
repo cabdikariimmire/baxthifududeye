@@ -169,6 +169,7 @@ const verifyOnboardingOtp = async (req, res, next) => {
  * ADMIN: GET /api/admin/whatsapp/status
  */
 const adminGetWhatsAppStatus = async (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   return res.json({
     success: true,
     data: whatsappService.getStatus()
@@ -180,7 +181,8 @@ const adminGetWhatsAppStatus = async (req, res) => {
  */
 const adminConnectWhatsApp = async (req, res, next) => {
   try {
-    const state = await whatsappService.connect();
+    const { slot = 'primary', force = true, resetAuth = false } = req.body || {};
+    const state = await whatsappService.connect(slot, { force: Boolean(force), resetAuth: Boolean(resetAuth) });
     return res.json({
       success: true,
       data: state
@@ -195,7 +197,8 @@ const adminConnectWhatsApp = async (req, res, next) => {
  */
 const adminDisconnectWhatsApp = async (req, res, next) => {
   try {
-    const state = await whatsappService.disconnect();
+    const { slot = 'primary' } = req.body || {};
+    const state = await whatsappService.disconnect(slot);
     return res.json({
       success: true,
       data: state

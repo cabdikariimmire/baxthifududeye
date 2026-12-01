@@ -23,14 +23,28 @@ import { useAdminLang } from '../context/AdminLanguageContext';
 const UsersOnboardPage = () => {
   const { isRtl, t } = useAdminLang();
 
-  const [waState, setWaState] = useState({
+  const emptySlot = (slot) => ({
+    slot,
     status: 'disconnected',
     qrDataUrl: null,
     connectedPhone: '',
     connectedName: '',
     lastError: ''
   });
-  const [waLoading, setWaLoading] = useState(false);
+
+  const [waState, setWaState] = useState({
+    status: 'disconnected',
+    activeSlot: null,
+    qrDataUrl: null,
+    connectedPhone: '',
+    connectedName: '',
+    lastError: '',
+    slots: {
+      primary: emptySlot('primary'),
+      backup: emptySlot('backup')
+    }
+  });
+  const [slotLoading, setSlotLoading] = useState({ primary: false, backup: false });
 
   const [users, setUsers] = useState([]);
   const [stats, setStats] = useState({ totalUsers: 0, onboardedCount: 0, pendingCount: 0 });
@@ -70,38 +84,49 @@ const UsersOnboardPage = () => {
     fetchOnboardedUsers();
   }, [fetchWaStatus, fetchOnboardedUsers]);
 
-  // Poll QR / connection status every 3s while connecting or waiting for QR scan
+  const primarySlot = waState.slots?.primary || {
+    slot: 'primary',
+    status: waState.status,
+    qrDataUrl: waState.qrDataUrl,
+    connectedPhone: waState.connectedPhone,
+    connectedName: waState.connectedName,
+    lastError: waState.lastError
+  };
+  const backupSlot = waState.slots?.backup || emptySlot('backup');
+
+  // Poll QR / connection status every 2.5s while either slot is connecting or waiting for QR scan
   useEffect(() => {
-    if (waState.status !== 'connecting' && waState.status !== 'qr') {
+    const isBusy = (s) => s === 'connecting' || s === 'qr';
+    if (!isBusy(primarySlot.status) && !isBusy(backupSlot.status)) {
       return undefined;
     }
-    const timer = setInterval(fetchWaStatus, 3000);
+    const timer = setInterval(fetchWaStatus, 2500);
     return () => clearInterval(timer);
-  }, [waState.status, fetchWaStatus]);
+  }, [primarySlot.status, backupSlot.status, fetchWaStatus]);
 
-  const handleConnectWhatsApp = async () => {
-    setWaLoading(true);
+  const handleConnectWhatsApp = async (slot = 'primary', resetAuth = false) => {
+    setSlotLoading((prev) => ({ ...prev, [slot]: true }));
     try {
-      const res = await api.post('/admin/whatsapp/connect');
+      const res = await api.post('/admin/whatsapp/connect', { slot, force: true, resetAuth });
       if (res.data?.success && res.data.data) {
         setWaState(res.data.data);
       }
     } catch (_) {
     } finally {
-      setWaLoading(false);
+      setSlotLoading((prev) => ({ ...prev, [slot]: false }));
     }
   };
 
-  const handleDisconnectWhatsApp = async () => {
-    setWaLoading(true);
+  const handleDisconnectWhatsApp = async (slot = 'primary') => {
+    setSlotLoading((prev) => ({ ...prev, [slot]: true }));
     try {
-      const res = await api.post('/admin/whatsapp/disconnect');
+      const res = await api.post('/admin/whatsapp/disconnect', { slot });
       if (res.data?.success && res.data.data) {
         setWaState(res.data.data);
       }
     } catch (_) {
     } finally {
-      setWaLoading(false);
+      setSlotLoading((prev) => ({ ...prev, [slot]: false }));
     }
   };
 
@@ -180,7 +205,7 @@ const UsersOnboardPage = () => {
 
       {/* Top Row: WhatsApp QR Connection + Broadcast */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Card 1: WhatsApp QR Connect */}
+        {/* Card 1: Dual WhatsApp QR Connect (Primary + Backup Failover) */}
         <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2.5">
@@ -189,10 +214,10 @@ const UsersOnboardPage = () => {
               </span>
               <div>
                 <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  {t('WhatsApp Connection (QR)', 'ربط واتساب المنصة عبر QR')}
+                  {t('WhatsApp Connection (Dual Failover)', 'ربط واتساب المنصة (رقمان للتحويل التلقائي)')}
                 </h2>
                 <p className="text-[11px] text-slate-400">
-                  {t('Used for OTP codes & user broadcasts', 'يُستخدم لإرسال رموز OTP والإشعارات')}
+                  {t('If Number 1 disconnects, Number 2 sends automatically', 'إذا انقطع الرقم الأول يرسل الرقم الثاني تلقائياً')}
                 </p>
               </div>
             </div>
@@ -209,7 +234,7 @@ const UsersOnboardPage = () => {
               {waState.status === 'connected' ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
               <span>
                 {waState.status === 'connected'
-                  ? t('Connected', 'متصل')
+                  ? t('Active', 'متصل ونشط')
                   : waState.status === 'qr'
                   ? t('Scan QR Code', 'امسح الرمز')
                   : waState.status === 'connecting'
@@ -219,63 +244,123 @@ const UsersOnboardPage = () => {
             </span>
           </div>
 
-          <div className="py-5 flex flex-col items-center justify-center text-center">
-            {waState.status === 'connected' ? (
-              <div className="space-y-3">
-                <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-9 h-9" />
-                </div>
-                <div>
-                  <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    {waState.connectedName || 'WhatsApp Connected'}
-                  </p>
-                  <p className="text-xs font-bold text-emerald-600 mt-0.5" dir="ltr">
-                    +{waState.connectedPhone}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={waLoading}
-                  onClick={handleDisconnectWhatsApp}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold cursor-pointer"
+          <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[
+              { key: 'primary', data: primarySlot, title: t('Number 1 (Primary)', 'الرقم 1 (الأساسي)') },
+              { key: 'backup', data: backupSlot, title: t('Number 2 (Backup)', 'الرقم 2 (الاحتياطي)') }
+            ].map(({ key, data, title }) => {
+              const isBusy = slotLoading[key];
+              const isActive = waState.activeSlot === key;
+              return (
+                <div
+                  key={key}
+                  className={`rounded-2xl border p-4 flex flex-col items-center justify-between text-center ${
+                    data.status === 'connected'
+                      ? 'border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/15 dark:border-emerald-800/40'
+                      : 'border-slate-200 bg-slate-50/60 dark:bg-slate-800/40 dark:border-slate-700'
+                  }`}
                 >
-                  <Power className="w-4 h-4" />
-                  <span>{t('Disconnect WhatsApp', 'فصل الحساب')}</span>
-                </button>
-              </div>
-            ) : waState.status === 'qr' && waState.qrDataUrl ? (
-              <div className="space-y-3">
-                <div className="p-3 bg-white rounded-2xl border-2 border-[#0F5C4F] shadow-md inline-block">
-                  <img src={waState.qrDataUrl} alt="WhatsApp QR Code" className="w-52 h-52 object-contain" />
-                </div>
-                <p className="text-xs text-slate-500 max-w-xs mx-auto">
-                  {t(
-                    'Open WhatsApp on your phone → Linked Devices → Link a Device → Scan this QR code.',
-                    'افتح واتساب في جوالك ← الأجهزة المرتبطة ← ربط جهاز ← امسح رمز QR هذا.'
-                  )}
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center mx-auto">
-                  <Smartphone className="w-7 h-7" />
-                </div>
-                {waState.lastError && <p className="text-xs text-rose-600 font-bold">{waState.lastError}</p>}
-                <button
-                  type="button"
-                  disabled={waLoading}
-                  onClick={handleConnectWhatsApp}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F5C4F] hover:bg-[#0c4a40] text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer disabled:opacity-60"
-                >
-                  {waLoading || waState.status === 'connecting' ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                  <div className="w-full flex items-center justify-between gap-2 mb-3">
+                    <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">{title}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        data.status === 'connected'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : data.status === 'qr' || data.status === 'connecting'
+                          ? 'bg-amber-100 text-amber-700'
+                          : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {data.status === 'connected'
+                        ? isActive
+                          ? t('Active Sender', 'المرسل النشط')
+                          : t('Standby Ready', 'احتياطي جاهز')
+                        : data.status === 'qr'
+                        ? t('Scan QR', 'امسح QR')
+                        : data.status === 'connecting'
+                        ? t('Connecting…', 'جاري الاتصال…')
+                        : t('Offline', 'غير متصل')}
+                    </span>
+                  </div>
+
+                  {data.status === 'connected' ? (
+                    <div className="space-y-2.5 py-2">
+                      <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                        <CheckCircle2 className="w-7 h-7" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                          {data.connectedName || title}
+                        </p>
+                        <p className="text-xs font-bold text-emerald-600 mt-0.5" dir="ltr">
+                          +{data.connectedPhone}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleDisconnectWhatsApp(key)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold cursor-pointer disabled:opacity-60"
+                      >
+                        <Power className="w-3.5 h-3.5" />
+                        <span>{t('Disconnect', 'فصل')}</span>
+                      </button>
+                    </div>
+                  ) : data.status === 'qr' && data.qrDataUrl ? (
+                    <div className="space-y-2.5">
+                      <div className="p-2 bg-white rounded-xl border-2 border-[#0F5C4F] shadow-sm inline-block">
+                        <img src={data.qrDataUrl} alt={`${title} QR`} className="w-40 h-40 object-contain" />
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        {t('WhatsApp → Linked Devices → Scan', 'واتساب ← الأجهزة المرتبطة ← امسح الرمز')}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleConnectWhatsApp(key, true)}
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-slate-200/80 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>{t('Refresh QR', 'تحديث QR')}</span>
+                      </button>
+                    </div>
                   ) : (
-                    <QrCode className="w-4 h-4" />
+                    <div className="space-y-2.5 py-2">
+                      <div className="w-11 h-11 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 flex items-center justify-center mx-auto">
+                        <Smartphone className="w-5 h-5" />
+                      </div>
+                      {data.lastError && <p className="text-[11px] text-rose-600 font-bold leading-snug">{data.lastError}</p>}
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleConnectWhatsApp(key, false)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F5C4F] hover:bg-[#0c4a40] text-white text-xs font-extrabold shadow-sm cursor-pointer disabled:opacity-60"
+                        >
+                          {isBusy ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <QrCode className="w-3.5 h-3.5" />
+                          )}
+                          <span>{t('Generate QR', 'توليد QR')}</span>
+                        </button>
+                        {(data.status === 'connecting' || data.lastError) && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleConnectWhatsApp(key, true)}
+                            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-extrabold cursor-pointer disabled:opacity-60"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            <span>{t('Reset', 'إعادة ضبط')}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   )}
-                  <span>{t('Generate WhatsApp QR Code', 'توليد رمز QR للربط')}</span>
-                </button>
-              </div>
-            )}
+                </div>
+              );
+            })}
           </div>
         </section>
 
