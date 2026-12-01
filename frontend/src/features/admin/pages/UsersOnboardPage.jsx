@@ -387,17 +387,65 @@ const UsersOnboardPage = () => {
                   type="button"
                   onClick={() =>
                     setBroadcastMsg(
-                      'مرحباً بكم في منصة مساعد البحث الأكاديمي 🎓\nتم حل المشكلة التقنية بنجاح، والمنصة تعمل الآن بكامل كفاءتها. شكراً لصبركم!\n\nCiladdii jirtay waa la xalliyay, hadda si caadi ah ayaad u isticmaali kartaa baxthifududeye.online ✅'
+                      '✨ *OGEYSIIS MUHIIM AH — BAXTHIFUDUDEYE* ✨\n' +
+                        '━━━━━━━━━━━━━━━━━━━━\n\n' +
+                        'Asc Macmiilka Sharafta leh,\n\n' +
+                        'Waxaan si farxad leh kuugu wargelinaynaa in *dhammaan ciladihii farsamo ee jiray si buuxda loo xalliyay*, haatanna madasha *Baxthifududeye* ay u shaqeyneyso si degdeg ah oo hufan.\n\n' +
+                        '✅ Waxaad si caadi ah u diyaarsan kartaa cilmi-baaristaada (Khutah, Mabaxith & Matalib).\n' +
+                        '🌐 Booqo hadda: https://baxthifududeye.online\n\n' +
+                        'Mahadsanid dulqaadkaaga iyo kalsoonidaada.\n\n' +
+                        '━━━━━━━━━━━━━━━━━━━━\n' +
+                        '🏛️ *Maamulka Baxthifududeye — Wadajir ICT*'
                     )
                   }
                   className="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold cursor-pointer"
                 >
-                  + {t('Issue Fixed Template', 'قالب: تم حل المشكلة')}
+                  + {t('Issue Fixed (Somali)', 'قالب: تم حل المشاكل (صومالي)')}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBroadcastMsg(
+                      '✨ *إشعار رسمي — منصة باحثيفودودي (Baxthifududeye)* ✨\n' +
+                        '━━━━━━━━━━━━━━━━━━━━\n\n' +
+                        'السلام عليكم ورحمة الله وبركاته،\n\n' +
+                        'يسرّنا إعلامكم بأنه *تم حل جميع الأعطال التقنية بنجاح*، والمنصة تعمل الآن بكامل كفاءتها وسرعتها المعهودة.\n\n' +
+                        '✅ يمكنكم الآن متابعة أبحاثكم وإعداد الخطط والمباحث والمطالب بكل سلاسة.\n' +
+                        '🌐 رابط المنصة: https://baxthifududeye.online\n\n' +
+                        'نشكر لكم صبركم وثقتكم الدائمة بنا.\n\n' +
+                        '━━━━━━━━━━━━━━━━━━━━\n' +
+                        '🏛️ *إدارة منصة Baxthifududeye — شركة Wadajir ICT*'
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold cursor-pointer"
+                >
+                  + {t('Issue Fixed (Arabic)', 'قالب: تم حل المشاكل (عربي)')}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBroadcastMsg(
+                      '🎓 *BAXTHIFUDUDEYE — OGEYSIIS / إشعار* 🎓\n' +
+                        '━━━━━━━━━━━━━━━━━━━━\n\n' +
+                        '🇸🇴 *Soomaali:*\n' +
+                        'Dhammaan ciladihii jiray waa la xalliyay, madashuna hadda si caadi ah ayey u shaqeyneysaa. Ku soo biir oo sii wado cilmi-baaristaada.\n\n' +
+                        '🇸🇦 *العربية:*\n' +
+                        'تم حل جميع المشاكل التقنية بنجاح، والمنصة متاحة الآن بكامل طاقتها لإعداد أبحاثكم الأكاديمية.\n\n' +
+                        '🌐 https://baxthifududeye.online\n\n' +
+                        '━━━━━━━━━━━━━━━━━━━━\n' +
+                        '🏛️ *Maamulka Baxthifududeye — Wadajir ICT*'
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold cursor-pointer"
+                >
+                  + {t('Bilingual (SO + AR)', 'قالب: صومالي + عربي')}
                 </button>
               </div>
 
               <textarea
-                rows={4}
+                rows={6}
                 value={broadcastMsg}
                 onChange={(e) => setBroadcastMsg(e.target.value)}
                 placeholder={t(
