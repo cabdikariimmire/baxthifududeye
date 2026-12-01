@@ -79,8 +79,4 @@ const whatsappController = require('../controllers/whatsappController');
 router.post('/onboarding/send-otp', authenticate, whatsappController.sendOnboardingOtp);
 router.post('/onboarding/verify-otp', authenticate, whatsappController.verifyOnboardingOtp);
 
-// 11. Native APK Passwordless WhatsApp Onboarding/Login (No Clerk)
-router.post('/apk/send-otp', authLimiter, whatsappController.apkSendOtp);
-router.post('/apk/verify-otp', authLimiter, whatsappController.apkVerifyOtp);
-
 module.exports = router;

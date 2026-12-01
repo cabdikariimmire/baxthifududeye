@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { Capacitor } from '@capacitor/core';
 
 let tokenGetter = null;
 
@@ -7,12 +6,8 @@ export const setTokenGetter = (fn) => {
   tokenGetter = fn;
 };
 
-const resolvedBaseURL = Capacitor.isNativePlatform()
-  ? 'https://baxthifududeye.online/api'
-  : (import.meta.env.VITE_API_URL || '/api');
-
 const api = axios.create({
-  baseURL: resolvedBaseURL,
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 60000,
   withCredentials: true, // Enables automatic cookie transmission
   headers: {
@@ -31,12 +26,6 @@ api.interceptors.request.use(
         // Continue request even if token retrieval fails
         console.warn('Could not retrieve Clerk token for request:', err.message);
       }
-    }
-
-    if (!token) {
-      try {
-        token = localStorage.getItem('baxthi_native_token');
-      } catch (_) {}
     }
 
     if (token) {

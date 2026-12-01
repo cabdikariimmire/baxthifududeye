@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ClerkProvider } from '@clerk/react';
 import { arSA } from '@clerk/localizations';
-import { isNativeApk } from './utils/nativePlatform';
-import NativeApkLoginPage from './pages/auth/NativeApkLoginPage';
 import { AuthProvider } from './features/auth/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/common/Navbar';
@@ -11,8 +9,6 @@ import ProtectedRoute from './components/common/ProtectedRoute';
 
 // Public Marketing & Informational Pages
 import LandingPage from './pages/LandingPage';
-import NativeAppHome from './components/mobile/NativeAppHome';
-import NativeBottomNav from './components/mobile/NativeBottomNav';
 import AboutPage from './pages/public/AboutPage';
 import FeaturesPage from './pages/public/FeaturesPage';
 import HowItWorksPage from './pages/public/HowItWorksPage';
@@ -153,10 +149,9 @@ const AppContent = () => {
 
   const isMaintenanceOn = siteSettings?.system?.maintenanceMode === true;
   const isElevated = isAdmin || isSuperAdmin || user?.role === 'editor';
-  const isNativeApp = isNativeApk();
   const isAdminPath = location.pathname.startsWith('/admin');
   const isOverlayHeaderPath =
-    (!isNativeApp && location.pathname === '/') ||
+    location.pathname === '/' ||
     location.pathname.startsWith('/login') ||
     location.pathname.startsWith('/register') ||
     location.pathname.startsWith('/sso-callback');
@@ -186,10 +181,10 @@ const AppContent = () => {
       <PWAOfflineIndicator />
 
       {!isAdminPath && !isExplicitMaintenancePath && !isOverlayHeaderPath && <Navbar />}
-      <main className={isAdminPath ? 'admin-main-content' : `main-content ${isNativeApp && !isAuthPath ? 'pb-16' : ''}`}>
+      <main className={isAdminPath ? 'admin-main-content' : 'main-content'}>
         <Routes>
-          {/* Public Marketing Routes (or Native App Home inside APK) */}
-          <Route path="/" element={isNativeApp ? <NativeAppHome /> : <LandingPage />} />
+          {/* Public Marketing Routes */}
+          <Route path="/" element={<LandingPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/features" element={<FeaturesPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
@@ -201,9 +196,9 @@ const AppContent = () => {
           <Route path="/terms" element={<TermsOfServicePage />} />
           <Route path="/terms-of-service" element={<TermsOfServicePage />} />
 
-          {/* Authentication Routes (APK uses pure WhatsApp Onboarding; Web uses Clerk) */}
-          <Route path="/login/*" element={isNativeApp ? <NativeApkLoginPage /> : <LoginPage />} />
-          <Route path="/register/*" element={isNativeApp ? <NativeApkLoginPage /> : <RegisterPage />} />
+          {/* Authentication Routes */}
+          <Route path="/login/*" element={<LoginPage />} />
+          <Route path="/register/*" element={<RegisterPage />} />
           <Route path="/sso-callback" element={<SSOCallbackPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -321,17 +316,14 @@ const AppContent = () => {
         </Routes>
       </main>
 
-      {/* Floating WhatsApp Contact Assistant - only on Web Home page */}
-      {!isNativeApp && !isExplicitMaintenancePath && location.pathname === '/' && <FloatingChatbot />}
+      {/* Floating WhatsApp Contact Assistant - only on Home page */}
+      {!isExplicitMaintenancePath && location.pathname === '/' && <FloatingChatbot />}
 
       {/* PWA Version Update Notification */}
-      {!isNativeApp && <PWAUpdateNotification />}
+      <PWAUpdateNotification />
 
-      {/* Floating PWA Install Banner (Web only, hidden inside APK) */}
-      {!isNativeApp && <PWAFloatingBanner />}
-
-      {/* Native Android App Bottom Tab Bar */}
-      {isNativeApp && !isAdminPath && !isAuthPath && !isExplicitMaintenancePath && <NativeBottomNav />}
+      {/* Floating PWA Install Banner (MadalHub Style) */}
+      <PWAFloatingBanner />
 
       {/* WhatsApp OTP Onboarding Modal */}
       <WhatsAppOnboardingModal />
@@ -340,28 +332,19 @@ const AppContent = () => {
 };
 
 const App = () => {
-  const coreTree = (
-    <Router>
-      <AuthProvider>
-        <ThemeProvider>
-          <AppContent />
-        </ThemeProvider>
-      </AuthProvider>
-    </Router>
-  );
-
-  // Inside the Android APK, skip ClerkProvider completely and use WhatsApp OTP Onboarding
-  if (isNativeApk()) {
-    return coreTree;
-  }
-
   return (
     <ClerkProvider
       publishableKey={CLERK_PUBLISHABLE_KEY}
       appearance={clerkAppearance}
       localization={arabicLocalization}
     >
-      {coreTree}
+      <Router>
+        <AuthProvider>
+          <ThemeProvider>
+            <AppContent />
+          </ThemeProvider>
+        </AuthProvider>
+      </Router>
     </ClerkProvider>
   );
 };

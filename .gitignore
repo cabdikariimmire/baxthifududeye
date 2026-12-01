@@ -78,4 +78,3 @@ deploy_packages/
 *.sql
 backend/whatsapp_auth/
 whatsapp_auth/
-frontend/public/BaxthiStudio.apk

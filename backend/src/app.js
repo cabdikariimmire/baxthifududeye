@@ -30,10 +30,7 @@ const allowedOrigins = [
   'https://baxthifududeye.online',
   'https://www.baxthifududeye.online',
   'http://baxthifududeye.online',
-  'http://www.baxthifududeye.online',
-  'https://localhost',
-  'capacitor://localhost',
-  'http://localhost'
+  'http://www.baxthifududeye.online'
 ].filter(Boolean);
 
 // =============================================================================
