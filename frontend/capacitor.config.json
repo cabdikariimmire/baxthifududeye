@@ -1,0 +1,19 @@
+{
+  "appId": "online.baxthifududeye.app",
+  "appName": "Baxthi Studio",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": [
+      "baxthifududeye.online",
+      "www.baxthifududeye.online",
+      "*.clerk.accounts.dev",
+      "clerk.accounts.dev",
+      "accounts.google.com"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#061513",
+    "allowMixedContent": true
+  }
+}

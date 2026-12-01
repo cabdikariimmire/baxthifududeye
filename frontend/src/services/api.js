@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { Capacitor } from '@capacitor/core';
 
 let tokenGetter = null;
 
@@ -6,8 +7,12 @@ export const setTokenGetter = (fn) => {
   tokenGetter = fn;
 };
 
+const resolvedBaseURL = Capacitor.isNativePlatform()
+  ? 'https://baxthifududeye.online/api'
+  : (import.meta.env.VITE_API_URL || '/api');
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: resolvedBaseURL,
   timeout: 60000,
   withCredentials: true, // Enables automatic cookie transmission
   headers: {

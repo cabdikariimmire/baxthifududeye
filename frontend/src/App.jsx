@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { ClerkProvider } from '@clerk/react';
 import { arSA } from '@clerk/localizations';
 import { AuthProvider } from './features/auth/AuthContext';
@@ -9,6 +10,8 @@ import ProtectedRoute from './components/common/ProtectedRoute';
 
 // Public Marketing & Informational Pages
 import LandingPage from './pages/LandingPage';
+import NativeAppHome from './components/mobile/NativeAppHome';
+import NativeBottomNav from './components/mobile/NativeBottomNav';
 import AboutPage from './pages/public/AboutPage';
 import FeaturesPage from './pages/public/FeaturesPage';
 import HowItWorksPage from './pages/public/HowItWorksPage';
@@ -149,9 +152,10 @@ const AppContent = () => {
 
   const isMaintenanceOn = siteSettings?.system?.maintenanceMode === true;
   const isElevated = isAdmin || isSuperAdmin || user?.role === 'editor';
+  const isNativeApp = Capacitor.isNativePlatform();
   const isAdminPath = location.pathname.startsWith('/admin');
   const isOverlayHeaderPath =
-    location.pathname === '/' ||
+    (!isNativeApp && location.pathname === '/') ||
     location.pathname.startsWith('/login') ||
     location.pathname.startsWith('/register') ||
     location.pathname.startsWith('/sso-callback');
@@ -181,10 +185,10 @@ const AppContent = () => {
       <PWAOfflineIndicator />
 
       {!isAdminPath && !isExplicitMaintenancePath && !isOverlayHeaderPath && <Navbar />}
-      <main className={isAdminPath ? 'admin-main-content' : 'main-content'}>
+      <main className={isAdminPath ? 'admin-main-content' : `main-content ${isNativeApp && !isAuthPath ? 'pb-16' : ''}`}>
         <Routes>
-          {/* Public Marketing Routes */}
-          <Route path="/" element={<LandingPage />} />
+          {/* Public Marketing Routes (or Native App Home inside APK) */}
+          <Route path="/" element={isNativeApp ? <NativeAppHome /> : <LandingPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/features" element={<FeaturesPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
@@ -316,14 +320,17 @@ const AppContent = () => {
         </Routes>
       </main>
 
-      {/* Floating WhatsApp Contact Assistant - only on Home page */}
-      {!isExplicitMaintenancePath && location.pathname === '/' && <FloatingChatbot />}
+      {/* Floating WhatsApp Contact Assistant - only on Web Home page */}
+      {!isNativeApp && !isExplicitMaintenancePath && location.pathname === '/' && <FloatingChatbot />}
 
       {/* PWA Version Update Notification */}
-      <PWAUpdateNotification />
+      {!isNativeApp && <PWAUpdateNotification />}
 
-      {/* Floating PWA Install Banner (MadalHub Style) */}
-      <PWAFloatingBanner />
+      {/* Floating PWA Install Banner (Web only, hidden inside APK) */}
+      {!isNativeApp && <PWAFloatingBanner />}
+
+      {/* Native Android App Bottom Tab Bar */}
+      {isNativeApp && !isAdminPath && !isAuthPath && !isExplicitMaintenancePath && <NativeBottomNav />}
 
       {/* WhatsApp OTP Onboarding Modal */}
       <WhatsAppOnboardingModal />
