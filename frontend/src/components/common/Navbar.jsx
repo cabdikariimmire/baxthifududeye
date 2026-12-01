@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Show, UserButton } from '@clerk/react';
+import { UserButton } from '@clerk/react';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '../../features/auth/AuthContext';
+import { useAuth, SignedIn, SignedOut } from '../../features/auth/AuthContext';
+import { isNativeApk } from '../../utils/nativePlatform';
 import { useCMSContent } from '../../hooks/useCMSContent';
 import LanguageSwitcher from './LanguageSwitcher';
 import PWAInstallButton from './PWAInstallButton';
@@ -21,7 +22,8 @@ import {
 
 const Navbar = () => {
   const { t } = useTranslation();
-  const { user, isAdmin, isSuperAdmin } = useAuth();
+  const { user, isAdmin, isSuperAdmin, logout } = useAuth();
+  const isNative = isNativeApk();
   const { isDark, toggleTheme } = useTheme();
   const { content: navContent, tField } = useCMSContent('navigation');
   const location = useLocation();
@@ -92,7 +94,7 @@ const Navbar = () => {
           {/* Language Switcher */}
           <LanguageSwitcher />
 
-          <Show when="signed-in">
+          <SignedIn>
             {/* Admin Dashboard Link */}
             {(isAdmin || isSuperAdmin || user?.role === 'editor') && (
               <Link
@@ -120,13 +122,23 @@ const Navbar = () => {
               <span>{t('nav.dashboard')}</span>
             </Link>
 
-            {/* User Avatar */}
+            {/* User Avatar or Native Logout */}
             <div className="flex items-center ps-1">
-              <UserButton afterSignOutUrl="/" />
+              {isNative ? (
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  خروج
+                </button>
+              ) : (
+                <UserButton afterSignOutUrl="/" />
+              )}
             </div>
-          </Show>
+          </SignedIn>
 
-          <Show when="signed-out">
+          <SignedOut>
             <Link
               to="/login"
               className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300 hover:text-teal-900 dark:hover:text-teal-300 px-3.5 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
@@ -140,7 +152,7 @@ const Navbar = () => {
             >
               <span>{registerText || 'إنشاء حساب'}</span>
             </Link>
-          </Show>
+          </SignedOut>
         </div>
 
         {/* Mobile Hamburger Toggle */}
@@ -161,11 +173,13 @@ const Navbar = () => {
           </button>
 
           <LanguageSwitcher compact />
-          <Show when="signed-in">
-            <div className="inline-flex items-center shrink-0">
-              <UserButton afterSignOutUrl="/" />
-            </div>
-          </Show>
+          <SignedIn>
+            {!isNative && (
+              <div className="inline-flex items-center shrink-0">
+                <UserButton afterSignOutUrl="/" />
+              </div>
+            )}
+          </SignedIn>
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -212,7 +226,7 @@ const Navbar = () => {
                 التواصل
               </Link>
             </div>
-            <Show when="signed-in">
+            <SignedIn>
               <Link
                 to="/dashboard"
                 onClick={() => setMobileMenuOpen(false)}
@@ -231,8 +245,20 @@ const Navbar = () => {
                   <span>لوحة الإدارة</span>
                 </Link>
               )}
-            </Show>
-            <Show when="signed-out">
+              {isNative && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    logout();
+                  }}
+                  className="w-full py-2 px-3 rounded-lg text-sm font-bold text-rose-600 hover:bg-rose-50 text-start cursor-pointer"
+                >
+                  تسجيل الخروج
+                </button>
+              )}
+            </SignedIn>
+            <SignedOut>
               <div className="flex gap-2">
                 <Link
                   to="/login"
@@ -249,7 +275,7 @@ const Navbar = () => {
                   {registerText || 'إنشاء حساب'}
                 </Link>
               </div>
-            </Show>
+            </SignedOut>
             <PWAInstallButton mobile={true} />
           </div>
         </div>

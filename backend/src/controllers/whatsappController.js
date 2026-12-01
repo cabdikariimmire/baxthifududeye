@@ -1,4 +1,6 @@
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
+const config = require('../config/env');
 const User = require('../models/User');
 const ActivityLog = require('../models/ActivityLog');
 const whatsappService = require('../services/whatsapp/whatsappService');
@@ -300,9 +302,174 @@ const adminBroadcastWhatsApp = async (req, res, next) => {
   }
 };
 
+/**
+ * PUBLIC (APK): POST /api/auth/apk/send-otp
+ * Passwordless WhatsApp OTP onboarding/login for Android APK (no Clerk required)
+ */
+const apkSendOtp = async (req, res, next) => {
+  try {
+    const { fullName, phone } = req.body || {};
+    const cleanName = typeof fullName === 'string' ? fullName.trim() : '';
+    const normalizedPhone = whatsappService.normalizePhone(phone);
+
+    if (!cleanName || cleanName.length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: 'Fadlan geli magacaaga oo buuxa'
+      });
+    }
+
+    if (!normalizedPhone || normalizedPhone.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: 'Fadlan geli lambar WhatsApp oo sax ah (tusaale: +25261xxxxxxx)'
+      });
+    }
+
+    const waStatus = whatsappService.getStatus();
+    if (waStatus.status !== 'connected') {
+      return res.status(503).json({
+        success: false,
+        message: 'Adeegga WhatsApp OTP hadda ma shaqeynayo, fadlan la xiriir maamulka'
+      });
+    }
+
+    let user = await User.findOne({ phone: normalizedPhone });
+    if (!user) {
+      user = await User.create({
+        name: cleanName,
+        email: `${normalizedPhone}@whatsapp.baxthi.online`,
+        phone: normalizedPhone,
+        role: 'user',
+        status: 'active',
+        emailVerified: true,
+        whatsappVerified: false
+      });
+    }
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    const otpHash = hashOtp(otp);
+    const expires = new Date(Date.now() + 10 * 60 * 1000);
+
+    await User.updateOne(
+      { _id: user._id },
+      {
+        $set: {
+          name: cleanName,
+          phone: normalizedPhone,
+          whatsappOtpHash: otpHash,
+          whatsappOtpExpires: expires
+        }
+      }
+    );
+
+    const msg =
+      `Kusoo dhawoow *Baxthi Studio App* 👋\n\n` +
+      `Magaca: ${cleanName}\n` +
+      `Koodhkaaga xaqiijinta (OTP) waa: *${otp}*\n\n` +
+      `Wuxuu shaqeynayaa 10 daqiiqo.`;
+
+    await whatsappService.sendMessage(normalizedPhone, msg);
+
+    return res.json({
+      success: true,
+      message: 'Koodhka OTP waxaa laguu diray WhatsApp-kaaga',
+      data: { phone: normalizedPhone }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * PUBLIC (APK): POST /api/auth/apk/verify-otp
+ * Verifies WhatsApp OTP and issues a 30-day JWT session for the Android APK
+ */
+const apkVerifyOtp = async (req, res, next) => {
+  try {
+    const { fullName, phone, otp } = req.body || {};
+    const normalizedPhone = whatsappService.normalizePhone(phone);
+    const cleanOtp = String(otp || '').trim();
+
+    if (!normalizedPhone || !cleanOtp || cleanOtp.length < 4) {
+      return res.status(400).json({
+        success: false,
+        message: 'Fadlan geli lambarka iyo koodhka OTP ee 6-da lambar ah'
+      });
+    }
+
+    const user = await User.findOne({ phone: normalizedPhone }).select('+whatsappOtpHash +whatsappOtpExpires');
+    if (!user || !user.whatsappOtpHash || !user.whatsappOtpExpires) {
+      return res.status(400).json({
+        success: false,
+        message: 'Fadlan marka hore dalbo koodh OTP ah'
+      });
+    }
+
+    if (new Date(user.whatsappOtpExpires).getTime() < Date.now()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Koodhku wuu dhacay, fadlan mid cusub dalbo'
+      });
+    }
+
+    if (hashOtp(cleanOtp) !== user.whatsappOtpHash) {
+      return res.status(400).json({
+        success: false,
+        message: 'Koodhka OTP waa khalad'
+      });
+    }
+
+    if (typeof fullName === 'string' && fullName.trim().length >= 2) {
+      user.name = fullName.trim();
+    }
+    user.whatsappVerified = true;
+    user.onboardedAt = new Date();
+    user.whatsappOtpHash = undefined;
+    user.whatsappOtpExpires = undefined;
+    await user.save();
+
+    const token = jwt.sign(
+      { id: user._id, email: user.email, role: user.role },
+      config.jwtSecret,
+      { expiresIn: '30d' }
+    );
+
+    ActivityLog.record({
+      userId: user._id,
+      userName: user.name,
+      userEmail: user.email,
+      action: 'apk_whatsapp_login',
+      details: `APK WhatsApp login verified: +${user.phone}`
+    });
+
+    return res.json({
+      success: true,
+      message: 'Ku soo dhawoow Baxthi Studio!',
+      data: {
+        token,
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          phone: user.phone,
+          whatsappVerified: user.whatsappVerified,
+          onboardedAt: user.onboardedAt,
+          createdAt: user.createdAt
+        }
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   sendOnboardingOtp,
   verifyOnboardingOtp,
+  apkSendOtp,
+  apkVerifyOtp,
   adminGetWhatsAppStatus,
   adminConnectWhatsApp,
   adminDisconnectWhatsApp,

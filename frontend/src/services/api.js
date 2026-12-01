@@ -33,6 +33,12 @@ api.interceptors.request.use(
       }
     }
 
+    if (!token) {
+      try {
+        token = localStorage.getItem('baxthi_native_token');
+      } catch (_) {}
+    }
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

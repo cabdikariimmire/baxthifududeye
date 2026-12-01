@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../features/auth/AuthContext';
+import NativeApkLoginPage from '../../pages/auth/NativeApkLoginPage';
 
 const NativeAppHome = () => {
   const { user, isAuthenticated, isAdmin, isSuperAdmin } = useAuth();
@@ -36,73 +37,7 @@ const NativeAppHome = () => {
   }, [isAuthenticated]);
 
   if (!isAuthenticated) {
-    return (
-      <div
-        dir="rtl"
-        className="min-h-screen bg-gradient-to-b from-[#061513] via-[#0a231f] to-[#061513] text-[#f6f1e4] flex flex-col justify-between px-5 pt-10 pb-24 font-cairo"
-      >
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center space-y-4 mt-4"
-        >
-          <div className="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-[#0F5C4F] to-[#061513] border-2 border-[#d9b56c]/70 flex items-center justify-center shadow-[0_18px_40px_rgba(0,0,0,0.45)]">
-            <GraduationCap className="w-10 h-10 text-[#ecd29a]" />
-          </div>
-
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#d9b56c]/15 border border-[#d9b56c]/40 text-[#ecd29a] text-xs font-bold">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>تطبيق مساعد البحث الأكاديمي</span>
-          </span>
-
-          <h1 className="font-amiri text-3xl font-bold text-white leading-snug">
-            استوديو بحوثك العلمية
-            <span className="block text-[#ecd29a]">في جيبك أينما كنت</span>
-          </h1>
-
-          <p className="text-xs text-[#b9cbc4] leading-relaxed max-w-xs mx-auto">
-            اكتب بحثك خطوة بخطوة، وثّق من المكتبة الشاملة، وصدّر ملف PDF بقياس A4 في ثانية واحدة.
-          </p>
-        </motion.div>
-
-        <div className="grid grid-cols-2 gap-2.5 my-6">
-          {[
-            { icon: Crown, title: 'غلاف جامعي', sub: 'إطارات وشعارات' },
-            { icon: BookMarked, title: 'المكتبة الشاملة', sub: 'توثيق مباشر' },
-            { icon: Layers3, title: '٩ خطوات ذكية', sub: 'فهرس ومراجع' },
-            { icon: FileDown, title: 'PDF فوري', sub: 'جاهز للطباعة' }
-          ].map(({ icon: Icon, title, sub }) => (
-            <div
-              key={title}
-              className="p-3.5 rounded-2xl bg-white/6 border border-white/10 text-right space-y-1.5"
-            >
-              <span className="w-8 h-8 rounded-xl bg-[#d9b56c]/20 text-[#ecd29a] flex items-center justify-center">
-                <Icon className="w-4 h-4" />
-              </span>
-              <strong className="block text-xs font-extrabold text-white">{title}</strong>
-              <span className="block text-[11px] text-[#a9c0b8]">{sub}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="space-y-2.5">
-          <Link
-            to="/login"
-            className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#ecd29a] to-[#d9b56c] text-[#061513] font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg"
-          >
-            <LogIn className="w-4 h-4" />
-            <span>تسجيل الدخول</span>
-          </Link>
-          <Link
-            to="/register"
-            className="w-full py-3.5 px-4 rounded-2xl bg-white/8 border border-white/20 text-white font-bold text-sm flex items-center justify-center gap-2"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>إنشاء حساب مجاني</span>
-          </Link>
-        </div>
-      </div>
-    );
+    return <NativeApkLoginPage />;
   }
 
   return (

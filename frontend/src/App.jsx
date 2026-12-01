@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { Capacitor } from '@capacitor/core';
 import { ClerkProvider } from '@clerk/react';
 import { arSA } from '@clerk/localizations';
+import { isNativeApk } from './utils/nativePlatform';
+import NativeApkLoginPage from './pages/auth/NativeApkLoginPage';
 import { AuthProvider } from './features/auth/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/common/Navbar';
@@ -152,18 +153,7 @@ const AppContent = () => {
 
   const isMaintenanceOn = siteSettings?.system?.maintenanceMode === true;
   const isElevated = isAdmin || isSuperAdmin || user?.role === 'editor';
-  const [isNativeApp] = useState(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('native') === '1') {
-        sessionStorage.setItem('baxthi_native_apk', '1');
-        return true;
-      }
-      return Capacitor.isNativePlatform() || sessionStorage.getItem('baxthi_native_apk') === '1';
-    } catch (_) {
-      return Capacitor.isNativePlatform();
-    }
-  });
+  const isNativeApp = isNativeApk();
   const isAdminPath = location.pathname.startsWith('/admin');
   const isOverlayHeaderPath =
     (!isNativeApp && location.pathname === '/') ||
@@ -211,9 +201,9 @@ const AppContent = () => {
           <Route path="/terms" element={<TermsOfServicePage />} />
           <Route path="/terms-of-service" element={<TermsOfServicePage />} />
 
-          {/* Authentication Routes */}
-          <Route path="/login/*" element={<LoginPage />} />
-          <Route path="/register/*" element={<RegisterPage />} />
+          {/* Authentication Routes (APK uses pure WhatsApp Onboarding; Web uses Clerk) */}
+          <Route path="/login/*" element={isNativeApp ? <NativeApkLoginPage /> : <LoginPage />} />
+          <Route path="/register/*" element={isNativeApp ? <NativeApkLoginPage /> : <RegisterPage />} />
           <Route path="/sso-callback" element={<SSOCallbackPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -350,19 +340,28 @@ const AppContent = () => {
 };
 
 const App = () => {
+  const coreTree = (
+    <Router>
+      <AuthProvider>
+        <ThemeProvider>
+          <AppContent />
+        </ThemeProvider>
+      </AuthProvider>
+    </Router>
+  );
+
+  // Inside the Android APK, skip ClerkProvider completely and use WhatsApp OTP Onboarding
+  if (isNativeApk()) {
+    return coreTree;
+  }
+
   return (
     <ClerkProvider
       publishableKey={CLERK_PUBLISHABLE_KEY}
       appearance={clerkAppearance}
       localization={arabicLocalization}
     >
-      <Router>
-        <AuthProvider>
-          <ThemeProvider>
-            <AppContent />
-          </ThemeProvider>
-        </AuthProvider>
-      </Router>
+      {coreTree}
     </ClerkProvider>
   );
 };
