@@ -189,17 +189,29 @@ const UsersOnboardPage = () => {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              fetchWaStatus();
-              fetchOnboardedUsers();
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#ECD29A] to-[#D9B56C] text-[#061513] text-xs font-extrabold cursor-pointer"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>{t('Refresh', 'تحديث')}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <a
+              href="/university-poster.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-[#ECD29A]/40 text-[#ECD29A] text-xs font-extrabold cursor-pointer"
+            >
+              <QrCode className="w-4 h-4" />
+              <span>{t('University QR Poster (A4)', 'ملصق الجامعات (QR)')}</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => {
+                fetchWaStatus();
+                fetchOnboardedUsers();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#ECD29A] to-[#D9B56C] text-[#061513] text-xs font-extrabold cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>{t('Refresh', 'تحديث')}</span>
+            </button>
+          </div>
         </div>
       </motion.header>
 
