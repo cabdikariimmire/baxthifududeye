@@ -3,6 +3,7 @@
   "appName": "Baxthi Studio",
   "webDir": "dist",
   "server": {
+    "url": "https://baxthifududeye.online/?native=1",
     "androidScheme": "https",
     "allowNavigation": [
       "baxthifududeye.online",

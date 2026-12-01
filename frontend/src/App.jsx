@@ -152,7 +152,18 @@ const AppContent = () => {
 
   const isMaintenanceOn = siteSettings?.system?.maintenanceMode === true;
   const isElevated = isAdmin || isSuperAdmin || user?.role === 'editor';
-  const isNativeApp = Capacitor.isNativePlatform();
+  const [isNativeApp] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('native') === '1') {
+        sessionStorage.setItem('baxthi_native_apk', '1');
+        return true;
+      }
+      return Capacitor.isNativePlatform() || sessionStorage.getItem('baxthi_native_apk') === '1';
+    } catch (_) {
+      return Capacitor.isNativePlatform();
+    }
+  });
   const isAdminPath = location.pathname.startsWith('/admin');
   const isOverlayHeaderPath =
     (!isNativeApp && location.pathname === '/') ||
